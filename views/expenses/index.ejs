@@ -1,0 +1,786 @@
+<%- include('../layouts/header', {
+  title: 'Xarajatlar',
+  activePage: 'expenses',
+  user: user}) %>
+
+<style>
+/* Expenses Modern Senior Design System */
+.expenses-container {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.expenses-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.expenses-title-group h1 {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.5px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.expenses-title-group p {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* Modern Stat Grid */
+.exp-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.exp-stat-card {
+  background: var(--bg-surface, #121826);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 20px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+.exp-stat-card:hover {
+  box-shadow: var(--shadow-sm);
+  border-color: var(--border-strong);
+}
+
+.exp-stat-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exp-stat-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-tertiary, #94A3B8);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.exp-stat-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary, #F8FAFC);
+  letter-spacing: -0.5px;
+}
+
+.exp-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.exp-stat-icon.red { background: rgba(239, 68, 68, 0.15); color: #EF4444; }
+.exp-stat-icon.amber { background: rgba(245, 158, 11, 0.15); color: #F59E0B; }
+.exp-stat-icon.indigo { background: rgba(99, 102, 241, 0.15); color: #818CF8; }
+
+/* Filter Bar & Category Pills */
+.exp-filter-card {
+  background: var(--bg-surface, #121826);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cat-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cat-pill {
+  padding: 7px 16px;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary, #94A3B8);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cat-pill:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #F8FAFC);
+}
+.cat-pill.active {
+  background: #3B82F6;
+  color: #FFFFFF;
+  border-color: #3B82F6;
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+}
+
+.filter-inputs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.date-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+.date-input-wrap input[type="date"] {
+  border: none;
+  background: transparent;
+  color: var(--text-primary, #F8FAFC);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  color-scheme: dark;
+}
+
+/* Modern Expenses Table */
+.exp-table-card {
+  background: var(--bg-surface, #121826);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.exp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.exp-table th {
+  padding: 14px 20px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-tertiary, #94A3B8);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.exp-table td {
+  padding: 16px 20px;
+  font-size: 14px;
+  color: var(--text-primary, #F8FAFC);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  vertical-align: middle;
+}
+.exp-table tbody tr {
+  transition: background 0.15s ease;
+}
+.exp-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.exp-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Badges */
+.exp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.exp-badge.salary { background: rgba(59, 130, 246, 0.15); color: #60A5FA; }
+.exp-badge.transport { background: rgba(245, 158, 11, 0.15); color: #FBBF24; }
+.exp-badge.office { background: rgba(139, 92, 246, 0.15); color: #A78BFA; }
+.exp-badge.marketing { background: rgba(16, 185, 129, 0.15); color: #34D399; }
+.exp-badge.other { background: rgba(148, 163, 184, 0.18); color: #94A3B8; }
+
+/* Linked Deal Chip */
+.deal-link-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.3);
+  color: #818CF8;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+
+/* Modal Polish */
+.modal-box-polished {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 520px;
+  overflow: hidden;
+  animation: iosSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-hdr-polished {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-hdr-polished h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.modal-body-polished {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modal-ftr-polished {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+</style>
+
+<div class="expenses-container">
+
+  <!-- Header -->
+  <div class="expenses-header">
+    <div class="expenses-title-group">
+      <h1><i class="fas fa-wallet" style="color:var(--primary);"></i> Xarajatlar Boshqaruvi</h1>
+      <p>Barcha moliyaviy chiqimlar va operativ xarajatlar tahlili</p>
+    </div>
+    <button data-perm="expenses.create" class="btn btn-primary" onclick="openExpenseModal()" style="border-radius:14px; padding:10px 20px; font-weight:700;">
+      <i class="fas fa-plus"></i> Yangi xarajat
+    </button>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="exp-stats-grid">
+    <div class="exp-stat-card">
+      <div class="exp-stat-info">
+        <span class="exp-stat-label">Jami Xarajat</span>
+        <span class="exp-stat-value" id="statTotal" style="color:#EF4444;">—</span>
+      </div>
+      <div class="exp-stat-icon red"><i class="fas fa-arrow-trend-down"></i></div>
+    </div>
+
+    <div class="exp-stat-card">
+      <div class="exp-stat-info">
+        <span class="exp-stat-label">Ushbu Oyda</span>
+        <span class="exp-stat-value" id="statMonth" style="color:#F59E0B;">—</span>
+      </div>
+      <div class="exp-stat-icon amber"><i class="fas fa-calendar-days"></i></div>
+    </div>
+
+    <div class="exp-stat-card">
+      <div class="exp-stat-info">
+        <span class="exp-stat-label">Jami Yozuvlar</span>
+        <span class="exp-stat-value" id="statCount">—</span>
+      </div>
+      <div class="exp-stat-icon indigo"><i class="fas fa-file-invoice-dollar"></i></div>
+    </div>
+  </div>
+
+  <!-- Filter & Category Pills -->
+  <div class="exp-filter-card">
+    <div class="cat-pills-row">
+      <span style="font-size:13px; font-weight:700; color:var(--text-tertiary); margin-right:6px;"><i class="fas fa-sliders"></i> Kategoriya:</span>
+      <button class="cat-pill active" onclick="selectCat('', this)"><i class="fas fa-border-all"></i> Barchasi</button>
+      <!-- Kategoriyalar shu yerga sozlamadan (dinamik) qo'shiladi -->
+      <span id="catPillsDynamic" style="display:inline-flex; gap:8px; flex-wrap:wrap;"></span>
+      <% if (typeof user !== 'undefined' && user.role === 'admin') { %>
+      <button class="cat-pill" onclick="openExpCatModal()" title="Kategoriyalarni sozlash" style="border-style:dashed;"><i class="fas fa-gear"></i> Sozlash</button>
+      <% } %>
+    </div>
+
+    <div class="filter-inputs-row">
+      <div class="date-input-wrap">
+        <i class="far fa-calendar" style="color:var(--text-tertiary); font-size:12px;"></i>
+        <input type="date" id="filterFrom" title="Dan" onchange="loadExpenses()">
+        <span style="color:var(--text-tertiary);">—</span>
+        <input type="date" id="filterTo" title="Gacha" onchange="loadExpenses()">
+      </div>
+
+      <input type="hidden" id="filterCategory" value="">
+
+      <button class="btn btn-secondary btn-sm" onclick="clearFilters()" title="Tozalash" style="border-radius:10px;">
+        <i class="fas fa-rotate-left"></i> Qayta o'rnatisiz
+      </button>
+    </div>
+  </div>
+
+  <!-- Expenses Table -->
+  <div class="exp-table-card">
+    <div class="table-responsive">
+      <table class="exp-table" id="expensesTable">
+        <thead>
+          <tr>
+            <th style="width: 5%; text-align: center;">#</th>
+            <th style="width: 38%;">Xarajat Tavsifi</th>
+            <th style="width: 14%;">Kategoriya</th>
+            <th style="width: 16%;">Summa</th>
+            <th style="width: 12%;">Sana</th>
+            <th style="width: 10%;">Qo'shdi</th>
+            <th style="width: 5%; text-align: center;">Amal</th>
+          </tr>
+        </thead>
+        <tbody id="expensesBody">
+          <tr><td colspan="7"><div style="padding:40px;text-align:center;"><div class="spinner"></div></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Menejerlar Oylik va KPI Boshqaruv Markaziga o'tish havolasi -->
+  <% if (user.role === 'admin') { %>
+  <div class="card mb-6" style="margin-top:20px; background:linear-gradient(135deg, rgba(0,122,255,0.08), rgba(16,185,129,0.08)); border:1px solid rgba(0,122,255,0.25); border-radius:18px; padding:20px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:14px;">
+      <div style="width:44px; height:44px; border-radius:12px; background:var(--brand); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px; box-shadow:0 4px 12px rgba(0,122,255,0.3);">
+        <i class="fas fa-file-invoice-dollar"></i>
+      </div>
+      <div>
+        <h4 style="margin:0; font-size:16px; font-weight:800; color:var(--text-primary);">Menejerlar Savdosi va Oylik/KPI Boshqaruv Markazi</h4>
+        <p style="margin:4px 0 0; font-size:12.5px; color:var(--text-secondary);">Har bir menejerning oylik, KPI bonus, avans va jarimalari yangi aqliy vidjetlar bilan alohida bo'limga o'tkazildi</p>
+      </div>
+    </div>
+    <a href="/kpi" class="btn btn-primary" style="padding:10px 18px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:8px;">
+      <i class="fas fa-arrow-right"></i> Oylik / KPI ga o'tish
+    </a>
+  </div>
+  <% } %>
+
+</div>
+
+<!-- Modern Expense Modal -->
+<!-- KATEGORIYALARNI SOZLASH MODALI (admin) -->
+<div class="modal-overlay hidden" id="expCatModal">
+  <div class="modal-box" style="max-width:560px; width:95%;">
+    <div class="modal-header">
+      <h2 style="font-size:16px;"><i class="fas fa-tags" style="color:var(--primary); margin-right:8px;"></i> Xarajat kategoriyalarini sozlash</h2>
+      <button class="modal-close" onclick="closeExpCatModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px; max-height:70vh; overflow-y:auto;">
+      <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 12px;">Biznesingizga mos kategoriyalarni qo'shing, nomini/rangini/ikonasini o'zgartiring yoki o'chiring. Eski xarajatlar saqlanadi.</p>
+      <div id="expCatRows"></div>
+      <button class="btn btn-ghost btn-sm" onclick="expCatAdd()" style="margin-top:12px; border:1px dashed var(--border); border-radius:10px; font-weight:700;"><i class="fas fa-plus"></i> Kategoriya qo'shish</button>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:14px 18px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeExpCatModal()">Bekor</button>
+      <button class="btn btn-primary" onclick="saveExpCats()"><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="expenseModal">
+  <div class="modal-box-polished">
+    <div class="modal-hdr-polished">
+      <h2 id="expModalTitle"><i class="fas fa-receipt" style="color:var(--primary); margin-right:8px;"></i> Yangi Xarajat</h2>
+      <button class="modal-close" onclick="closeExpenseModal()">&times;</button>
+    </div>
+    <div class="modal-body-polished">
+      <input type="hidden" id="expenseId">
+      
+      <div class="form-group">
+        <label class="form-label" style="font-weight:700; font-size:12.5px;">Xarajat Tavsifi *</label>
+        <input type="text" id="e-description" class="form-control" placeholder="Masalan: Ofis ijara to'lovi yoki Sdelka #102 operatsion xarajati" style="border-radius:12px; padding:12px;">
+      </div>
+
+      <div class="form-grid form-grid-2">
+        <div class="form-group">
+          <label class="form-label" style="font-weight:700; font-size:12.5px;">Summa (UZS) *</label>
+          <input type="number" id="e-amount" class="form-control" placeholder="0" min="0" style="border-radius:12px; padding:12px;">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" style="font-weight:700; font-size:12.5px;">Kategoriya</label>
+          <select id="e-category" class="form-control" style="border-radius:12px; padding:12px;">
+            <!-- Sozlamadan (dinamik) to'ldiriladi -->
+          </select>
+        </div>
+
+        <div class="form-group" style="grid-column: 1 / -1;">
+          <label class="form-label" style="font-weight:700; font-size:12.5px;">Sana</label>
+          <input type="date" id="e-date" class="form-control" style="border-radius:12px; padding:12px;">
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-ftr-polished">
+      <button class="btn btn-secondary" onclick="closeExpenseModal()" style="border-radius:12px;">Bekor qilish</button>
+      <button class="btn btn-primary" id="expSaveBtn" onclick="saveExpense()" style="border-radius:12px; font-weight:700;">
+        <i class="fas fa-check"></i> Saqlash
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+let allExpenses = [];
+
+// ── SOZLANADIGAN KATEGORIYALAR ──
+// Ro'yxat sozlamadan keladi: [{key,label,icon,color}]. Eski kalitlar
+// (salary/office/other) ALIAS orqali yangisiga mos keladi.
+let _expCats = [];
+const _expAlias = { salary:'maosh', office:'ofis', other:'boshqa' };
+function _catByKey(key) {
+  const k = String(key||'').toLowerCase();
+  return _expCats.find(c => c.key === k) || _expCats.find(c => c.key === (_expAlias[k]||k)) || null;
+}
+function catLabel(key){ const c=_catByKey(key); return c ? c.label : (key||'Boshqa'); }
+// Kategoriya ikonka/rangi foydalanuvchi kiritadi — class/style kontekstida xavfsiz qiymatga cheklanadi
+function catIcon(key){ const c=_catByKey(key); const ic = c ? String(c.icon||'') : ''; return /^[a-z0-9 _-]+$/i.test(ic) ? ic : 'fa-receipt'; }
+function catColor(key){ const c=_catByKey(key); const col = c ? String(c.color||'').trim() : ''; return /^#[0-9a-f]{3,8}$/i.test(col) ? col : '#94A3B8'; }
+
+async function loadExpenseCategories() {
+  try {
+    const d = await fetch('/api/settings/expense-categories').then(r => r.json());
+    _expCats = (d && Array.isArray(d.categories) && d.categories.length) ? d.categories : _expCats;
+  } catch (e) { /* standart bilan davom */ }
+  if (!_expCats.length) _expCats = [
+    { key:'maosh', label:'Maosh', icon:'fa-user-tie', color:'#60A5FA' },
+    { key:'transport', label:'Transport', icon:'fa-truck-ramp-box', color:'#FBBF24' },
+    { key:'ofis', label:'Ofis', icon:'fa-building-user', color:'#A78BFA' },
+    { key:'marketing', label:'Marketing', icon:'fa-bullhorn', color:'#34D399' },
+    { key:'boshqa', label:'Boshqa', icon:'fa-receipt', color:'#94A3B8' },
+  ];
+  renderCategoryUI();
+}
+
+// Filtr tugmalari + forma ro'yxatini sozlamadan chizadi.
+function renderCategoryUI() {
+  const esc = (typeof escHtml === 'function') ? escHtml : (x => String(x==null?'':x).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+  const pills = document.getElementById('catPillsDynamic');
+  if (pills) pills.innerHTML = _expCats.map(c =>
+    `<button class="cat-pill" onclick="selectCat(${esc(JSON.stringify(String(c.key == null ? '' : c.key)))}, this)"><i class="fas ${esc(c.icon)}"></i> ${esc(c.label)}</button>`
+  ).join('');
+  const sel = document.getElementById('e-category');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = _expCats.map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+    if (cur && _expCats.some(c => c.key === cur)) sel.value = cur;
+  }
+}
+
+window.allDealsData = [];
+
+function selectCat(val, btnEl) {
+  document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+  btnEl.classList.add('active');
+  document.getElementById('filterCategory').value = val;
+  loadExpenses();
+}
+
+function clearFilters() {
+  document.getElementById('filterCategory').value = '';
+  document.getElementById('filterFrom').value = '';
+  document.getElementById('filterTo').value = '';
+  document.querySelectorAll('.cat-pill').forEach((b, idx) => {
+    if (idx === 0) b.classList.add('active');
+    else b.classList.remove('active');
+  });
+  loadExpenses();
+}
+
+function normalizeCat(c) {
+  if (!c) return 'boshqa';
+  const l = String(c).toLowerCase();
+  if (l === 'salary' || l === 'maosh') return 'maosh';
+  if (l === 'office' || l === 'ofis') return 'ofis';
+  if (l === 'other' || l === 'boshqa') return 'boshqa';
+  if (l === 'marketing') return 'marketing';
+  if (l === 'transport') return 'transport';
+  return l;
+}
+
+async function loadExpenses() {
+  const cat = document.getElementById('filterCategory').value;
+  const from = document.getElementById('filterFrom').value;
+  const to = document.getElementById('filterTo').value;
+  const params = new URLSearchParams();
+  if (cat) params.set('category', cat);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  
+  try {
+    const fetchFn = (typeof fetchWithTimeout === 'function') ? fetchWithTimeout : fetch;
+    const [expRes, dealsRes] = await Promise.all([
+      fetchFn('/api/expenses?' + params),
+      fetchFn('/api/deals')
+    ]);
+
+    const [expData, dealsData] = await Promise.all([
+      expRes.json().catch(() => ({})),
+      dealsRes.json().catch(() => ([]))
+    ]);
+
+    // MUHIM: bu yerda ilgari baza bo'sh bo'lsa (yoki so'rov xato bersa)
+    // 8 ta o'ylab topilgan xarajat ("Ibrohim (Admin)", "Sardor Rahimov",
+    // jami ~14 mln so'm) ro'yxatga qo'yilardi — yangi kompaniya birinchi
+    // marta kirganda o'zi kiritmagan xarajatlarni ko'rar va Tahlil
+    // bo'limidagi haqiqiy 0 bilan zid kelardi. Endi bo'sh — bo'sh.
+    const list = Array.isArray(expData) ? expData : [];
+
+    allExpenses = list;
+    window.allDealsData = Array.isArray(dealsData) ? dealsData : [];
+
+    renderExpenses();
+    updateStats(allExpenses);
+  } catch(e) {
+    console.error('[Xarajatlar] yuklashda xato:', e);
+    allExpenses = [];
+    renderExpenses();
+    updateStats(allExpenses);
+  }
+}
+
+function updateStats(items = allExpenses) {
+  const total = items.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  document.getElementById('statTotal').textContent = fmtMoney(total);
+  document.getElementById('statCount').textContent = items.length;
+  
+  const now = new Date();
+  const monthTotal = items.filter(e => {
+    const d = new Date(e.date || e.createdAt);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  }).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  
+  document.getElementById('statMonth').textContent = fmtMoney(monthTotal);
+}
+
+function renderExpenses() {
+  const tbody = document.getElementById('expensesBody');
+  if (!allExpenses.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7">
+          <div style="padding:60px 20px; text-align:center; color:var(--text-tertiary);">
+            <div style="font-size:44px; margin-bottom:12px; opacity:0.4;"><i class="fas fa-receipt"></i></div>
+            <h3 style="font-size:16px; color:var(--text-secondary); margin:0; font-weight:700;">Xarajatlar topilmadi</h3>
+            <p style="font-size:13px; margin-top:6px;">Ushbu tanlangan oraliqda hech qanday yozuv yo'q.</p>
+          </div>
+        </td>
+      </tr>`;
+    return;
+  }
+
+  tbody.innerHTML = allExpenses.map((e, i) => {
+    let dealInfoHtml = '';
+    const match = e.description.match(/#(\d+)/);
+    if (match && window.allDealsData) {
+      const dealId = Number(match[1]);
+      const deal = window.allDealsData.find(d => d.id === dealId);
+      if (deal) {
+        dealInfoHtml = `
+          <div class="deal-link-chip">
+            <i class="fas fa-handshake"></i> Sdelka #${deal.id} &bull; ${escHtml(deal.productName)}
+            ${deal.client ? ` &bull; 👤 ${escHtml(deal.client.name)}` : ''}
+          </div>`;
+      }
+    }
+
+    const categoryKey = e.category || 'boshqa';
+    const iconClass = catIcon(categoryKey);
+    const label = catLabel(categoryKey);
+    const color = catColor(categoryKey);
+
+    return `
+      <tr>
+        <td style="text-align: center; font-weight: 700; color: var(--text-tertiary);">${i + 1}</td>
+        <td>
+          <div style="font-weight:700; font-size:14px; color:var(--text-primary);">${escHtml(e.description)}</div>
+          ${dealInfoHtml}
+        </td>
+        <td>
+          <span class="exp-badge" style="background:${color}22; color:${color};">
+            <i class="fas ${iconClass}"></i> ${escHtml(label)}
+          </span>
+        </td>
+        <td>
+          <span style="font-weight:800; font-size:15px; color:#EF4444;">${fmtMoney(e.amount)}</span>
+        </td>
+        <td style="font-weight:600; color:var(--text-secondary); font-size:13px;">${fmtDateShort(e.date || e.createdAt)}</td>
+        <td style="font-size:13px; color:var(--text-secondary);">${e.createdBy ? escHtml(e.createdBy.fullName || e.createdBy.email) : '—'}</td>
+        <td style="text-align:center;">
+          <div style="display:flex; justify-content:center; gap:6px;">
+            <button data-perm="expenses.edit" class="btn btn-ghost btn-icon btn-sm" onclick="editExpense(${e.id})" title="Tahrirlash" style="border-radius:10px;">
+              <i class="fas fa-pen-to-square"></i>
+            </button>
+            <button data-perm="expenses.delete" class="btn btn-ghost btn-icon btn-sm text-danger" onclick="deleteExpense(${e.id})" title="O'chirish" style="border-radius:10px;">
+              <i class="fas fa-trash-can"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function openExpenseModal(id = null) {
+  document.getElementById('expenseId').value = '';
+  document.getElementById('e-description').value = '';
+  document.getElementById('e-amount').value = '';
+  document.getElementById('e-category').value = (_expCats[0] && _expCats[0].key) || 'boshqa';
+  document.getElementById('e-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('expModalTitle').innerHTML = '<i class="fas fa-receipt" style="color:var(--primary); margin-right:8px;"></i> Yangi Xarajat';
+  document.getElementById('expenseModal').classList.remove('hidden');
+}
+
+function closeExpenseModal() {
+  document.getElementById('expenseModal').classList.add('hidden');
+}
+
+function editExpense(id) {
+  const exp = allExpenses.find(e => e.id === id);
+  if (!exp) return;
+  document.getElementById('expenseId').value = exp.id;
+  document.getElementById('e-description').value = exp.description;
+  document.getElementById('e-amount').value = exp.amount;
+  { const c = _catByKey(exp.category); document.getElementById('e-category').value = (c && c.key) || (_expCats[0] && _expCats[0].key) || 'boshqa'; }
+  if (exp.date) {
+    document.getElementById('e-date').value = new Date(exp.date).toISOString().split('T')[0];
+  }
+  document.getElementById('expModalTitle').innerHTML = '<i class="fas fa-pen-to-square" style="color:var(--primary); margin-right:8px;"></i> Xarajatni Tahrirlash';
+  document.getElementById('expenseModal').classList.remove('hidden');
+}
+
+async function saveExpense() {
+  const id = document.getElementById('expenseId').value;
+  const description = document.getElementById('e-description').value.trim();
+  const amount = Number(document.getElementById('e-amount').value);
+  const category = document.getElementById('e-category').value;
+  const date = document.getElementById('e-date').value;
+
+  if (!description || !amount || amount <= 0) {
+    showToast("Tavsif va to'g'ri summani kiriting", 'warning');
+    return;
+  }
+
+  const btn = document.getElementById('expSaveBtn');
+  btn.disabled = true;
+
+  try {
+    const url = id ? `/api/expenses/${id}` : '/api/expenses';
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ description, amount, category, date })
+    });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.message || 'Saqlashda xatolik');
+
+    showToast(id ? "Xarajat tahrirlandi" : "Yangi xarajat qo'shildi", 'success');
+    closeExpenseModal();
+    loadExpenses();
+  } catch (e) {
+    showToast(e.message || "Xatolik yuz berdi", 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteExpense(id) {
+  if (!confirm("Ushbu xarajatni o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    const res = await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || "O'chirishda xatolik");
+
+    showToast("Xarajat o'chirildi", 'success');
+    loadExpenses();
+  } catch (e) {
+    showToast(e.message || "Xatolik yuz berdi", 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadExpenseCategories();
+  loadExpenses();
+});
+
+// ══════════ KATEGORIYALARNI SOZLASH (admin) ══════════
+let _expCatDraft = [];
+function openExpCatModal() {
+  _expCatDraft = JSON.parse(JSON.stringify(_expCats));
+  renderExpCatRows();
+  document.getElementById('expCatModal').classList.remove('hidden');
+}
+function closeExpCatModal() { document.getElementById('expCatModal').classList.add('hidden'); }
+function renderExpCatRows() {
+  const esc = (typeof escHtml === 'function') ? escHtml : (x => String(x==null?'':x).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+  const box = document.getElementById('expCatRows');
+  if (!box) return;
+  box.innerHTML = _expCatDraft.map((c, i) => `
+    <div style="display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--border);">
+      <span style="width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; background:${esc(/^#[0-9a-f]{3,8}$/i.test(String(c.color||'').trim()) ? String(c.color).trim() : '#94A3B8')}22; color:${esc(/^#[0-9a-f]{3,8}$/i.test(String(c.color||'').trim()) ? String(c.color).trim() : '#94A3B8')}; flex-shrink:0;"><i class="fas ${esc(c.icon)}"></i></span>
+      <input type="text" value="${esc(c.label)}" oninput="_expCatDraft[${i}].label=this.value" placeholder="Nomi" class="form-control" style="flex:1; min-width:0; padding:8px 10px; border-radius:9px;">
+      <input type="text" value="${esc(c.icon)}" oninput="_expCatDraft[${i}].icon=this.value" placeholder="fa-tag" title="Font Awesome ikonka (masalan fa-tag)" class="form-control" style="width:110px; padding:8px 10px; border-radius:9px; font-size:12px;">
+      <input type="color" value="${esc(c.color)}" oninput="_expCatDraft[${i}].color=this.value" title="Rang" style="width:38px; height:38px; border:none; background:none; cursor:pointer; padding:0;">
+      <button class="btn btn-ghost btn-icon btn-sm text-danger" onclick="_expCatDraft.splice(${i},1); renderExpCatRows();" title="O'chirish" style="border-radius:9px;"><i class="fas fa-trash-can"></i></button>
+    </div>`).join('') || '<div style="color:var(--text-tertiary); font-size:13px; padding:12px 0;">Kategoriya yo\'q — pastdan qo\'shing</div>';
+}
+function expCatAdd() {
+  _expCatDraft.push({ key:'', label:'Yangi kategoriya', icon:'fa-tag', color:'#3b82f6' });
+  renderExpCatRows();
+}
+async function saveExpCats() {
+  const list = _expCatDraft
+    .map(c => ({ key:(c.key||c.label||'').toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,30), label:(c.label||'').trim(), icon:c.icon||'fa-tag', color:c.color||'#94A3B8' }))
+    .filter(c => c.label);
+  if (!list.length) { if (typeof showToast==='function') showToast('Kamida bitta kategoriya kerak','error'); return; }
+  try {
+    const d = await fetch('/api/settings/expense-categories', { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ categories: list }) }).then(r => r.json());
+    _expCats = (d && d.categories) || list;
+    renderCategoryUI();
+    renderExpenses();
+    if (typeof showToast==='function') showToast('Kategoriyalar saqlandi','success');
+    closeExpCatModal();
+  } catch(e) { if (typeof showToast==='function') showToast('Xato','error'); }
+}
+</script>
+
+<%- include('../layouts/footer') %>

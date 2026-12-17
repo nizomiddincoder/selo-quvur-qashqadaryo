@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 110" width="100%" height="100%">
+  <defs>
+    <!-- Cyan gradient for the accent on 'o' -->
+    <linearGradient id="seloCyanGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#00D2FF" />
+    </linearGradient>
+  </defs>
+  
+  <!-- "selo" wordmark in crisp pure white -->
+  <g fill="#FFFFFF" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="88" letter-spacing="-3">
+    <!-- s -->
+    <text x="10" y="82">s</text>
+    <!-- e -->
+    <text x="66" y="82">e</text>
+    <!-- l -->
+    <text x="128" y="82">l</text>
+    <!-- o main base -->
+    <text x="156" y="82">o</text>
+  </g>
+
+  <!-- Cyan accent crescent arc on top-right of 'o' -->
+  <path d="M 188 26 C 198 22 210 25 218 34 C 215 36 211 39 207 38 C 200 34 193 33 188 26 Z" fill="url(#seloCyanGlow)" />
+</svg>

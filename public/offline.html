@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Internet yo'q — Selo CRM</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; align-items: center; justify-content: center;
+    background: #F8FAFC; color: #0F172A;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    padding: 24px; box-sizing: border-box; text-align: center;
+  }
+  .box { max-width: 320px; }
+  .ico {
+    width: 72px; height: 72px; margin: 0 auto 20px; border-radius: 20px;
+    background: #E2E8F0; display: flex; align-items: center; justify-content: center;
+    font-size: 32px;
+  }
+  h1 { font-size: 19px; margin: 0 0 8px; font-weight: 800; }
+  p { font-size: 14px; line-height: 1.5; color: #475569; margin: 0 0 22px; }
+  button {
+    -webkit-appearance: none; appearance: none; border: 0; cursor: pointer;
+    background: #0F172A; color: #fff; font-size: 15px; font-weight: 700;
+    padding: 13px 26px; border-radius: 12px; font-family: inherit;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0F172A; color: #F1F5F9; }
+    .ico { background: #1E293B; }
+    p { color: #94A3B8; }
+    button { background: #F1F5F9; color: #0F172A; }
+  }
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="ico">📡</div>
+    <h1>Internet aloqasi yo'q</h1>
+    <p>Selo CRM ma'lumotlari serverdan olinadi. Aloqa tiklangach sahifani qayta yuklang.</p>
+    <button onclick="location.reload()">Qayta urinish</button>
+  </div>
+  <script>
+    addEventListener('online', function () { location.reload(); });
+  </script>
+</body>
+</html>

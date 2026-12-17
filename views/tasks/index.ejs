@@ -1,0 +1,1264 @@
+<%- include('../layouts/header', {
+  title: 'Vazifalar',
+  activePage: 'tasks',
+  user: user}) %>
+<%#
+  VAZIFALAR — "ish navbati"
+  ═══════════════════════════════════════════════════════════════════
+  Operatorning savoli bitta: "Hozir nima qilishim kerak?"
+   • Yuqorida — bugungi reja: kechikkan / bugun / ertaga / hafta va
+     bugun qancha bajarilgani (progress). Kartochkalar filtr ham.
+   • "Hozir" kartasi — eng shoshilinch vazifa: mijoz, telefon, sdelka,
+     bitta tugma bilan natija yoziladi, keyingisiga o'tiladi.
+   • Navbat — vaqt bo'yicha guruhlangan qatorlar; Doska — ustunlar,
+     kartochkani sudrab sanasini ko'chirish.
+  Natija (qo'ng'iroq) mantig'i: views/partials/callbackOutcomeModal.ejs
+  → POST /api/tasks/:id/outcome (src/services/callbackOutcome.js).
+  Surish ham shu endpoint orqali (outcome: 'reschedule') — tasks.edit
+  ruxsati bo'lmagan operator ham o'z vazifasini ko'chira oladi.
+%>
+<style>
+  .tq { --tq-card: var(--bg-primary); --tq-line: rgba(148,163,184,.22); --tq-soft: rgba(148,163,184,.08);
+        --c-over:#ef4444; --c-today:#4f46e5; --c-tom:#f59e0b; --c-week:#0ea5e9; --c-later:#8b5cf6; --c-none:#94a3b8; --c-done:#10b981; }
+  [data-theme="light"] .tq { --tq-card:#ffffff; --tq-line: rgba(226,232,240,.95); --tq-soft: #f8fafc; }
+  [data-theme="dark"] .tq { --tq-card: rgba(30,41,59,.78); --tq-line: rgba(148,163,184,.18); --tq-soft: rgba(148,163,184,.07); }
+
+  .tq-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:18px; }
+  .tq-head h1 { margin:0; font-size:24px; font-weight:800; letter-spacing:-.4px; color:var(--text-primary); }
+  .tq-head p { margin:4px 0 0; font-size:13.5px; color:var(--text-secondary); }
+  .tq-head p b { color:var(--text-primary); }
+  .tq-head-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+  .tq-seg { display:inline-flex; padding:3px; border-radius:10px; background:var(--tq-card); border:1px solid var(--tq-line); }
+  .tq-seg button { border:0; background:transparent; color:var(--text-secondary); font:600 12.5px/1 inherit; padding:7px 12px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+  .tq-seg button:hover { color:var(--text-primary); }
+  .tq-seg button.on { background:var(--accent); color:#fff; box-shadow:0 2px 8px rgba(79,70,229,.25); }
+
+  /* Bugungi reja */
+  .tq-plan { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)) minmax(0,1.35fr); gap:10px; margin-bottom:16px; }
+  .tq-tile { position:relative; text-align:left; border:1px solid var(--tq-line); background:var(--tq-card); border-radius:14px; padding:12px 14px; cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; color:inherit; font:inherit; }
+  .tq-tile:hover { box-shadow:var(--shadow-sm); transform:translateY(-1px); }
+  .tq-tile.on { border-color:var(--tile-c); box-shadow:0 0 0 3px color-mix(in srgb, var(--tile-c) 14%, transparent); }
+  .tq-tile .k { display:flex; align-items:center; gap:7px; font-size:11.5px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.4px; }
+  .tq-tile .k i { color:var(--tile-c); font-size:12px; }
+  .tq-tile .v { font-size:26px; font-weight:800; line-height:1.1; margin-top:6px; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+  .tq-tile .s { font-size:11.5px; color:var(--text-tertiary); margin-top:2px; min-height:15px; }
+  .tq-tile.alert .v { color:var(--c-over); }
+  .tq-progress { cursor:default; }
+  .tq-progress:hover { transform:none; box-shadow:none; }
+  .tq-bar { height:8px; border-radius:99px; background:var(--tq-soft); overflow:hidden; margin-top:10px; border:1px solid var(--tq-line); }
+  .tq-bar > span { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg, #10b981, #22c55e); transition:width .4s var(--ease, ease); }
+
+  /* Hozir */
+  .tq-focus { display:grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) auto; gap:18px; align-items:center; border-radius:16px; padding:16px 18px; margin-bottom:16px;
+              background: linear-gradient(135deg, color-mix(in srgb, var(--focus-c, #4f46e5) 9%, var(--tq-card)), var(--tq-card)); border:1px solid color-mix(in srgb, var(--focus-c, #4f46e5) 30%, var(--tq-line)); }
+  .tq-focus .lbl { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.6px; color:var(--focus-c, #4f46e5); display:flex; align-items:center; gap:6px; }
+  .tq-focus .ttl { font-size:17px; font-weight:800; color:var(--text-primary); margin-top:4px; line-height:1.3; }
+  .tq-focus .meta { font-size:12.5px; color:var(--text-secondary); margin-top:5px; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
+  .tq-focus .client { border-left:1px solid var(--tq-line); padding-left:18px; min-width:0; }
+  .tq-focus .client .nm { font-weight:700; color:var(--text-primary); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tq-focus .client .ph { display:inline-flex; align-items:center; gap:7px; margin-top:4px; font-size:16px; font-weight:800; color:var(--accent); text-decoration:none; font-variant-numeric:tabular-nums; }
+  .tq-focus .acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .tq-focus-empty { display:flex; align-items:center; gap:14px; border-radius:16px; padding:16px 18px; margin-bottom:16px; background:var(--tq-card); border:1px dashed var(--tq-line); color:var(--text-secondary); font-size:13.5px; }
+  .tq-focus-empty .em { font-size:26px; }
+
+  .tq-btn { display:inline-flex; align-items:center; gap:7px; border-radius:10px; border:1px solid var(--tq-line); background:var(--tq-card); color:var(--text-primary); font:700 12.5px/1 inherit; padding:9px 13px; cursor:pointer; white-space:nowrap; text-decoration:none; transition:background .12s, border-color .12s; }
+  .tq-btn:hover { border-color:var(--accent); }
+  .tq-btn.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .tq-btn.pri:hover { filter:brightness(1.07); }
+  .tq-btn.ok { background:rgba(16,185,129,.12); border-color:rgba(16,185,129,.3); color:#059669; }
+  .tq-btn.call { background:#10b981; border-color:#10b981; color:#fff; }
+  .tq-btn.sm { padding:7px 10px; font-size:12px; border-radius:8px; }
+  .tq-btn.ic { width:32px; height:32px; padding:0; justify-content:center; }
+  .tq-btn:disabled { opacity:.5; cursor:not-allowed; }
+
+  /* Asboblar paneli */
+  .tq-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .tq-chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .tq-chip { border:1px solid var(--tq-line); background:var(--tq-card); color:var(--text-secondary); font:600 12px/1 inherit; padding:7px 11px; border-radius:99px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .tq-chip:hover { color:var(--text-primary); }
+  .tq-chip.on { background:color-mix(in srgb, var(--chip-c, var(--accent)) 12%, var(--tq-card)); border-color:color-mix(in srgb, var(--chip-c, var(--accent)) 45%, transparent); color:var(--text-primary); }
+  .tq-chip .n { font-size:10.5px; font-weight:800; color:var(--text-tertiary); }
+  .tq-chip i { color:var(--chip-c, var(--text-tertiary)); }
+  .tq-search { margin-left:auto; position:relative; }
+  .tq-search input { width:240px; height:36px; border-radius:10px; border:1px solid var(--tq-line); background:var(--tq-card); color:var(--text-primary); padding:0 34px 0 34px; font-size:13px; outline:none; }
+  .tq-search input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(79,70,229,.12); }
+  .tq-search > i { position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--text-tertiary); }
+  .tq-search kbd { position:absolute; right:9px; top:50%; transform:translateY(-50%); font:600 10.5px/1 inherit; color:var(--text-tertiary); border:1px solid var(--tq-line); border-radius:5px; padding:3px 5px; }
+  .tq-select { height:36px; border-radius:10px; border:1px solid var(--tq-line); background:var(--tq-card); color:var(--text-primary); padding:0 10px; font-size:12.5px; font-weight:600; }
+
+  .tq-hint { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:12px; margin-bottom:12px; font-size:12.5px; color:var(--text-secondary);
+             background:color-mix(in srgb, #f59e0b 8%, var(--tq-card)); border:1px solid color-mix(in srgb, #f59e0b 30%, var(--tq-line)); }
+  .tq-hint i { color:#f59e0b; }
+  .tq-hint .tq-btn { margin-left:auto; }
+
+  /* Navbat (ro'yxat) */
+  .tq-group { margin-bottom:18px; }
+  .tq-ghead { display:flex; align-items:center; gap:8px; margin:0 0 8px 2px; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--text-secondary); }
+  .tq-ghead .dot { width:8px; height:8px; border-radius:50%; background:var(--g-c); }
+  .tq-ghead .n { background:color-mix(in srgb, var(--g-c) 14%, transparent); color:var(--g-c); border-radius:99px; padding:2px 8px; font-size:11px; }
+  .tq-rows { border:1px solid var(--tq-line); background:var(--tq-card); border-radius:14px; overflow:hidden; }
+  .tq-row { display:grid; grid-template-columns: 36px minmax(0,1fr) 190px 150px 34px 150px; gap:12px; align-items:center; padding:11px 14px; border-top:1px solid var(--tq-line); cursor:pointer; position:relative; transition:background .1s; }
+  .tq-row:first-child { border-top:0; }
+  .tq-row:hover { background:var(--tq-soft); }
+  .tq-row.sel { background:color-mix(in srgb, var(--accent) 7%, transparent); }
+  .tq-row.done .tt { text-decoration:line-through; color:var(--text-tertiary); }
+  .tq-row::before { content:''; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--row-c, transparent); }
+
+  .tq-check { width:28px; height:28px; border-radius:50%; border:2px solid var(--chk, rgba(148,163,184,.55)); background:transparent; color:var(--chk, var(--text-tertiary)); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all .12s; font-size:11px; }
+  .tq-check:hover { background:color-mix(in srgb, #10b981 14%, transparent); border-color:#10b981; color:#10b981; }
+  .tq-check.is-done { background:var(--c-done); border-color:var(--c-done); color:#fff; }
+  .tq-check .fa-check { opacity:.35; }
+  .tq-check:hover .fa-check, .tq-check.is-done .fa-check { opacity:1; }
+
+  .tq-main { min-width:0; }
+  .tq-l1 { display:flex; align-items:center; gap:8px; min-width:0; }
+  .tq-type { flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:6px; font-size:10.5px; background:color-mix(in srgb, var(--t-c) 14%, transparent); color:var(--t-c); }
+  .tq-row .tt, .tq-card .tt { font-weight:650; font-size:13.5px; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tq-card .tt { white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; font-size:13px; line-height:1.35; }
+  .tq-card .tq-l1 { align-items:flex-start; }
+  .tq-flag { flex-shrink:0; font-size:10px; font-weight:800; color:#dc2626; background:rgba(239,68,68,.1); border-radius:5px; padding:2px 6px; }
+  .tq-l2 { display:flex; align-items:center; gap:6px 12px; margin-top:3px; font-size:12px; color:var(--text-secondary); min-width:0; flex-wrap:wrap; }
+  .tq-l2 .cl { font-weight:600; color:var(--text-primary); }
+  .tq-l2 a.ph { color:var(--accent); font-weight:700; text-decoration:none; font-variant-numeric:tabular-nums; }
+  .tq-l2 a.ph:hover { text-decoration:underline; }
+  .tq-l2 .na { color:#d97706; font-weight:700; }
+  .tq-l2 .res { color:var(--c-done); font-weight:600; }
+
+  .tq-deal { min-width:0; }
+  .tq-deal .pn { font-size:12.5px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tq-stage { display:inline-flex; align-items:center; gap:5px; margin-top:3px; font-size:11px; font-weight:700; padding:2px 7px; border-radius:6px; max-width:100%;
+              background:color-mix(in srgb, var(--s-c, #64748b) 13%, transparent); color:color-mix(in srgb, var(--s-c, #64748b) 85%, var(--text-primary)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tq-stage::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--s-c, #64748b); flex-shrink:0; }
+
+  .tq-due { font-size:12.5px; font-weight:700; color:var(--d-c, var(--text-secondary)); white-space:nowrap; }
+  .tq-due small { display:block; font-size:11px; font-weight:500; color:var(--text-tertiary); margin-top:2px; }
+
+  .tq-av { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:800; color:#fff; flex-shrink:0; }
+  .tq-acts { display:flex; justify-content:flex-end; gap:6px; }
+
+  .tq-empty { text-align:center; padding:44px 20px; border:1px dashed var(--tq-line); border-radius:14px; background:var(--tq-card); color:var(--text-secondary); }
+  .tq-empty .em { font-size:34px; margin-bottom:8px; }
+  .tq-empty h3 { margin:0 0 4px; font-size:15px; color:var(--text-primary); }
+  .tq-empty p { margin:0; font-size:13px; }
+  .tq-more { display:flex; margin:10px auto 0; }
+  .tq-skel { height:58px; border-top:1px solid var(--tq-line); background:linear-gradient(90deg, transparent, var(--tq-soft), transparent); background-size:200% 100%; animation:tqsh 1.2s infinite; }
+  .tq-skel:first-child { border-top:0; }
+  @keyframes tqsh { from { background-position:200% 0; } to { background-position:-200% 0; } }
+
+  /* Doska */
+  .tq-board { display:grid; grid-auto-flow:column; grid-auto-columns: minmax(220px, 1fr); gap:12px; overflow-x:auto; padding-bottom:12px; align-items:start; }
+  .tq-col { border:1px solid var(--tq-line); background:var(--tq-soft); border-radius:14px; display:flex; flex-direction:column; max-height:calc(100vh - 250px); min-height:200px; transition:border-color .12s, background .12s, opacity .12s; }
+  .tq-col.drop { border-color:var(--g-c); background:color-mix(in srgb, var(--g-c) 6%, var(--tq-card)); }
+  .tq-col.nodrop { opacity:.55; }
+  .tq-colh { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--tq-line); font-size:13px; font-weight:800; color:var(--text-primary); }
+  .tq-colh .dot { width:8px; height:8px; border-radius:50%; background:var(--g-c); }
+  .tq-colh .n { margin-left:auto; font-size:11px; font-weight:800; color:var(--g-c); background:color-mix(in srgb, var(--g-c) 14%, transparent); border-radius:99px; padding:2px 8px; }
+  .tq-colb { padding:10px; display:flex; flex-direction:column; gap:8px; overflow-y:auto; }
+  .tq-card { background:var(--tq-card); border:1px solid var(--tq-line); border-left:3px solid var(--row-c, var(--tq-line)); border-radius:11px; padding:10px 12px; cursor:pointer; transition:box-shadow .12s, transform .12s; }
+  .tq-card:hover { box-shadow:var(--shadow-sm); transform:translateY(-1px); }
+  .tq-card[draggable="true"] { cursor:grab; }
+  .tq-card.dragging { opacity:.4; }
+  .tq-card .cm { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:8px; flex-wrap:wrap; }
+  .tq-card .tq-btn.sm { padding:6px 9px; font-size:11.5px; }
+  .tq-card .tq-l2 { gap:2px 8px; }
+  .tq-colb .tq-empty-col { text-align:center; padding:26px 8px; font-size:12px; color:var(--text-tertiary); }
+
+  /* Batafsil panel */
+  .tq-drawer-bg { position:fixed; inset:0; background:rgba(15,23,42,.35); backdrop-filter:blur(2px); z-index:1500; opacity:0; pointer-events:none; transition:opacity .18s; }
+  .tq-drawer-bg.open { opacity:1; pointer-events:auto; }
+  .tq-drawer { position:fixed; top:0; right:0; bottom:0; width:min(460px, 100vw); z-index:1501; background:#fff; border-left:1px solid var(--tq-line); box-shadow:-16px 0 40px rgba(15,23,42,.18);
+               transform:translateX(100%); transition:transform .22s var(--ease, ease); display:flex; flex-direction:column; }
+  [data-theme="dark"] .tq-drawer { background:#0f172a; }
+  .tq-drawer.open { transform:none; }
+  .tq-dh { padding:18px 20px 14px; border-bottom:1px solid var(--tq-line); }
+  .tq-dh .top { display:flex; align-items:center; gap:8px; }
+  .tq-dh .top .x { margin-left:auto; }
+  .tq-dh h2 { margin:10px 0 4px; font-size:18px; font-weight:800; color:var(--text-primary); line-height:1.3; }
+  .tq-db { padding:16px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:14px; }
+  .tq-df { padding:14px 20px; border-top:1px solid var(--tq-line); display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .tq-box { border:1px solid var(--tq-line); border-radius:12px; padding:12px 14px; background:var(--tq-soft); }
+  .tq-box h4 { margin:0 0 8px; font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--text-tertiary); display:flex; align-items:center; gap:6px; }
+  .tq-kv { display:grid; grid-template-columns: 110px 1fr; gap:6px 10px; font-size:13px; margin:0; }
+  .tq-kv dt { color:var(--text-tertiary); }
+  .tq-kv dd { margin:0; color:var(--text-primary); font-weight:600; min-width:0; overflow-wrap:anywhere; }
+  .tq-note { font-size:13px; line-height:1.5; color:var(--text-primary); white-space:pre-wrap; overflow-wrap:anywhere; }
+
+  /* Surish menyusi */
+  .tq-pop { position:fixed; z-index:1600; min-width:230px; background:#fff; border:1px solid var(--tq-line); border-radius:12px; box-shadow:var(--shadow-lg); padding:6px; display:none; }
+  [data-theme="dark"] .tq-pop { background:#0f172a; }
+  .tq-pop.open { display:block; }
+  .tq-pop .h { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--text-tertiary); padding:6px 10px 4px; }
+  .tq-pop button.it { display:flex; justify-content:space-between; gap:12px; width:100%; border:0; background:transparent; color:var(--text-primary); font:600 13px/1 inherit; padding:9px 10px; border-radius:8px; cursor:pointer; text-align:left; }
+  .tq-pop button.it:hover { background:var(--tq-soft); }
+  .tq-pop button.it span { color:var(--text-tertiary); font-weight:500; font-size:12px; }
+  .tq-pop .cust { display:flex; gap:6px; padding:6px 6px 4px; border-top:1px solid var(--tq-line); margin-top:4px; }
+  .tq-pop .cust input { flex:1; min-width:0; height:32px; border-radius:8px; border:1px solid var(--tq-line); background:transparent; color:var(--text-primary); padding:0 8px; font-size:12.5px; }
+
+  /* Tahrirlash oynasi */
+  .tq-seg-f { display:flex; gap:6px; flex-wrap:wrap; }
+  .tq-seg-f button { flex:1; min-width:80px; border:1px solid var(--tq-line, rgba(148,163,184,.3)); background:transparent; color:var(--text-secondary); font:700 12.5px/1 inherit; padding:9px 8px; border-radius:9px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+  .tq-seg-f button.on { border-color:var(--seg-c, var(--accent)); color:var(--text-primary); background:color-mix(in srgb, var(--seg-c, var(--accent)) 12%, transparent); }
+  .tq-seg-f button i { color:var(--seg-c, var(--accent)); }
+  .tq-quick { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .tq-quick button { border:1px dashed rgba(148,163,184,.5); background:transparent; color:var(--text-secondary); font:600 11.5px/1 inherit; padding:6px 9px; border-radius:7px; cursor:pointer; }
+  .tq-quick button:hover { border-style:solid; border-color:var(--accent); color:var(--accent); }
+
+  @media (max-width: 1180px) {
+    .tq-plan { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .tq-plan .tq-progress { grid-column: 1 / -1; }
+    .tq-row { grid-template-columns: 36px minmax(0,1fr) 150px 130px; }
+    .tq-row .tq-avc, .tq-row .tq-acts { display:none; }
+    .tq-focus { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+    .tq-focus .acts { grid-column: 1 / -1; justify-content:flex-start; }
+  }
+  @media (max-width: 760px) {
+    .tq-head { margin-bottom:12px; }
+    .tq-head h1 { font-size:21px; }
+    .tq-head-actions { gap:6px; width:100%; }
+    .tq-head-actions .tq-btn.pri { margin-left:auto; }
+    .tq-seg button { padding:7px 9px; }
+    .tq-plan { grid-template-columns: repeat(4, minmax(0,1fr)); gap:6px; }
+    .tq-tile { padding:9px 8px; border-radius:12px; }
+    .tq-tile .k { font-size:9.5px; letter-spacing:0; gap:4px; }
+    .tq-tile .v { font-size:20px; margin-top:4px; }
+    .tq-tile .s { display:none; }
+    .tq-plan .tq-progress { padding:10px 12px; display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:4px 10px; }
+    .tq-progress .v { font-size:16px; margin:0; }
+    .tq-progress .tq-bar { margin:0; }
+    .tq-progress .s { display:none; }
+    .tq-focus { grid-template-columns: 1fr; }
+    .tq-focus .client { border-left:0; padding-left:0; border-top:1px solid var(--tq-line); padding-top:12px; }
+    .tq-row { grid-template-columns: 36px minmax(0,1fr); }
+    .tq-row .tq-deal { display:none; }
+    .tq-row .tq-due { grid-column: 2; }
+    .tq-search { margin-left:0; width:100%; }
+    .tq-search input { width:100%; }
+    .tq-board { grid-auto-columns: 82vw; }
+  }
+</style>
+
+<div class="tq" id="tq">
+  <header class="tq-head">
+    <div>
+      <h1>Vazifalar</h1>
+      <p id="tqSummaryLine">Yuklanmoqda…</p>
+    </div>
+    <div class="tq-head-actions">
+      <% if (me.role === 'admin') { %>
+      <div class="tq-seg" role="group" aria-label="Kimning vazifalari">
+        <button type="button" data-scope="team" title="Jamoaning barcha vazifalari"><i class="fas fa-users"></i> Jamoa</button>
+        <button type="button" data-scope="mine" title="Faqat menga biriktirilganlar"><i class="fas fa-user"></i> Mening</button>
+      </div>
+      <% } %>
+      <div class="tq-seg" role="group" aria-label="Ko'rinish">
+        <button type="button" data-view="list"><i class="fas fa-list-check"></i> Navbat</button>
+        <button type="button" data-view="board"><i class="fas fa-table-columns"></i> Doska</button>
+      </div>
+      <% if (me.can.create) { %>
+      <button type="button" class="tq-btn pri" data-act="new" title="Yangi vazifa (N)"><i class="fas fa-plus"></i> Vazifa</button>
+      <% } %>
+    </div>
+  </header>
+
+  <section class="tq-plan" id="tqPlan">
+    <button type="button" class="tq-tile" data-bucket="overdue" style="--tile-c:var(--c-over)">
+      <div class="k"><i class="fas fa-triangle-exclamation"></i> Kechikkan</div>
+      <div class="v" id="pOverdue">–</div><div class="s" id="pOverdueS"></div>
+    </button>
+    <button type="button" class="tq-tile" data-bucket="today" style="--tile-c:var(--c-today)">
+      <div class="k"><i class="fas fa-sun"></i> Bugun</div>
+      <div class="v" id="pToday">–</div><div class="s" id="pTodayS"></div>
+    </button>
+    <button type="button" class="tq-tile" data-bucket="tomorrow" style="--tile-c:var(--c-tom)">
+      <div class="k"><i class="fas fa-cloud-sun"></i> Ertaga</div>
+      <div class="v" id="pTomorrow">–</div><div class="s" id="pTomorrowS"></div>
+    </button>
+    <button type="button" class="tq-tile" data-bucket="week" style="--tile-c:var(--c-week)">
+      <div class="k"><i class="fas fa-calendar-week"></i> 7 kun ichida</div>
+      <div class="v" id="pWeek">–</div><div class="s" id="pWeekS"></div>
+    </button>
+    <div class="tq-tile tq-progress" style="--tile-c:var(--c-done)">
+      <div class="k"><i class="fas fa-circle-check"></i> Bugungi natija</div>
+      <div class="v"><span id="pDone">–</span><span style="font-size:15px; color:var(--text-tertiary); font-weight:700;"> / <span id="pPlan">–</span></span></div>
+      <div class="tq-bar"><span id="pBar"></span></div>
+      <div class="s" id="pDoneS" style="margin-top:6px;"></div>
+    </div>
+  </section>
+
+  <div id="tqFocus"></div>
+
+  <div class="tq-tools">
+    <div class="tq-chips" id="tqBuckets"></div>
+    <div class="tq-chips" id="tqTypes"></div>
+    <select class="tq-select" id="tqAssignee" hidden aria-label="Mas'ul"></select>
+    <label class="tq-search">
+      <i class="fas fa-magnifying-glass"></i>
+      <input type="search" id="tqSearch" placeholder="Mijoz, telefon, sdelka…" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+  </div>
+
+  <div id="tqHint"></div>
+  <div id="tqList"></div>
+  <div id="tqBoard" class="tq-board" hidden></div>
+</div>
+
+<!-- Batafsil panel -->
+<div class="tq-drawer-bg" id="tqDrawerBg" data-act="close-drawer"></div>
+<aside class="tq-drawer tq" id="tqDrawer" aria-hidden="true" aria-label="Vazifa tafsilotlari"></aside>
+
+<!-- Surish menyusi -->
+<div class="tq-pop tq" id="tqPop" role="menu"></div>
+
+<!-- Yaratish / tahrirlash -->
+<div class="modal-overlay hidden" id="taskModal">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <h2 id="taskModalTitle">Yangi vazifa</h2>
+      <button class="modal-close" type="button" data-act="close-modal" aria-label="Yopish">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="taskId">
+      <input type="hidden" id="t-dealId">
+      <input type="hidden" id="t-clientId">
+      <input type="hidden" id="t-actionType" value="Aloqaga chiqish">
+      <input type="hidden" id="t-priority" value="medium">
+
+      <div id="t-dealCtx" class="tq-box" style="display:none; margin-bottom:12px;"></div>
+
+      <div class="form-group">
+        <label class="form-label" for="t-title">Nima qilish kerak? *</label>
+        <input type="text" id="t-title" class="form-control" maxlength="500" placeholder="Masalan: narxni tasdiqlash uchun qo'ng'iroq">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Turi</label>
+        <div class="tq-seg-f" id="t-typeSeg">
+          <button type="button" data-type="Aloqaga chiqish" style="--seg-c:#0ea5e9"><i class="fas fa-phone"></i> Qo'ng'iroq</button>
+          <button type="button" data-type="Uchrashuv" style="--seg-c:#6366f1"><i class="fas fa-handshake"></i> Uchrashuv</button>
+          <button type="button" data-type="To'lov kutish" style="--seg-c:#f59e0b"><i class="fas fa-credit-card"></i> To'lov</button>
+          <button type="button" data-type="Bron qilish" style="--seg-c:#10b981"><i class="fas fa-ticket"></i> Bron</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Qachon</label>
+        <div class="form-grid form-grid-2" style="gap:8px;">
+          <input type="date" id="t-dueDate" class="form-control" aria-label="Sana">
+          <input type="time" id="t-dueTime" class="form-control" aria-label="Vaqt">
+        </div>
+        <div class="tq-quick" id="t-quick">
+          <button type="button" data-q="1h">+1 soat</button>
+          <button type="button" data-q="today18">Bugun 18:00</button>
+          <button type="button" data-q="tomorrow">Ertaga 10:00</button>
+          <button type="button" data-q="2d">+2 kun</button>
+          <button type="button" data-q="monday">Dushanba 10:00</button>
+          <button type="button" data-q="week">+1 hafta</button>
+        </div>
+      </div>
+
+      <div class="form-grid form-grid-2" style="gap:12px;">
+        <div class="form-group">
+          <label class="form-label">Muhimlik</label>
+          <div class="tq-seg-f" id="t-prioSeg">
+            <button type="button" data-prio="low" style="--seg-c:#22c55e">Past</button>
+            <button type="button" data-prio="medium" style="--seg-c:#eab308">O'rta</button>
+            <button type="button" data-prio="high" style="--seg-c:#ef4444">Yuqori</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="t-assignedTo">Mas'ul</label>
+          <select id="t-assignedTo" class="form-control"><option value="">— O'zim —</option></select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="t-description">Izoh</label>
+        <textarea id="t-description" class="form-control" rows="3" placeholder="Mijoz nima dedi, nimani eslatish kerak…"></textarea>
+      </div>
+
+      <div class="form-group" id="taskDealStageGroup" hidden>
+        <label class="form-label" for="t-dealStage">Sdelka bosqichini ham o'zgartirish</label>
+        <select id="t-dealStage" class="form-control"><option value="">— O'zgarmasin —</option></select>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" data-act="close-modal">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" id="taskSaveBtn" data-act="save"><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── Holat ─────────────────────────────────────────────────────────
+  var ME = <%- JSON.stringify(me).replace(/</g, '\\u003c') %>;
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem('tq.' + k); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('tq.' + k, v); } catch (e) {} }
+  };
+  var S = {
+    tasks: [], loaded: false, error: null,
+    view: LS.get('view', 'list') === 'board' ? 'board' : 'list',
+    scope: ME.role === 'admin' ? (LS.get('scope', 'team') === 'mine' ? 'mine' : 'team') : 'mine',
+    bucket: 'open', type: 'all', assignee: 'all', q: '',
+    skip: {}, openId: null, showAllDone: false, users: null, pipelines: {}
+  };
+
+  // ── Yordamchilar ──────────────────────────────────────────────────
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  var p2 = function (n) { return String(n).padStart(2, '0'); };
+  var clockOffset = Number(window.SELO_CLOCK_OFFSET) || 0;
+  var nowMs = function () { return Date.now() + clockOffset; };
+  var dayStart = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  var addDays = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  var ymd = function (d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+  var hm = function (d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  var dmy = function (d) { return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear(); };
+  var WD = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+  function toast(m, t) { if (typeof showToast === 'function') showToast(m, t || 'info'); }
+  function digits(s) { return String(s || '').replace(/\D/g, ''); }
+
+  function money(v, cur) {
+    var fx = window.SELO_FX || {};
+    var code = cur || 'UZS';
+    var sym = (fx.symbols && fx.symbols[code]) || (code !== 'UZS' ? code : "so'm");
+    var n = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: code !== 'UZS' ? 2 : 0 }).format(Number(v) || 0);
+    return sym === '$' || sym === '€' ? sym + n : n + ' ' + sym;
+  }
+
+  var TYPES = [
+    { key: 'call',    label: "Qo'ng'iroq", icon: 'fa-phone',        color: '#0ea5e9', match: function (a) { return !a || a === 'Aloqaga chiqish' || a === 'Qayta aloqa' || a === 'Aloqa' || a === 'Связаться'; } },
+    { key: 'meeting', label: 'Uchrashuv',  icon: 'fa-handshake',    color: '#6366f1', match: function (a) { return a === 'Uchrashuv'; } },
+    { key: 'payment', label: "To'lov",     icon: 'fa-credit-card',  color: '#f59e0b', match: function (a) { return a === "To'lov kutish" || a === 'To_lov kutish' || a === 'Nasiya eslatma'; } },
+    { key: 'booking', label: 'Bron',       icon: 'fa-ticket',       color: '#10b981', match: function (a) { return a === 'Bron qilish'; } },
+    { key: 'other',   label: 'Boshqa',     icon: 'fa-circle-check', color: '#64748b', match: function () { return true; } }
+  ];
+  function typeOf(t) { var a = t && t.actionType ? String(t.actionType) : ''; for (var i = 0; i < TYPES.length; i++) if (TYPES[i].match(a)) return TYPES[i]; return TYPES[TYPES.length - 1]; }
+  function isCall(t) { return typeOf(t).key === 'call'; }
+
+  var BUCKETS = {
+    overdue:  { label: 'Kechikkan',    color: 'var(--c-over)',  icon: 'fa-triangle-exclamation' },
+    today:    { label: 'Bugun',        color: 'var(--c-today)', icon: 'fa-sun' },
+    tomorrow: { label: 'Ertaga',       color: 'var(--c-tom)',   icon: 'fa-cloud-sun' },
+    week:     { label: '7 kun ichida', color: 'var(--c-week)',  icon: 'fa-calendar-week' },
+    later:    { label: 'Keyinroq',     color: 'var(--c-later)', icon: 'fa-calendar' },
+    nodate:   { label: 'Sanasiz',      color: 'var(--c-none)',  icon: 'fa-circle-question' },
+    done:     { label: 'Bajarilgan',   color: 'var(--c-done)',  icon: 'fa-circle-check' }
+  };
+  var OPEN_ORDER = ['overdue', 'today', 'tomorrow', 'week', 'later', 'nodate'];
+
+  /** Vazifaning aniq vaqti: sana + soat (mahalliy). */
+  function dueOf(t) {
+    if (!t || !t.dueDate) return null;
+    var d = new Date(t.dueDate);
+    if (isNaN(d.getTime())) return null;
+    if (t.dueTime && /^\d{1,2}:\d{2}$/.test(t.dueTime)) {
+      var pr = t.dueTime.split(':'); d = new Date(d); d.setHours(+pr[0], +pr[1], 0, 0);
+    }
+    return d;
+  }
+  function doneAt(t) { var v = t.completedAt || t.updatedAt; var d = v ? new Date(v) : null; return d && !isNaN(d.getTime()) ? d : null; }
+
+  function bucketOf(t) {
+    if (t.completed) return 'done';
+    var d = dueOf(t);
+    if (!d) return 'nodate';
+    var now = nowMs();
+    if (d.getTime() < now) return 'overdue';
+    var diff = Math.round((dayStart(d) - dayStart(now)) / 86400000);
+    if (diff <= 0) return 'today';
+    if (diff === 1) return 'tomorrow';
+    if (diff <= 7) return 'week';
+    return 'later';
+  }
+
+  /** Inson tilidagi muddat: "2 soat kechikdi", "bugun 14:00", "ertaga 10:00". */
+  function relDue(d) {
+    if (!d) return { main: 'Sana yo\'q', sub: '' };
+    var now = nowMs(), diff = d.getTime() - now, abs = Math.abs(diff);
+    var mins = Math.round(abs / 60000), hrs = Math.floor(abs / 3600000), days = Math.floor(abs / 86400000);
+    var dd = Math.round((dayStart(d) - dayStart(now)) / 86400000);
+    var full = dmy(d) + ' ' + hm(d);
+    if (diff < 0) {
+      var m = mins < 60 ? Math.max(mins, 1) + ' daqiqa' : hrs < 24 ? hrs + ' soat' : days + ' kun';
+      return { main: m + ' kechikdi', sub: full };
+    }
+    if (mins < 1) return { main: 'hozir', sub: full };
+    if (dd === 0) return mins < 60 ? { main: mins + ' daqiqadan so\'ng', sub: 'bugun ' + hm(d) } : { main: 'bugun ' + hm(d), sub: '' };
+    if (dd === 1) return { main: 'ertaga ' + hm(d), sub: WD[d.getDay()] };
+    if (dd < 7) return { main: WD[d.getDay()] + ' ' + hm(d), sub: dmy(d) };
+    return { main: dmy(d), sub: hm(d) };
+  }
+
+  function clientOf(t) { return t.client || (t.deal && t.deal.client) || null; }
+  function initials(name) { var p = String(name || '?').trim().split(/\s+/); return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase(); }
+  function avColor(id) { var c = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#ef4444']; return c[Math.abs(Number(id) || 0) % c.length]; }
+  function prioHigh(t) { return t.priority === 'high' || t.priority === 'urgent'; }
+  function dealPaid(deal) { if (!deal) return 0; return deal.stage && deal.stage.isWon ? Number(deal.amount) || 0 : Number(deal.paidAmount) || 0; }
+  function dealClosed(deal) { return !!(deal && (deal.status === 'won' || deal.status === 'lost' || (deal.stage && (deal.stage.isWon || deal.stage.isLost)))); }
+
+  // ── Ma'lumot ──────────────────────────────────────────────────────
+  var loading = null;
+  function load() {
+    if (loading) return loading;
+    loading = (async function () {
+      try {
+        var f = typeof fetchWithTimeout === 'function' ? fetchWithTimeout : fetch;
+        var r = await f('/api/tasks' + (S.scope === 'mine' && ME.role === 'admin' ? '?mine=true' : ''));
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(d.message || ('Server xatosi: ' + r.status));
+        S.tasks = Array.isArray(d) ? d : [];
+        S.error = null;
+      } catch (e) {
+        S.error = e && e.message ? e.message : 'Yuklab bo\'lmadi';
+      } finally {
+        S.loaded = true; loading = null; render();
+      }
+    })();
+    return loading;
+  }
+  function afterChange() {
+    if (typeof window.updateSidebarTaskBadge === 'function') window.updateSidebarTaskBadge();
+    return load();
+  }
+
+  async function api(url, method, body) {
+    var r = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) { var err = new Error(d.message || 'Xatolik'); err.data = d; throw err; }
+    return d;
+  }
+
+  // ── Filtrlash ─────────────────────────────────────────────────────
+  function matchesFilters(t, ignoreBucket) {
+    if (S.type !== 'all' && typeOf(t).key !== S.type) return false;
+    if (S.assignee !== 'all') {
+      if (S.assignee === 'none' ? t.assignedToId : String(t.assignedToId) !== S.assignee) return false;
+    }
+    if (S.q) {
+      var q = S.q.toLowerCase(), qd = digits(S.q), c = clientOf(t);
+      var hay = [t.title, t.description, t.result, c && c.name, c && c.company, t.deal && t.deal.productName].join(' ').toLowerCase();
+      var phones = c ? digits(c.phone) + ' ' + digits(c.phone2) : '';
+      if (hay.indexOf(q) === -1 && !(qd.length >= 3 && phones.indexOf(qd) !== -1)) return false;
+    }
+    if (ignoreBucket) return true;
+    var b = bucketOf(t);
+    if (S.bucket === 'open') return b !== 'done';
+    if (S.bucket === 'week') return b === 'today' || b === 'tomorrow' || b === 'week';
+    return b === S.bucket;
+  }
+  function sortOpen(a, b) {
+    var da = dueOf(a), db = dueOf(b);
+    if (da && db && da.getTime() !== db.getTime()) return da - db;
+    if (!da !== !db) return da ? -1 : 1;
+    if (prioHigh(a) !== prioHigh(b)) return prioHigh(a) ? -1 : 1;
+    return (a.id || 0) - (b.id || 0);
+  }
+  function sortDone(a, b) { var x = doneAt(a), y = doneAt(b); return (y ? y.getTime() : 0) - (x ? x.getTime() : 0); }
+
+  // ── Ko'rinish: umumiy ─────────────────────────────────────────────
+  function render() {
+    syncControls();
+    renderPlan();
+    renderFocus();
+    renderChips();
+    renderHint();
+    if (S.view === 'board') { $('tqList').hidden = true; $('tqBoard').hidden = false; renderBoard(); }
+    else { $('tqBoard').hidden = true; $('tqList').hidden = false; renderList(); }
+    if (S.openId) renderDrawer(S.openId);
+  }
+
+  function syncControls() {
+    document.querySelectorAll('[data-view]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-view') === S.view); });
+    document.querySelectorAll('[data-scope]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-scope') === S.scope); });
+    document.querySelectorAll('.tq-tile[data-bucket]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-bucket') === S.bucket); });
+  }
+
+  function renderPlan() {
+    var base = S.tasks.filter(function (t) { return matchesFilters(t, true); });
+    var c = { overdue: 0, today: 0, tomorrow: 0, week: 0, later: 0, nodate: 0 }, callsToday = 0;
+    var t0 = dayStart(nowMs()).getTime(), doneToday = 0, oldestOver = null;
+    base.forEach(function (t) {
+      var b = bucketOf(t);
+      if (b === 'done') { var d = doneAt(t); if (d && d.getTime() >= t0) doneToday++; return; }
+      c[b]++;
+      if (b === 'today' && isCall(t)) callsToday++;
+      if (b === 'overdue') { var du = dueOf(t); if (du && (!oldestOver || du < oldestOver)) oldestOver = du; }
+    });
+    $('pOverdue').textContent = c.overdue;
+    $('pOverdueS').textContent = oldestOver ? 'eng eskisi ' + relDue(oldestOver).main : 'hammasi o\'z vaqtida';
+    document.querySelector('.tq-tile[data-bucket="overdue"]').classList.toggle('alert', c.overdue > 0);
+    $('pToday').textContent = c.today;
+    $('pTodayS').textContent = callsToday ? callsToday + ' ta qo\'ng\'iroq' : '';
+    $('pTomorrow').textContent = c.tomorrow;
+    $('pWeek').textContent = c.today + c.tomorrow + c.week;
+    $('pWeekS').textContent = c.later ? '+' + c.later + ' keyinroq' : '';
+    var plan = doneToday + c.overdue + c.today;
+    $('pDone').textContent = doneToday;
+    $('pPlan').textContent = plan;
+    $('pBar').style.width = (plan ? Math.round(doneToday * 100 / plan) : 0) + '%';
+    $('pDoneS').textContent = plan === 0 ? 'bugun uchun ish yo\'q' : (doneToday >= plan ? 'bugungi reja bajarildi' : (plan - doneToday) + ' ta qoldi');
+
+    var line;
+    if (!S.loaded) line = 'Yuklanmoqda…';
+    else if (S.error) line = 'Vazifalarni yuklab bo\'lmadi';
+    else {
+      var left = c.overdue + c.today;
+      if (left === 0) line = doneToday ? 'Bugungi ishlar tugadi — <b>' + doneToday + ' ta bajarildi</b>. Ertaga ' + c.tomorrow + ' ta.' : 'Bugun uchun vazifa yo\'q. Ertaga ' + c.tomorrow + ' ta.';
+      else line = 'Bugun <b>' + left + ' ta ish</b>' + (c.overdue ? ', shundan <b style="color:var(--c-over)">' + c.overdue + ' tasi kechikkan</b>' : '') + (doneToday ? ' · ' + doneToday + ' ta bajarildi' : '');
+    }
+    $('tqSummaryLine').innerHTML = line;
+  }
+
+  // ── "Hozir" kartasi ───────────────────────────────────────────────
+  function focusQueue() {
+    return S.tasks.filter(function (t) {
+      if (t.completed || S.skip[t.id]) return false;
+      var b = bucketOf(t);
+      return (b === 'overdue' || b === 'today') && matchesFilters(t, true);
+    }).sort(sortOpen);
+  }
+  function renderFocus() {
+    var box = $('tqFocus');
+    if (S.view !== 'list' || !S.loaded || S.error || !(S.bucket === 'open' || S.bucket === 'overdue' || S.bucket === 'today')) { box.innerHTML = ''; return; }
+    var q = focusQueue();
+    if (!q.length) {
+      var skipped = Object.keys(S.skip).length;
+      box.innerHTML = S.tasks.some(function (t) { return !t.completed; })
+        ? '<div class="tq-focus-empty"><span class="em">🎉</span><div><b style="color:var(--text-primary)">Hozircha shoshilinch ish yo\'q.</b> ' + (skipped ? skipped + ' ta vazifani o\'tkazib yubordingiz — <a href="#" data-act="unskip">qaytarish</a>.' : 'Keyingi vazifalar pastda.') + '</div></div>'
+        : '';
+      return;
+    }
+    var t = q[0], c = clientOf(t), ty = typeOf(t), r = relDue(dueOf(t)), b = bucketOf(t);
+    var col = b === 'overdue' ? 'var(--c-over)' : 'var(--c-today)';
+    var deal = t.deal, stage = deal && deal.stage;
+    var debt = deal ? Math.max((Number(deal.amount) || 0) - dealPaid(deal), 0) : 0;
+    var na = deal && Number(deal.noAnswerStreak) > 0 ? '<span style="color:#d97706; font-weight:700;">📵 ' + Number(deal.noAnswerStreak) + ' marta ketma-ket ko\'tarmadi</span>' : '';
+    box.innerHTML =
+      '<div class="tq-focus" style="--focus-c:' + col + '">' +
+        '<div style="min-width:0;">' +
+          '<div class="lbl"><i class="fas fa-bolt"></i> Hozir · ' + esc(r.main) + (q.length > 1 ? ' <span style="color:var(--text-tertiary); font-weight:700;">· navbatda yana ' + (q.length - 1) + '</span>' : '') + '</div>' +
+          '<div class="ttl"><span class="tq-type" style="--t-c:' + ty.color + '; margin-right:6px; vertical-align:2px;"><i class="fas ' + ty.icon + '"></i></span>' + esc(t.title || 'Vazifa') + '</div>' +
+          '<div class="meta">' +
+            (deal ? '<span><i class="fas fa-briefcase" style="opacity:.6"></i> ' + esc(deal.productName || 'Sdelka') + (Number(deal.amount) ? ' · ' + money(deal.amount, deal.currency) : '') + '</span>' : '') +
+            (stage ? '<span class="tq-stage" style="--s-c:' + esc(stage.color || '#64748b') + '; margin-top:0">' + esc(stage.name) + '</span>' : '') +
+            (debt > 0 && deal && Number(deal.paidAmount) > 0 ? '<span>Qarz: <b>' + money(debt, deal.currency) + '</b></span>' : '') +
+            na +
+          '</div>' +
+          (t.description ? '<div class="meta" style="margin-top:6px; color:var(--text-primary);">' + esc(String(t.description).slice(0, 180)) + (String(t.description).length > 180 ? '…' : '') + '</div>' : '') +
+        '</div>' +
+        '<div class="client">' +
+          (c ? '<div class="nm">' + esc(c.name || 'Mijoz') + (c.city ? ' <span style="font-weight:500; color:var(--text-tertiary); font-size:12px;">· ' + esc(c.city) + '</span>' : '') + '</div>' +
+               (c.phone ? '<a class="ph" href="tel:' + esc(c.phone) + '"><i class="fas fa-phone" style="font-size:13px"></i>' + esc(c.phone) + '</a>' : '<div style="font-size:12px; color:var(--text-tertiary); margin-top:4px;">Telefon yo\'q</div>') +
+               (c.phone2 ? '<div style="font-size:12px; margin-top:2px;"><a href="tel:' + esc(c.phone2) + '" style="color:var(--text-secondary); text-decoration:none;">2: ' + esc(c.phone2) + '</a></div>' : '')
+             : '<div style="font-size:12.5px; color:var(--text-tertiary);">Mijoz biriktirilmagan</div>') +
+        '</div>' +
+        '<div class="acts">' +
+          (c && c.phone ? '<a class="tq-btn call" href="tel:' + esc(c.phone) + '"><i class="fas fa-phone"></i> Qo\'ng\'iroq</a>' : '') +
+          primaryBtn(t, '') +
+          '<button type="button" class="tq-btn" data-act="snooze" data-id="' + t.id + '" title="Keyinga surish"><i class="fas fa-clock"></i> Surish</button>' +
+          (q.length > 1 ? '<button type="button" class="tq-btn ic" data-act="skip" data-id="' + t.id + '" title="Keyingisiga o\'tish"><i class="fas fa-forward"></i></button>' : '') +
+          '<button type="button" class="tq-btn ic" data-act="open" data-id="' + t.id + '" title="Batafsil"><i class="fas fa-up-right-and-down-left-from-center"></i></button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  /** Asosiy tugma: qo'ng'iroq — Natija; boshqasi — Bajarildi; yopilgan — Qaytarish. */
+  function primaryBtn(t, cls) {
+    if (t.completed) return ME.can.edit ? '<button type="button" class="tq-btn ' + cls + '" data-act="reopen" data-id="' + t.id + '"><i class="fas fa-rotate-left"></i> Qaytarish</button>' : '';
+    if (isCall(t)) return '<button type="button" class="tq-btn pri ' + cls + '" data-act="outcome" data-id="' + t.id + '" title="Gaplashdim / ko\'tarmadi / surish / rad etdi"><i class="fas fa-headset"></i> Natija</button>';
+    return '<button type="button" class="tq-btn ok ' + cls + '" data-act="done" data-id="' + t.id + '"><i class="fas fa-check"></i> Bajarildi</button>';
+  }
+
+  // ── Chiplar ───────────────────────────────────────────────────────
+  function renderChips() {
+    var base = S.tasks.filter(function (t) { return matchesFilters(t, true); });
+    var cnt = { open: 0, done: 0, later: 0, nodate: 0 };
+    base.forEach(function (t) { var b = bucketOf(t); if (b === 'done') cnt.done++; else { cnt.open++; if (b === 'later') cnt.later++; if (b === 'nodate') cnt.nodate++; } });
+    var chips = [
+      { k: 'open', label: 'Ochiq', icon: 'fa-inbox', n: cnt.open },
+      { k: 'nodate', label: 'Sanasiz', icon: BUCKETS.nodate.icon, n: cnt.nodate, c: BUCKETS.nodate.color },
+      { k: 'later', label: 'Keyinroq', icon: BUCKETS.later.icon, n: cnt.later, c: BUCKETS.later.color },
+      { k: 'done', label: 'Bajarilgan', icon: BUCKETS.done.icon, n: cnt.done, c: BUCKETS.done.color }
+    ].filter(function (x) { return x.k === 'open' || x.k === 'done' || x.n > 0 || S.bucket === x.k; });
+    if (S.view === 'board') chips = chips.filter(function (x) { return x.k === 'open' || x.k === 'done'; });
+    $('tqBuckets').innerHTML = chips.map(function (x) {
+      return '<button type="button" class="tq-chip' + (S.bucket === x.k ? ' on' : '') + '" data-bucket="' + x.k + '" style="--chip-c:' + (x.c || 'var(--accent)') + '"><i class="fas ' + x.icon + '"></i> ' + x.label + ' <span class="n">' + x.n + '</span></button>';
+    }).join('');
+
+    var tc = {}; S.tasks.forEach(function (t) { if (!t.completed) { var k = typeOf(t).key; tc[k] = (tc[k] || 0) + 1; } });
+    var present = TYPES.filter(function (ty) { return tc[ty.key] || S.type === ty.key; });
+    $('tqTypes').innerHTML = present.length > 1 || S.type !== 'all'
+      ? '<button type="button" class="tq-chip' + (S.type === 'all' ? ' on' : '') + '" data-type="all">Barcha turlar</button>' +
+        present.map(function (ty) { return '<button type="button" class="tq-chip' + (S.type === ty.key ? ' on' : '') + '" data-type="' + ty.key + '" style="--chip-c:' + ty.color + '"><i class="fas ' + ty.icon + '"></i> ' + ty.label + ' <span class="n">' + (tc[ty.key] || 0) + '</span></button>'; }).join('')
+      : '';
+
+    var sel = $('tqAssignee');
+    if (ME.role === 'admin' && S.scope === 'team') {
+      var people = {}, none = 0;
+      S.tasks.forEach(function (t) { if (t.assignedTo) people[t.assignedTo.id] = t.assignedTo.fullName || t.assignedTo.email; else none++; });
+      var ids = Object.keys(people);
+      if (ids.length > 1 || none) {
+        sel.hidden = false;
+        sel.innerHTML = '<option value="all">Barcha xodimlar</option>' +
+          ids.sort(function (a, b) { return String(people[a]).localeCompare(String(people[b])); }).map(function (id) { return '<option value="' + id + '">' + esc(people[id]) + (Number(id) === ME.id ? ' (men)' : '') + '</option>'; }).join('') +
+          (none ? '<option value="none">Biriktirilmagan</option>' : '');
+        sel.value = S.assignee;
+        if (sel.value !== S.assignee) { S.assignee = 'all'; sel.value = 'all'; }
+      } else { sel.hidden = true; }
+    } else { sel.hidden = true; S.assignee = 'all'; }
+  }
+
+  function renderHint() {
+    var stale = S.tasks.filter(function (t) { return !t.completed && dealClosed(t.deal); });
+    $('tqHint').innerHTML = stale.length
+      ? '<div class="tq-hint"><i class="fas fa-broom"></i><span><b>' + stale.length + ' ta vazifa</b> allaqachon yopilgan (yutilgan yoki yo\'qotilgan) sdelkalarga tegishli.</span><button type="button" class="tq-btn sm" data-act="cleanup">Ularni yopish</button></div>'
+      : '';
+  }
+
+  // ── Navbat (ro'yxat) ──────────────────────────────────────────────
+  var DONE_LIMIT = 60;
+  function renderList() {
+    var el = $('tqList');
+    if (!S.loaded) { el.innerHTML = '<div class="tq-rows">' + '<div class="tq-skel"></div>'.repeat(5) + '</div>'; return; }
+    if (S.error) { el.innerHTML = emptyHtml('⚠️', 'Vazifalarni yuklab bo\'lmadi', esc(S.error) + ' — <a href="#" data-act="reload">qayta urinish</a>'); return; }
+
+    var list = S.tasks.filter(function (t) { return matchesFilters(t); });
+    if (!list.length) {
+      if (S.q) el.innerHTML = emptyHtml('🔍', 'Hech narsa topilmadi', '"' + esc(S.q) + '" bo\'yicha vazifa yo\'q.');
+      else if (S.bucket === 'done') el.innerHTML = emptyHtml('📭', 'Hali bajarilgan vazifa yo\'q', '');
+      else if (S.bucket === 'open') el.innerHTML = emptyHtml('✅', 'Ochiq vazifa yo\'q', 'Hamma ish bajarilgan.' + (ME.can.create ? ' Yangi vazifa qo\'shish uchun <b>N</b> tugmasini bosing.' : ''));
+      else el.innerHTML = emptyHtml('✅', esc(BUCKETS[S.bucket].label) + ' — vazifa yo\'q', '<a href="#" data-bucket-link="open">Barcha ochiq vazifalar</a>');
+      return;
+    }
+
+    var html = '';
+    if (S.bucket === 'done') {
+      list.sort(sortDone);
+      var shown = S.showAllDone ? list : list.slice(0, DONE_LIMIT);
+      var t0 = dayStart(nowMs()).getTime(), y0 = t0 - 86400000;
+      var g = { today: [], yday: [], older: [] };
+      shown.forEach(function (t) { var d = doneAt(t), ms = d ? d.getTime() : 0; (ms >= t0 ? g.today : ms >= y0 ? g.yday : g.older).push(t); });
+      html += groupHtml('Bugun bajarilgan', 'var(--c-done)', g.today) + groupHtml('Kecha', 'var(--c-done)', g.yday) + groupHtml('Avvalroq', 'var(--c-none)', g.older);
+      if (list.length > shown.length) html += '<button type="button" class="tq-btn tq-more" data-act="more-done">Yana ' + (list.length - shown.length) + ' tasini ko\'rsatish</button>';
+    } else {
+      list.sort(sortOpen);
+      var groups = {}; OPEN_ORDER.forEach(function (k) { groups[k] = []; });
+      list.forEach(function (t) { groups[bucketOf(t)].push(t); });
+      OPEN_ORDER.forEach(function (k) { html += groupHtml(BUCKETS[k].label, BUCKETS[k].color, groups[k]); });
+    }
+    el.innerHTML = html;
+  }
+
+  function groupHtml(title, color, items) {
+    if (!items.length) return '';
+    return '<section class="tq-group"><div class="tq-ghead" style="--g-c:' + color + '"><span class="dot"></span>' + esc(title) + ' <span class="n">' + items.length + '</span></div>' +
+      '<div class="tq-rows">' + items.map(rowHtml).join('') + '</div></section>';
+  }
+
+  function rowHtml(t) {
+    var b = bucketOf(t), ty = typeOf(t), c = clientOf(t), deal = t.deal;
+    var rowC = b === 'overdue' ? 'var(--c-over)' : b === 'today' ? 'var(--c-today)' : b === 'done' ? 'var(--c-done)' : 'transparent';
+    var r = t.completed ? (function () { var d = doneAt(t); return { main: d ? 'bajarildi ' + hm(d) : 'bajarildi', sub: d ? dmy(d) : '' }; })() : relDue(dueOf(t));
+    var dueC = t.completed ? 'var(--c-done)' : b === 'overdue' ? 'var(--c-over)' : b === 'today' ? 'var(--c-today)' : 'var(--text-secondary)';
+    var showProduct = deal && deal.productName && String(t.title || '').toLowerCase().indexOf(String(deal.productName).toLowerCase()) === -1;
+    var who = t.assignedTo ? (t.assignedTo.fullName || t.assignedTo.email) : '';
+    var l2 = [];
+    if (c) {
+      l2.push('<span class="cl">' + esc(c.name || 'Mijoz') + '</span>');
+      if (c.phone) l2.push('<a class="ph" href="tel:' + esc(c.phone) + '" data-stop="1"><i class="fas fa-phone" style="font-size:9.5px"></i> ' + esc(c.phone) + '</a>');
+    }
+    if (!t.completed && deal && Number(deal.noAnswerStreak) > 0) l2.push('<span class="na" title="Ketma-ket ko\'tarmagan">📵 ' + Number(deal.noAnswerStreak) + '×</span>');
+    if (t.completed && t.result) l2.push('<span class="res"><i class="fas fa-check" style="font-size:9.5px"></i> ' + esc(String(t.result).slice(0, 90)) + '</span>');
+    else if (t.description) l2.push('<span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:360px;">' + esc(String(t.description).replace(/\s+/g, ' ').slice(0, 140)) + '</span>');
+
+    var checkAct = t.completed ? (ME.can.edit ? 'reopen' : 'open') : (isCall(t) ? 'outcome' : 'done');
+    return '<div class="tq-row' + (t.completed ? ' done' : '') + (S.openId === t.id ? ' sel' : '') + '" data-open="' + t.id + '" style="--row-c:' + rowC + (rowC !== 'transparent' ? '; --chk:' + rowC : '') + '">' +
+      '<button type="button" class="tq-check' + (t.completed ? ' is-done' : '') + '" data-act="' + checkAct + '" data-id="' + t.id + '" title="' + (t.completed ? 'Qayta ochish' : isCall(t) ? 'Qo\'ng\'iroq natijasi' : 'Bajarildi') + '"><i class="fas fa-check"></i></button>' +
+      '<div class="tq-main">' +
+        '<div class="tq-l1"><span class="tq-type" style="--t-c:' + ty.color + '" title="' + ty.label + '"><i class="fas ' + ty.icon + '"></i></span><span class="tt">' + esc(t.title || 'Vazifa') + '</span>' + (prioHigh(t) && !t.completed ? '<span class="tq-flag">MUHIM</span>' : '') + '</div>' +
+        (l2.length ? '<div class="tq-l2">' + l2.join('') + '</div>' : '') +
+      '</div>' +
+      '<div class="tq-deal">' + (deal
+        ? (showProduct ? '<div class="pn">' + esc(deal.productName) + '</div>' : '') +
+          (deal.stage ? '<span class="tq-stage" style="--s-c:' + esc(deal.stage.color || '#64748b') + '">' + esc(deal.stage.name) + '</span>' : '') +
+          (!showProduct && Number(deal.amount) ? '<div style="font-size:11.5px; color:var(--text-tertiary); margin-top:3px;">' + money(deal.amount, deal.currency) + '</div>' : '')
+        : '<span style="color:var(--text-tertiary); font-size:12px;">—</span>') + '</div>' +
+      '<div class="tq-due" style="--d-c:' + dueC + '">' + esc(r.main) + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div>' +
+      '<div class="tq-avc">' + (who ? '<div class="tq-av" style="background:' + avColor(t.assignedToId) + '" title="' + esc(who) + '">' + esc(initials(who)) + '</div>' : '') + '</div>' +
+      '<div class="tq-acts">' +
+        (!t.completed ? primaryBtn(t, 'sm') + '<button type="button" class="tq-btn sm ic" data-act="snooze" data-id="' + t.id + '" title="Keyinga surish"><i class="fas fa-clock"></i></button>' : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  function emptyHtml(em, h, p) { return '<div class="tq-empty"><div class="em">' + em + '</div><h3>' + h + '</h3>' + (p ? '<p>' + p + '</p>' : '') + '</div>'; }
+
+  // ── Doska ─────────────────────────────────────────────────────────
+  var dragId = null;
+  function renderBoard() {
+    var el = $('tqBoard');
+    if (!S.loaded) { el.innerHTML = '<div class="tq-col"><div class="tq-colb"><div class="tq-skel"></div><div class="tq-skel"></div></div></div>'.repeat(4); return; }
+    if (S.error) { el.innerHTML = emptyHtml('⚠️', 'Vazifalarni yuklab bo\'lmadi', esc(S.error)); return; }
+    var list = S.tasks.filter(function (t) { return matchesFilters(t, true); });
+    var cols;
+    if (S.bucket === 'done') {
+      cols = [{ k: 'done', items: list.filter(function (t) { return t.completed; }).sort(sortDone).slice(0, 80) }];
+    } else {
+      var g = {}; OPEN_ORDER.forEach(function (k) { g[k] = []; });
+      list.forEach(function (t) { if (!t.completed) g[bucketOf(t)].push(t); });
+      cols = OPEN_ORDER.filter(function (k) { return k !== 'nodate' || g.nodate.length; }).map(function (k) { return { k: k, items: g[k].sort(sortOpen) }; });
+    }
+    var canDrag = S.bucket !== 'done';
+    el.innerHTML = cols.map(function (col) {
+      var bk = BUCKETS[col.k], droppable = canDrag && col.k !== 'overdue' && col.k !== 'nodate' && col.k !== 'done';
+      return '<div class="tq-col" data-col="' + col.k + '"' + (droppable ? ' data-drop="1"' : '') + ' style="--g-c:' + bk.color + '">' +
+        '<div class="tq-colh"><span class="dot"></span>' + bk.label + '<span class="n">' + col.items.length + '</span></div>' +
+        '<div class="tq-colb">' + (col.items.length ? col.items.map(function (t) { return cardHtml(t, canDrag); }).join('') : '<div class="tq-empty-col">' + (droppable ? 'Bu yerga sudrab qo\'ying' : 'Bo\'sh') + '</div>') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function cardHtml(t, canDrag) {
+    var b = bucketOf(t), ty = typeOf(t), c = clientOf(t), r = t.completed ? { main: 'bajarildi' } : relDue(dueOf(t));
+    var rowC = b === 'overdue' ? 'var(--c-over)' : b === 'today' ? 'var(--c-today)' : b === 'done' ? 'var(--c-done)' : 'var(--tq-line)';
+    var who = t.assignedTo ? (t.assignedTo.fullName || t.assignedTo.email) : '';
+    return '<div class="tq-card" data-open="' + t.id + '"' + (canDrag && !t.completed ? ' draggable="true" data-drag="' + t.id + '"' : '') + ' style="--row-c:' + rowC + '">' +
+      '<div class="tq-l1"><span class="tq-type" style="--t-c:' + ty.color + '"><i class="fas ' + ty.icon + '"></i></span><span class="tt">' + esc(t.title || 'Vazifa') + '</span></div>' +
+      (c ? '<div class="tq-l2" style="margin-top:6px;"><span class="cl">' + esc(c.name || '') + '</span>' + (c.phone ? '<a class="ph" href="tel:' + esc(c.phone) + '" data-stop="1">' + esc(c.phone) + '</a>' : '') + '</div>' : '') +
+      (t.deal && t.deal.stage ? '<span class="tq-stage" style="--s-c:' + esc(t.deal.stage.color || '#64748b') + '; margin-top:6px;">' + esc(t.deal.stage.name) + '</span>' : '') +
+      '<div class="cm"><span class="tq-due" style="--d-c:' + (b === 'overdue' ? 'var(--c-over)' : 'var(--text-secondary)') + '; font-size:12px;"><i class="far fa-clock" style="opacity:.6"></i> ' + esc(r.main) + '</span>' +
+        '<span style="display:flex; gap:6px; align-items:center;">' + (!t.completed ? primaryBtn(t, 'sm') : '') + (who ? '<span class="tq-av" style="width:24px; height:24px; font-size:9.5px; background:' + avColor(t.assignedToId) + '" title="' + esc(who) + '">' + esc(initials(who)) + '</span>' : '') + '</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /** Doskada ustunga tashlanganda yangi vaqt. */
+  function dropTarget(col, t) {
+    var now = new Date(nowMs()), cur = dueOf(t), time = cur ? hm(cur) : '10:00';
+    var at = function (off, tm) { var d = addDays(dayStart(now), off); var pr = tm.split(':'); d.setHours(+pr[0], +pr[1], 0, 0); return d; };
+    if (col === 'today') {
+      var d = at(0, time);
+      if (d.getTime() <= now.getTime() + 5 * 60000) { d = new Date(now.getTime() + 3600000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); }
+      return d;
+    }
+    if (col === 'tomorrow') return at(1, time);
+    if (col === 'week') return at(3, time);
+    if (col === 'later') return at(8, '10:00');
+    return null;
+  }
+
+  // ── Amallar ───────────────────────────────────────────────────────
+  function byId(id) { id = Number(id); for (var i = 0; i < S.tasks.length; i++) if (S.tasks[i].id === id) return S.tasks[i]; return null; }
+
+  function openOutcome(id) {
+    var t = byId(id); if (!t) return;
+    if (typeof window.openCallbackOutcome !== 'function') { markDone(id); return; }
+    window.openCallbackOutcome(t, { onDone: function () { afterChange(); } });
+  }
+
+  async function markDone(id, result) {
+    var t = byId(id); if (!t) return;
+    t.completed = true; t.completedAt = new Date(nowMs()).toISOString(); render();
+    try { await api('/api/tasks/' + id + '/complete', 'PATCH', { result: result || 'Bajarildi' }); toast('Bajarildi', 'success'); }
+    catch (e) { t.completed = false; toast(e.message || 'Saqlanmadi', 'error'); }
+    afterChange();
+  }
+
+  async function reopen(id) {
+    try { await api('/api/tasks/' + id, 'PATCH', { completed: false }); toast('Vazifa qayta ochildi', 'success'); }
+    catch (e) { toast(e.message || 'Xatolik', 'error'); }
+    afterChange();
+  }
+
+  async function reschedule(id, d, label) {
+    var t = byId(id); if (!t || !d) return;
+    var prev = { dueDate: t.dueDate, dueTime: t.dueTime };
+    t.dueDate = d.toISOString(); t.dueTime = hm(d); render();
+    try {
+      await api('/api/tasks/' + id + '/outcome', 'POST', { outcome: 'reschedule', next: { date: ymd(d), time: hm(d) } });
+      toast('Ko\'chirildi: ' + (label || relDue(d).main), 'success');
+    } catch (e) { t.dueDate = prev.dueDate; t.dueTime = prev.dueTime; toast(e.message || 'Ko\'chirib bo\'lmadi', 'error'); }
+    afterChange();
+  }
+
+  async function removeTask(id) {
+    var t = byId(id); if (!t) return;
+    if (!confirm('"' + (t.title || 'Vazifa') + '" o\'chirilsinmi? Buni qaytarib bo\'lmaydi.')) return;
+    try { await api('/api/tasks/' + id, 'DELETE'); toast('Vazifa o\'chirildi', 'info'); if (S.openId === Number(id)) closeDrawer(); }
+    catch (e) { toast(e.message || 'O\'chirib bo\'lmadi', 'error'); }
+    afterChange();
+  }
+
+  async function cleanup() {
+    var stale = S.tasks.filter(function (t) { return !t.completed && dealClosed(t.deal); });
+    if (!stale.length) return;
+    if (!confirm(stale.length + ' ta vazifa yopilgan sdelkalarga tegishli. Ularni "bajarildi" deb yopaymi?')) return;
+    var ok = 0;
+    for (var i = 0; i < stale.length; i++) {
+      try { await api('/api/tasks/' + stale[i].id + '/complete', 'PATCH', { result: 'Sdelka yopilgani uchun yopildi' }); ok++; } catch (e) {}
+    }
+    toast(ok + ' ta vazifa yopildi', 'success');
+    afterChange();
+  }
+
+  // ── Surish menyusi ────────────────────────────────────────────────
+  function snoozeOptions() {
+    var now = new Date(nowMs()), opts = [];
+    var round = function (d) { d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); return d; };
+    var at = function (off, h) { var d = addDays(dayStart(now), off); d.setHours(h, 0, 0, 0); return d; };
+    opts.push({ label: '1 soatdan keyin', d: round(new Date(now.getTime() + 3600000)) });
+    opts.push({ label: '3 soatdan keyin', d: round(new Date(now.getTime() + 3 * 3600000)) });
+    if (now.getHours() < 17) opts.push({ label: 'Bugun kechqurun', d: at(0, 18) });
+    opts.push({ label: 'Ertaga ertalab', d: at(1, 10) });
+    opts.push({ label: '3 kundan keyin', d: at(3, 10) });
+    var toMon = ((8 - now.getDay()) % 7) || 7;
+    if (toMon > 1) opts.push({ label: 'Dushanba ertalab', d: at(toMon, 10) });
+    var seen = {};
+    return opts.filter(function (o) { var k = o.d.getTime(); if (seen[k]) return false; seen[k] = 1; return o.d.getTime() > nowMs(); });
+  }
+  function openSnooze(id, anchor) {
+    var pop = $('tqPop'), opts = snoozeOptions();
+    var tomorrow = addDays(dayStart(nowMs()), 1);
+    pop.innerHTML = '<div class="h">Keyinga surish</div>' +
+      opts.map(function (o) { return '<button type="button" class="it" data-snooze="' + id + '" data-at="' + o.d.getTime() + '" data-label="' + esc(o.label) + '">' + o.label + '<span>' + esc(relDue(o.d).main) + '</span></button>'; }).join('') +
+      '<div class="cust"><input type="datetime-local" id="tqPopCustom" value="' + ymd(tomorrow) + 'T10:00" aria-label="Boshqa vaqt"><button type="button" class="tq-btn sm pri" data-snooze-custom="' + id + '">OK</button></div>';
+    pop.setAttribute('data-for', id);
+    var r = anchor.getBoundingClientRect();
+    pop.classList.add('open');
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - w), window.innerWidth - w - 8);
+    var top = r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6;
+    pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  }
+  function closePop() { var p = $('tqPop'); p.classList.remove('open'); p.removeAttribute('data-for'); }
+
+  // ── Batafsil panel ────────────────────────────────────────────────
+  function openDrawer(id) {
+    S.openId = Number(id);
+    renderDrawer(S.openId);
+    $('tqDrawer').classList.add('open'); $('tqDrawerBg').classList.add('open');
+    $('tqDrawer').setAttribute('aria-hidden', 'false');
+    document.querySelectorAll('.tq-row.sel').forEach(function (r) { r.classList.remove('sel'); });
+    var row = document.querySelector('.tq-row[data-open="' + S.openId + '"]'); if (row) row.classList.add('sel');
+    try { history.replaceState(null, '', '/tasks?task=' + S.openId); } catch (e) {}
+  }
+  function closeDrawer() {
+    S.openId = null;
+    $('tqDrawer').classList.remove('open'); $('tqDrawerBg').classList.remove('open');
+    $('tqDrawer').setAttribute('aria-hidden', 'true');
+    document.querySelectorAll('.tq-row.sel').forEach(function (r) { r.classList.remove('sel'); });
+    try { history.replaceState(null, '', '/tasks'); } catch (e) {}
+  }
+  function renderDrawer(id) {
+    var t = byId(id), el = $('tqDrawer');
+    if (!t) { if (S.loaded) closeDrawer(); return; }
+    var ty = typeOf(t), c = clientOf(t), deal = t.deal, due = dueOf(t), b = bucketOf(t), r = relDue(due);
+    var pr = { low: 'Past', normal: "O'rta", medium: "O'rta", high: 'Yuqori', urgent: 'Shoshilinch' }[t.priority] || "O'rta";
+    var who = t.assignedTo ? (t.assignedTo.fullName || t.assignedTo.email) : 'Biriktirilmagan';
+    var dueC = b === 'overdue' ? 'var(--c-over)' : b === 'today' ? 'var(--c-today)' : 'var(--text-primary)';
+    var paid = dealPaid(deal), debt = deal ? Math.max((Number(deal.amount) || 0) - paid, 0) : 0;
+    var da = doneAt(t);
+    var status = t.completed
+      ? '<span class="tq-stage" style="--s-c:#10b981; margin:0">Bajarilgan</span>'
+      : '<span class="tq-stage" style="--s-c:' + (b === 'overdue' ? '#ef4444' : '#4f46e5') + '; margin:0">' + (b === 'overdue' ? 'Kechikkan' : 'Ochiq') + '</span>';
+    el.innerHTML =
+      '<div class="tq-dh">' +
+        '<div class="top"><span class="tq-type" style="--t-c:' + ty.color + '"><i class="fas ' + ty.icon + '"></i></span><span style="font-size:12px; font-weight:700; color:var(--text-secondary);">' + ty.label + (t.actionType && ty.key === 'other' ? ' · ' + esc(t.actionType) : '') + '</span>' + status +
+          '<button type="button" class="tq-btn ic x" data-act="close-drawer" aria-label="Yopish"><i class="fas fa-xmark"></i></button></div>' +
+        '<h2>' + esc(t.title || 'Vazifa') + '</h2>' +
+        '<div style="font-size:13px; font-weight:700; color:' + dueC + ';"><i class="far fa-clock"></i> ' +
+          (t.completed ? 'Bajarildi' + (da ? ': ' + dmy(da) + ' ' + hm(da) : '') : esc(r.main) + (due ? ' <span style="color:var(--text-tertiary); font-weight:500;">· ' + dmy(due) + ' ' + hm(due) + '</span>' : '')) + '</div>' +
+      '</div>' +
+      '<div class="tq-db">' +
+        (t.completed && t.result ? '<div class="tq-box" style="border-color:rgba(16,185,129,.35)"><h4 style="color:#059669"><i class="fas fa-check"></i> Natija</h4><div class="tq-note">' + esc(t.result) + '</div></div>' : '') +
+        (c ? '<div class="tq-box"><h4><i class="fas fa-user"></i> Mijoz</h4>' +
+              '<div style="font-size:15px; font-weight:800; color:var(--text-primary);">' + esc(c.name || 'Mijoz') + '</div>' +
+              (c.phone ? '<div style="display:flex; gap:8px; align-items:center; margin-top:8px;"><a class="tq-btn call sm" href="tel:' + esc(c.phone) + '"><i class="fas fa-phone"></i> ' + esc(c.phone) + '</a><button type="button" class="tq-btn sm ic" data-copy="' + esc(c.phone) + '" title="Nusxa olish"><i class="far fa-copy"></i></button></div>' : '') +
+              (c.phone2 ? '<div style="margin-top:6px; font-size:12.5px;"><a href="tel:' + esc(c.phone2) + '" style="color:var(--text-secondary);">2-raqam: ' + esc(c.phone2) + '</a></div>' : '') +
+              (c.city || c.company ? '<div style="margin-top:8px; font-size:12.5px; color:var(--text-secondary);">' + [c.company, c.city].filter(Boolean).map(esc).join(' · ') + '</div>' : '') +
+            '</div>' : '') +
+        (deal ? '<div class="tq-box"><h4><i class="fas fa-briefcase"></i> Sdelka</h4>' +
+              '<dl class="tq-kv">' +
+                '<dt>Mahsulot</dt><dd>' + esc(deal.productName || '—') + '</dd>' +
+                '<dt>Bosqich</dt><dd>' + (deal.stage ? '<span class="tq-stage" style="--s-c:' + esc(deal.stage.color || '#64748b') + '; margin:0">' + esc(deal.stage.name) + '</span>' : 'Bosqichsiz') + '</dd>' +
+                '<dt>Summa</dt><dd>' + money(deal.amount, deal.currency) + '</dd>' +
+                (Number(deal.amount) ? '<dt>To\'langan</dt><dd>' + money(paid, deal.currency) + '</dd><dt>Qoldiq</dt><dd style="color:' + (debt > 0 ? '#d97706' : 'var(--c-done)') + '">' + money(debt, deal.currency) + '</dd>' : '') +
+                (Number(deal.noAnswerTotal) > 0 ? '<dt>Ko\'tarmadi</dt><dd style="color:#d97706">' + Number(deal.noAnswerTotal) + ' marta' + (Number(deal.noAnswerStreak) > 0 ? ' (ketma-ket ' + Number(deal.noAnswerStreak) + ')' : '') + '</dd>' : '') +
+              '</dl>' +
+              (deal.notes ? '<div class="tq-note" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--tq-line); color:var(--text-secondary);">' + esc(deal.notes) + '</div>' : '') +
+              '<a class="tq-btn sm" style="margin-top:10px;" href="/deals?openDealId=' + Number(deal.id) + '"><i class="fas fa-arrow-up-right-from-square"></i> Sdelkani ochish</a>' +
+            '</div>' : '') +
+        (t.description ? '<div class="tq-box"><h4><i class="fas fa-align-left"></i> Izoh</h4><div class="tq-note">' + esc(t.description) + '</div></div>' : '') +
+        '<div class="tq-box"><dl class="tq-kv"><dt>Mas\'ul</dt><dd>' + esc(who) + '</dd><dt>Muhimlik</dt><dd>' + pr + '</dd>' +
+          (t.createdAt ? '<dt>Yaratilgan</dt><dd>' + dmy(new Date(t.createdAt)) + ' ' + hm(new Date(t.createdAt)) + '</dd>' : '') + '</dl></div>' +
+      '</div>' +
+      '<div class="tq-df">' +
+        primaryBtn(t, '') +
+        (!t.completed ? '<button type="button" class="tq-btn" data-act="snooze" data-id="' + t.id + '"><i class="fas fa-clock"></i> Surish</button>' : '') +
+        (!t.completed && isCall(t) ? '<button type="button" class="tq-btn ok ic" data-act="done" data-id="' + t.id + '" title="Natija yozmasdan yopish"><i class="fas fa-check"></i></button>' : '') +
+        '<span style="flex:1"></span>' +
+        (ME.can.edit ? '<button type="button" class="tq-btn ic" data-act="edit" data-id="' + t.id + '" title="Tahrirlash"><i class="fas fa-pen"></i></button>' : '') +
+        (ME.can.delete ? '<button type="button" class="tq-btn ic" data-act="delete" data-id="' + t.id + '" title="O\'chirish" style="color:#ef4444"><i class="fas fa-trash"></i></button>' : '') +
+      '</div>';
+  }
+
+  // ── Yaratish / tahrirlash oynasi ──────────────────────────────────
+  function setSeg(segId, attr, val) { document.querySelectorAll('#' + segId + ' [' + attr + ']').forEach(function (b) { b.classList.toggle('on', b.getAttribute(attr) === val); }); }
+  async function loadUsers() {
+    if (S.users) return S.users;
+    try { var r = await fetch('/api/settings/users'); var u = r.ok ? await r.json() : []; S.users = Array.isArray(u) ? u.filter(function (x) { return x.isActive !== false; }) : []; }
+    catch (e) { S.users = []; }
+    return S.users;
+  }
+  async function stagesFor(pipelineId) {
+    if (!pipelineId) return [];
+    if (S.pipelines[pipelineId]) return S.pipelines[pipelineId];
+    try { var r = await fetch('/api/pipelines/' + pipelineId + '/stages'); var d = r.ok ? await r.json() : []; S.pipelines[pipelineId] = Array.isArray(d) ? d : []; } catch (e) { S.pipelines[pipelineId] = []; }
+    return S.pipelines[pipelineId];
+  }
+
+  async function openModal(id, preset) {
+    preset = preset || {};
+    var t = id ? byId(id) : null;
+    $('taskModalTitle').textContent = t ? 'Vazifani tahrirlash' : 'Yangi vazifa';
+    $('taskId').value = t ? t.id : '';
+    $('t-dealId').value = t ? (t.dealId || '') : (preset.dealId || '');
+    $('t-clientId').value = t ? (t.clientId || '') : (preset.clientId || '');
+    $('t-title').value = t ? (t.title || '') : (preset.dealTitle ? preset.dealTitle + ' — qayta aloqa' : '');
+    $('t-description').value = t ? (t.description || '') : '';
+    var due = t ? dueOf(t) : null;
+    if (!t && preset.dealTitle) { due = new Date(nowMs() + 3600000); due.setMinutes(Math.ceil(due.getMinutes() / 15) * 15, 0, 0); }
+    $('t-dueDate').value = due ? ymd(due) : '';
+    $('t-dueTime').value = due ? hm(due) : '';
+    var at = t ? (t.actionType || 'Aloqaga chiqish') : 'Aloqaga chiqish';
+    $('t-actionType').value = at; setSeg('t-typeSeg', 'data-type', at);
+    var pr = t && prioHigh(t) ? 'high' : t && t.priority === 'low' ? 'low' : 'medium';
+    $('t-priority').value = pr; setSeg('t-prioSeg', 'data-prio', pr);
+    $('taskModal').classList.remove('hidden');
+    setTimeout(function () { $('t-title').focus(); }, 30);
+
+    var users = await loadUsers();
+    var sel = $('t-assignedTo');
+    sel.innerHTML = '<option value="">— O\'zim —</option>' + users.filter(function (u) { return u.id !== ME.id; }).map(function (u) { return '<option value="' + u.id + '">' + esc(u.fullName || u.email || ('#' + u.id)) + '</option>'; }).join('');
+    sel.value = t && t.assignedToId && t.assignedToId !== ME.id ? String(t.assignedToId) : '';
+
+    // Sdelka konteksti + bosqich tanlovi
+    var dealId = Number($('t-dealId').value) || null, deal = t && t.deal ? t.deal : null;
+    if (!deal && dealId) { try { var dr = await fetch('/api/deals/' + dealId); if (dr.ok) deal = await dr.json(); } catch (e) {} }
+    var ctx = $('t-dealCtx');
+    if (deal) {
+      var cl = deal.client || (t && clientOf(t));
+      ctx.style.display = '';
+      ctx.innerHTML = '<div style="display:flex; justify-content:space-between; gap:10px; font-size:13px;"><div style="min-width:0"><b style="color:var(--text-primary)">' + esc(deal.productName || 'Sdelka') + '</b>' + (cl ? '<div style="color:var(--text-secondary); font-size:12px; margin-top:2px;">' + esc(cl.name || '') + (cl.phone ? ' · ' + esc(cl.phone) : '') + '</div>' : '') + '</div>' +
+        (deal.stage ? '<span class="tq-stage" style="--s-c:' + esc(deal.stage.color || '#64748b') + '; margin:0; align-self:flex-start;">' + esc(deal.stage.name) + '</span>' : '') + '</div>';
+    } else { ctx.style.display = 'none'; ctx.innerHTML = ''; }
+    var grp = $('taskDealStageGroup'), ss = $('t-dealStage');
+    grp.hidden = true; ss.innerHTML = '<option value="">— O\'zgarmasin —</option>';
+    if (deal && deal.pipelineId && ME.can.changeStage) {
+      var stages = await stagesFor(deal.pipelineId);
+      if (stages.length) {
+        var curSt = deal.stageId || (deal.stage && deal.stage.id);
+        stages.forEach(function (s) { if (s.id === curSt) return; var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; ss.appendChild(o); });
+        grp.hidden = false;
+      }
+    }
+  }
+  function closeModal() { $('taskModal').classList.add('hidden'); }
+
+  function quickDate(code) {
+    var now = new Date(nowMs()), d;
+    var at = function (off, h) { var x = addDays(dayStart(now), off); x.setHours(h, 0, 0, 0); return x; };
+    if (code === '1h') { d = new Date(now.getTime() + 3600000); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); }
+    else if (code === 'today18') d = at(0, 18);
+    else if (code === 'tomorrow') d = at(1, 10);
+    else if (code === '2d') d = at(2, 10);
+    else if (code === 'monday') d = at(((8 - now.getDay()) % 7) || 7, 10);
+    else if (code === 'week') d = at(7, 10);
+    if (!d) return;
+    $('t-dueDate').value = ymd(d); $('t-dueTime').value = hm(d);
+  }
+
+  async function saveModal() {
+    var id = $('taskId').value, title = $('t-title').value.trim();
+    if (!title) { toast('Vazifa nomini yozing', 'error'); $('t-title').focus(); return; }
+    var btn = $('taskSaveBtn'); btn.disabled = true;
+    var stageVal = !$('taskDealStageGroup').hidden && $('t-dealStage').value ? Number($('t-dealStage').value) : null;
+    var body = {
+      title: title,
+      description: $('t-description').value.trim() || null,
+      dueDate: $('t-dueDate').value || null,
+      dueTime: $('t-dueTime').value || null,
+      priority: $('t-priority').value,
+      actionType: $('t-actionType').value || 'Aloqaga chiqish',
+      assignedToId: $('t-assignedTo').value ? Number($('t-assignedTo').value) : null,
+      dealId: $('t-dealId').value ? Number($('t-dealId').value) : null,
+      clientId: $('t-clientId').value ? Number($('t-clientId').value) : null,
+      stageId: stageVal
+    };
+    if (body.dueDate && !body.dueTime) body.dueTime = '10:00';
+    try {
+      var d = await api(id ? '/api/tasks/' + id : '/api/tasks', id ? 'PATCH' : 'POST', body);
+      toast(id ? 'Saqlandi' : 'Vazifa qo\'shildi', 'success');
+      if (d && d.stageWarning) toast(d.stageWarning, 'warning');
+      closeModal();
+      await afterChange();
+      if (!id && d && d.id && S.view === 'list') {
+        var row = document.querySelector('.tq-row[data-open="' + d.id + '"]');
+        if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('sel'); setTimeout(function () { row.classList.remove('sel'); }, 1600); }
+      }
+    } catch (e) { toast(e.message || 'Saqlanmadi', 'error'); }
+    finally { btn.disabled = false; }
+  }
+
+  // ── Hodisalar ─────────────────────────────────────────────────────
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var el = e.target.closest('[data-snooze]');
+    if (el) { closePop(); reschedule(el.getAttribute('data-snooze'), new Date(Number(el.getAttribute('data-at'))), el.getAttribute('data-label')); return; }
+    el = e.target.closest('[data-snooze-custom]');
+    if (el) {
+      var v = $('tqPopCustom').value, cd = v ? new Date(v) : null;
+      if (!cd || isNaN(cd.getTime())) { toast('Sana va vaqtni tanlang', 'error'); return; }
+      if (cd.getTime() < nowMs()) { toast('O\'tib ketgan vaqtni tanlab bo\'lmaydi', 'error'); return; }
+      closePop(); reschedule(el.getAttribute('data-snooze-custom'), cd); return;
+    }
+    if (!e.target.closest('#tqPop') && !e.target.closest('[data-act="snooze"]')) closePop();
+    if (e.target.closest('#tqPop')) return;
+
+    if (e.target.closest('[data-stop]')) return; // telefon havolasi — qatorni ochmasin
+    el = e.target.closest('[data-copy]');
+    if (el) { var txt = el.getAttribute('data-copy'); if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Nusxa olindi', 'success'); }); return; }
+
+    el = e.target.closest('[data-act]');
+    if (el) {
+      var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+      e.preventDefault();
+      if (act === 'snooze') { var pop = $('tqPop'); if (pop.classList.contains('open') && pop.getAttribute('data-for') === id) closePop(); else openSnooze(id, el); }
+      else if (act === 'outcome') openOutcome(id);
+      else if (act === 'done') markDone(id);
+      else if (act === 'reopen') reopen(id);
+      else if (act === 'open') openDrawer(id);
+      else if (act === 'edit') openModal(Number(id));
+      else if (act === 'delete') removeTask(id);
+      else if (act === 'skip') { S.skip[Number(id)] = 1; renderFocus(); }
+      else if (act === 'unskip') { S.skip = {}; renderFocus(); }
+      else if (act === 'new') openModal(null);
+      else if (act === 'close-drawer') closeDrawer();
+      else if (act === 'close-modal') closeModal();
+      else if (act === 'save') saveModal();
+      else if (act === 'cleanup') cleanup();
+      else if (act === 'reload') { S.loaded = false; render(); load(); }
+      else if (act === 'more-done') { S.showAllDone = true; renderList(); }
+      return;
+    }
+    el = e.target.closest('[data-bucket-link]');
+    if (el) { e.preventDefault(); S.bucket = el.getAttribute('data-bucket-link'); render(); return; }
+    el = e.target.closest('[data-bucket]');
+    if (el) { var bk = el.getAttribute('data-bucket'); S.bucket = (S.bucket === bk && bk !== 'open') ? 'open' : bk; S.showAllDone = false; render(); return; }
+    el = e.target.closest('[data-type]');
+    if (el && el.closest('#tqTypes')) { S.type = el.getAttribute('data-type'); render(); return; }
+    if (el && el.closest('#t-typeSeg')) { $('t-actionType').value = el.getAttribute('data-type'); setSeg('t-typeSeg', 'data-type', el.getAttribute('data-type')); return; }
+    el = e.target.closest('[data-prio]');
+    if (el) { $('t-priority').value = el.getAttribute('data-prio'); setSeg('t-prioSeg', 'data-prio', el.getAttribute('data-prio')); return; }
+    el = e.target.closest('[data-q]');
+    if (el) { quickDate(el.getAttribute('data-q')); return; }
+    el = e.target.closest('[data-view]');
+    if (el) { S.view = el.getAttribute('data-view'); LS.set('view', S.view); if (S.view === 'board' && S.bucket !== 'done') S.bucket = 'open'; render(); return; }
+    el = e.target.closest('[data-scope]');
+    if (el) { S.scope = el.getAttribute('data-scope'); LS.set('scope', S.scope); S.assignee = 'all'; S.loaded = false; render(); load(); return; }
+    el = e.target.closest('[data-open]');
+    if (el && el.closest('#tq')) { openDrawer(el.getAttribute('data-open')); return; }
+  });
+
+  $('tqAssignee').addEventListener('change', function () { S.assignee = this.value; render(); });
+  var qTimer = null;
+  $('tqSearch').addEventListener('input', function () { var v = this.value; clearTimeout(qTimer); qTimer = setTimeout(function () { S.q = v.trim(); render(); }, 200); });
+
+  // Doska: sudrab-tashlash
+  document.addEventListener('dragstart', function (e) {
+    var c = e.target.closest && e.target.closest('[data-drag]'); if (!c) return;
+    dragId = Number(c.getAttribute('data-drag')); c.classList.add('dragging');
+    try { e.dataTransfer.setData('text/plain', String(dragId)); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+    document.querySelectorAll('.tq-col').forEach(function (col) { if (!col.hasAttribute('data-drop')) col.classList.add('nodrop'); });
+  });
+  document.addEventListener('dragend', function () {
+    dragId = null;
+    document.querySelectorAll('.tq-card.dragging').forEach(function (c) { c.classList.remove('dragging'); });
+    document.querySelectorAll('.tq-col').forEach(function (col) { col.classList.remove('drop', 'nodrop'); });
+  });
+  document.addEventListener('dragover', function (e) {
+    var col = e.target.closest && e.target.closest('.tq-col[data-drop]'); if (!col || dragId == null) return;
+    e.preventDefault(); col.classList.add('drop');
+  });
+  document.addEventListener('dragleave', function (e) {
+    var col = e.target.closest && e.target.closest('.tq-col'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('drop');
+  });
+  document.addEventListener('drop', function (e) {
+    var col = e.target.closest && e.target.closest('.tq-col[data-drop]'); if (!col || dragId == null) return;
+    e.preventDefault();
+    var t = byId(dragId), k = col.getAttribute('data-col');
+    if (t && bucketOf(t) !== k) { var d = dropTarget(k, t); if (d) reschedule(t.id, d); }
+  });
+
+  // Klaviatura: "/" — qidiruv, "N" — yangi vazifa, Esc — yopish, Ctrl+Enter — saqlash
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
+    var modalOpen = !$('taskModal').classList.contains('hidden');
+    if (e.key === 'Escape') {
+      if ($('tqPop').classList.contains('open')) { closePop(); return; }
+      if (modalOpen) { closeModal(); return; }
+      if (S.openId) { closeDrawer(); return; }
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && modalOpen) { e.preventDefault(); saveModal(); return; }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    var outcomeOpen = $('callbackOutcomeModal') && !$('callbackOutcomeModal').classList.contains('hidden');
+    if (modalOpen || outcomeOpen) return;
+    if (e.key === '/') { e.preventDefault(); $('tqSearch').focus(); }
+    else if ((e.key === 'n' || e.key === 'N') && ME.can.create) { e.preventDefault(); openModal(null); }
+  });
+  window.addEventListener('scroll', closePop, { passive: true });
+  window.addEventListener('resize', closePop);
+
+  // ── Boshlanish ────────────────────────────────────────────────────
+  function init() {
+    render();
+    load().then(function () {
+      var p = new URLSearchParams(location.search);
+      var tid = Number(p.get('task'));
+      if (tid && byId(tid)) openDrawer(tid);
+      if (p.get('dealId') || p.get('clientId') || p.get('dealTitle')) {
+        if (ME.can.create) openModal(null, { dealId: p.get('dealId'), clientId: p.get('clientId'), dealTitle: p.get('dealTitle') });
+        try { history.replaceState(null, '', '/tasks'); } catch (e) {}
+      }
+    });
+    // Nisbiy vaqtlar ("5 daqiqa kechikdi") eskirmasin
+    setInterval(function () { if (document.visibilityState === 'visible' && !$('tqPop').classList.contains('open') && dragId == null) render(); }, 60000);
+
+    // Jonli yangilanish (qayta ulanish bilan)
+    var wsTimer = null;
+    (function connect(delay) {
+      try {
+        var ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host);
+        ws.onopen = function () { delay = 3000; };
+        ws.onmessage = function (ev) {
+          try {
+            var m = JSON.parse(ev.data);
+            if (/^(task_|deal_)/.test(m.type || '')) { clearTimeout(wsTimer); wsTimer = setTimeout(load, 400); }
+          } catch (x) {}
+        };
+        ws.onclose = function () { setTimeout(function () { connect(Math.min(delay * 2, 30000)); }, delay); };
+        ws.onerror = function () { try { ws.close(); } catch (x) {} };
+      } catch (x) { setTimeout(function () { connect(Math.min(delay * 2, 30000)); }, delay); }
+    })(3000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+<%- include('../partials/callbackOutcomeModal') %>
+<%- include('../layouts/footer') %>

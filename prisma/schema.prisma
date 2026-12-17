@@ -1,0 +1,1703 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  email     String   @unique
+  password  String
+  fullName  String?
+  name      String?
+  phone     String?
+  role      String   @default("manager")
+  isActive  Boolean  @default(true)
+  mustChangePassword Boolean @default(false)
+  isPlatformOwner Boolean @default(false)
+  avatar    String?
+  // Telefoniya provayderidagi (Moizvonki va h.k.) operatorning login/hisob
+  // nomi — qo'ng'iroqni qaysi operator qabul qilgani/qilgani shu orqali
+  // avtomatik aniqlanadi (SIP-extension bo'yicha taxmin qilishdan ko'ra
+  // ancha ishonchli, chunki Moizvonki API buni to'g'ridan-to'g'ri beradi).
+  moizvonkiAccount String?
+  // Har operatorga biriktirilgan SIP kanal (extension). Qo'ng'iroq shu
+  // extension'ga tushsa, aynan shu operatorga biriktiriladi (chalkashmaydi).
+  sipExtension     String?
+  // Operator uchun individual bo'lim ruxsatlari — JSON massiv sifatida
+  // saqlanadi (masalan '["expenses","warehouse"]'). Admin/manager rolida
+  // hisobga olinmaydi (ular doim to'liq kirishga ega). NULL yoki bo'sh
+  // massiv — operator faqat bazaviy bo'limlarga (Sdelkalar, Mijozlar,
+  // Vazifalar, Trello, Telefoniya, Tahlil) kira oladi.
+  allowedSections String?
+  // Tahlil sahifasining SHAXSIY joylashuvi (JSON, services/dashboardLayout.js).
+  // NULL — kompaniya standarti (CompanySettings.dashboardLayout) ishlatiladi.
+  dashboardLayout String?
+  // QUVUR: tizimga kirmaydigan xodim (faqat davomat). Telegram bot orqali 'Keldim/Ketdim'.
+  staffOnly   Boolean @default(false)
+  tgChatId    String?
+  linkCode    String? @unique
+  workStart   String? // SS:DD; bo'sh bo'lsa umumiy sozlama
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deals          Deal[]
+  tasks          Task[]
+  expenses       Expense[]
+  clients        Client[]
+  activities     ActivityLog[]
+  managerSalary  ManagerSalary?
+  managerFines   ManagerFine[]
+  plans          Plan[]
+  callLogs       CallLog[]
+
+  companiesCompanyOwner Company[] @relation("CompanyOwner")
+  contactsContactOwner  Contact[] @relation("ContactOwner")
+  tasksCreated          Task[]    @relation("TaskCreatedBy")
+  stageHistories        DealStageHistory[]
+  dealOwners            Deal[]    @relation("DealOwner")
+  pushSubscriptions     PushSubscription[]
+  taskBoards            TaskBoard[]
+  taskComments          TaskComment[]
+  taskAttachments       TaskAttachment[]
+  taskActivities        TaskActivity[]
+  sessionLogs           UserSessionLog[]
+  activityLogsOnline    UserActivityLog[]
+  @@index([tenantId])
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  QUYIDAGI IKKI JADVAL ILGARI SXEMADA YO'Q EDI
+//
+//  Ular faqat xom SQL bilan (db-migrate.js va services/errorLog.js)
+//  yaratilardi. Natijada Railway'dagi har bir deploy'da prestart
+//  `prisma db push --accept-data-loss` ularni "sxemada yo'q" deb
+//  O'CHIRIB tashlardi: menejerlarning online vaqti tarixi va xatolar
+//  jurnali har yangilanishda noldan boshlanardi.
+//
+//  Ustunlar bazadagi haqiqiy tuzilishga aynan mos (VarChar uzunliklari,
+//  Timestamp(6) aniqligi, indeks va FK nomlari) — shuning uchun bu
+//  qo'shish mavjud ma'lumotni o'zgartirmaydi.
+// ═══════════════════════════════════════════════════════════════════
+
+/// Menejerning tizimda online bo'lgan vaqti (Oylik & KPI bo'limi uchun).
+model UserActivityLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  date         String   @db.VarChar(50)
+  sessionStart String   @db.VarChar(50)
+  lastPing     String   @db.VarChar(50)
+  durationMin  Int      @default(0)
+  isActive     Int      @default(1)
+  createdAt    DateTime @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "UAL_userId_fkey")
+
+  @@index([userId, date], map: "idx_ual_userId_date")
+  @@index([lastPing], map: "idx_ual_lastPing")
+}
+
+/// Server xatolari jurnali (Diagnostika sahifasi uchun).
+model ErrorLog {
+  id         Int       @id @default(autoincrement())
+  tenantId   Int?
+  userId     Int?
+  method     String?   @db.VarChar(10)
+  path       String?   @db.VarChar(500)
+  statusCode Int?
+  message    String?
+  stack      String?
+  requestId  String?   @db.VarChar(64)
+  createdAt  DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([createdAt(sort: Desc)], map: "error_logs_created_idx")
+  @@map("error_logs")
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name      String
+  phone     String?
+  phone2    String?
+  email     String?
+  company   String?
+  companyAddress String?
+  companyPhone String?
+  companyEmail String?
+  companyWebsite String?
+  notes     String?
+  address   String?   // Ko'cha/uy manzili — "Shahri" dan aniqroq
+  city      String?
+  debt      Float    @default(0)
+  debtDate  DateTime?
+  smsOptOut Boolean @default(false) // SMS rassilkadan voz kechgan (reklama SMS yuborilmaydi)
+  // QUVUR: DEALER | RETAIL, ixtiyoriy qarz limiti, individual narxlar
+  clientType  String   @default("RETAIL")
+  creditLimit Float?
+  pipePrices  PipeClientPrice[]
+  debtNotes String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownerId Int?
+  owner   User?  @relation(fields: [ownerId], references: [id])
+
+  deals Deal[]
+  tasks Task[]
+  callLogs CallLog[]
+
+  instagramId       String?
+  instagramUsername String?
+  instagramUnreadCount Int @default(0)
+  messages          InstagramMessage[]
+
+  telegramId        String?
+  telegramUsername  String?
+  // MTProto (shaxsiy Telegram profil) orqali javob yozish uchun: Telegram
+  // foydalanuvchiga faqat (id + access_hash) juftligi bilan murojaat qilish
+  // mumkin. Kiruvchi xabardan olinadi; maxfiy emas (faqat shu akkaunt uchun
+  // amal qiladi), lekin u bo'lmasa server qayta ishga tushgach javob ketmaydi.
+  telegramAccessHash String?
+  telegramUnreadCount Int @default(0)
+  telegramMessages  TelegramMessage[]
+
+  // Umnico (Instagram/Telegram agregatori) shu mijoz bilan suhbatni qaysi
+  // "lead" ostida yuritayotgani — javob yuborishda shu ID'ga murojaat
+  // qilinadi. So'nggi kelgan xabardan yangilanib turadi (Umnico bitta
+  // mijozga bitta lead beradi deb hisoblanadi).
+  umnicoLeadId      Int?
+  umnicoSourceId    String?
+
+  // MUHIM: bu ikkalasi avval global @unique edi — ya'ni bitta real
+  // Instagram/Telegram foydalanuvchi ikkinchi kompaniyaga yozganda, uning
+  // Client yozuvi birinchi kompaniyaning yozuviga "yopishib qolar" edi
+  // (yoki yaratish P2002 xatosi bilan barbod bo'lardi). Endi noyoblik
+  // faqat bitta tenant ichida talab qilinadi.
+  @@unique([tenantId, instagramId])
+  @@unique([tenantId, telegramId])
+  @@index([ownerId])
+  @@index([createdAt])
+  @@index([name])
+  @@index([phone])
+  @@index([phone2])
+  @@index([city])
+  @@index([debt])
+  @@index([tenantId])
+}
+
+model Company {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name      String
+  industry  String?
+  website   String?
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+
+  ownerId Int?
+  owner   User?  @relation("CompanyOwner", fields: [ownerId], references: [id])
+
+  contacts Contact[]
+  deals    Deal[]
+  tasks    Task[]
+
+  @@index([ownerId])
+  @@index([createdAt])
+  @@map("companies")
+  @@index([tenantId])
+}
+
+model Contact {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  firstName String
+  lastName  String?
+  email     String?
+  phone     String?
+  phone2    String?
+  position  String?
+  city      String?
+  source    String?
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  ownerId Int?
+  owner   User?    @relation("ContactOwner", fields: [ownerId], references: [id])
+
+  deals Deal[]
+  tasks Task[]
+
+  instagramId          String?
+  instagramUsername    String?
+  instagramUnreadCount Int                @default(0)
+  messages             InstagramMessage[]
+
+  telegramId          String?
+  telegramUsername    String?
+  telegramUnreadCount Int               @default(0)
+  telegramMessages    TelegramMessage[]
+
+  @@unique([tenantId, instagramId])
+  @@unique([tenantId, telegramId])
+  @@index([companyId])
+  @@index([ownerId])
+  @@index([createdAt])
+  @@map("contacts")
+  @@index([tenantId])
+}
+
+// ── VORONKA (PIPELINE) ──
+model Pipeline {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name        String
+  description String?
+  // Voronkaning VAZIFASI — nomidan mustaqil (src/utils/deliveryPipelines.js):
+  //   sales    — sotuv (hisobotlarga kiradi)
+  //   delivery — yetkazib berish holati (sotuv hisobotidan chiqariladi)
+  //   nasiya   — nasiya shartnomalari (nasiya bosqichiga o'tgan sdelka shu yerga)
+  // Ilgari "zakaz"/"nasiya" so'zlari NOMDA qidirilardi — qayta nomlansa buzilardi.
+  kind        String   @default("sales")
+  isDefault   Boolean  @default(false)
+  color       String   @default("#007AFF")
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stages PipelineStage[]
+  deals  Deal[]
+  @@index([tenantId])
+}
+
+model PipelineStage {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name      String
+  color     String   @default("#5D4037")
+  order     Int      @default(0)
+  isDefault Boolean  @default(false)
+  statusType String   @default("new")
+  // Bosqichning MA'NOSI — nomidan mustaqil (src/config/stageKinds.js).
+  // Mijoz bosqichni qayta nomlasa ham Nasiya/Qarzdorlik bo'limlari
+  // bilan bog'lanish buzilmasin uchun. null = mijozning o'z bosqichi.
+  kind      String?
+  isWon     Boolean  @default(false)
+  isLost    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  pipelineId Int?
+  pipeline   Pipeline? @relation(fields: [pipelineId], references: [id])
+
+  deals Deal[]
+  fromHistory DealStageHistory[] @relation("HistoryFromStage")
+  toHistory   DealStageHistory[] @relation("HistoryToStage")
+  @@index([tenantId])
+}
+
+model Deal {
+  id          Int       @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  productName String
+  title       String?
+  amount      Float     @default(0)
+  // Miqdor (dona). Tan narx = katalog narxi × quantity (audit F-10)
+  quantity    Int       @default(1)
+  paidAmount  Float     @default(0)
+  costPrice   Float     @default(0)
+  currency    String    @default("UZS")
+  status      String    @default("new")
+  notes       String?
+  deadline    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  clientId Int?
+  client   Client? @relation(fields: [clientId], references: [id])
+
+  contactId Int?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  managerId Int?
+  manager   User? @relation(fields: [managerId], references: [id])
+
+  ownerId Int?
+  owner   User? @relation("DealOwner", fields: [ownerId], references: [id])
+
+  stageId Int?
+  stage   PipelineStage? @relation(fields: [stageId], references: [id])
+
+  pipelineId Int?
+  pipeline   Pipeline? @relation(fields: [pipelineId], references: [id])
+
+  probability Float? @default(0)
+  expectedCloseDate DateTime?
+  closedAt    DateTime?
+
+  tasks        Task[]
+  activities   ActivityLog[]
+  installments Installment[]
+  payments     DealPayment[]
+  pipeLines    PipeSaleLine[]
+  deliveryLog  DeliveryLog?
+  warehouse        String?
+  // Korxona "Qo'lda kiritish" orqali o'zi qo'shgan maydonlar qiymati:
+  // {"c_a1b2":"JT2BF22K","c_x9y8":"Naqd"} — kalitlar dealFormConfig
+  // dagi custom ro'yxatidan keladi. JSON matn: mijoz yangi maydon
+  // qo'shganda bazaga migratsiya kerak bo'lmasin uchun.
+  customFields String?
+  stockDecremented Boolean   @default(false)
+  deliveryPrice    Float     @default(0)
+  source           String    @default("oddiy") // instagram | target | oddiy
+  tags             String?   @default("")
+  stageUpdatedAt   DateTime? @default(now())
+  productColor     String    @default("oddiy")
+  // Mijoz tanlagan tarif (faqat nom): selo1 | selo2 | selo3 | individual.
+  // Ro'yxat: src/config/dealTariffs.js. null — hali tanlanmagan.
+  tariff           String?
+  // LEAD DUBLIKATI (src/services/leadDedupe.js): shu mijoz kartochka
+  // ochilgandan keyin yana necha marta lead yuborgan. 0 — dublikat yo'q.
+  duplicateCount   Int       @default(0)
+  lastDuplicateAt  DateTime?
+  // Oxirgi lead "kaliti" (manba|forma) — provayderning texnik qayta
+  // yuborishini (retry) haqiqiy takroriy murojaatdan ajratish uchun.
+  lastLeadKey      String?
+  // TASHQI LEAD ID — idempotentlik: "meta:<leadgen_id>", "make:<lead_id>",
+  // "yuboraman:<lead_id>". Provayder bir xil leadni qayta yuborsa (retry)
+  // ikkinchi kartochka ochilmaydi (unique [tenantId, externalLeadId]).
+  // Ilgari bu `notes` matnida "Lead ID: X" qidirish bilan qilinardi va
+  // izoh tozalanganda ishlamay qolardi.
+  externalLeadId   String?
+  // LID SIGNALLARI (src/services/dealSignals.js)
+  // Birinchi javob: lid kelgandan keyin operatorning birinchi qo'ng'irog'i,
+  // xabari yoki bosqich o'zgarishi. Shundan keyin kartochka taymeri to'xtaydi.
+  firstResponseAt  DateTime?
+  firstResponseVia String?   // stage | call | message | sms
+  // "Ko'tarmadi" hisoblagichi — faqat serverda o'zgaradi.
+  noAnswerTotal    Int       @default(0)   // jami urinishlar
+  noAnswerStreak   Int       @default(0)   // ketma-ket (gaplashilsa 0)
+  lastNoAnswerAt   DateTime?
+  // Hozir "Ko'tarmadi"da turibdimi — atomik sanash uchun: shu bayroq false
+  // bo'lgandagina +1 (ikki marta bosish / parallel so'rov ikki marta sanamaydi).
+  noAnswerActive   Boolean   @default(false)
+
+  driverPhone      String?
+  stageHistory DealStageHistory[]
+  callLogs     CallLog[]
+
+
+  // OY YOPISH (Tarix): null — joriy (ochiq) davr; to'ldirilgan bo'lsa yozuv
+  // yopilgan oyga tegishli va kundalik ro'yxatlarda ko'rinmaydi
+  // (src/config/database.js dagi "ochiq davr" filtri). Qarang: ClosedPeriod.
+  closedPeriodId Int?
+  // Yopilgan paytdagi holat — bosqich keyin o'chirilsa/qayta nomlansa ham
+  // tarix o'zgarmasligi uchun shu yerda muzlatiladi.
+  archivedStageName String?
+  archivedOutcome   String?   // won | lost | open
+
+  @@index([stageId])
+  @@index([managerId])
+  @@index([clientId])
+  @@index([contactId])
+  @@index([companyId])
+  @@index([ownerId])
+  @@index([pipelineId])
+  @@index([createdAt])
+  @@index([productName])
+  @@index([stageUpdatedAt])
+  @@index([tenantId])
+  @@index([tenantId, closedPeriodId])
+  @@index([tenantId, stageId])
+  @@index([tenantId, status])
+  @@unique([tenantId, externalLeadId])
+}
+
+// ── YETKAZIB BERISH KUZATUVI ──
+model DeliveryLog {
+  id            Int       @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  dealId        Int       @unique
+  deal          Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  shopirName    String?
+  dispatchDate  DateTime  @default(now())
+  deliveredDate DateTime?
+  destination   String?
+
+  status        String    @default("dispatched")    // dispatched | delivered | returned | cancelled
+  paymentStatus String    @default("unpaid")        // unpaid | partial | paid
+  collectedAmount Float   @default(0)
+  paymentNotes  String?
+
+  updatedBy     String?
+  notes         String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([tenantId])
+}
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+
+  dealId Int?
+  deal   Deal? @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id])
+  @@index([tenantId])
+}
+
+model Expense {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  description String
+  amount      Float    @default(0)
+  category    String   @default("other")
+  date        DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdById Int?
+  createdBy   User? @relation(fields: [createdById], references: [id])
+
+  // OY YOPISH (Tarix): null — joriy (ochiq) davr; to'ldirilgan bo'lsa yozuv
+  // yopilgan oyga tegishli va kundalik ro'yxatlarda ko'rinmaydi
+  // (src/config/database.js dagi "ochiq davr" filtri). Qarang: ClosedPeriod.
+  closedPeriodId Int?
+
+  @@index([tenantId])
+  @@index([tenantId, closedPeriodId])
+}
+
+model TaskBoard {
+  id          Int          @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name        String
+  description String?
+  color       String       @default("#007AFF")
+  icon        String       @default("fa-clipboard-list")
+  isDefault   Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  createdById Int?
+  createdBy   User?        @relation(fields: [createdById], references: [id])
+  columns     TaskColumn[]
+  tasks       Task[]
+  labels      TaskLabel[]
+
+  @@index([createdById])
+  @@index([tenantId])
+}
+
+model TaskColumn {
+  id        Int       @id @default(autoincrement())
+  boardId   Int
+  board     TaskBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  name      String
+  color     String    @default("#007AFF")
+  icon      String    @default("fa-circle")
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  tasks     Task[]
+
+  @@index([boardId])
+  @@index([order])
+}
+
+model Task {
+  id              Int       @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  title           String
+  description     String?
+  dueDate         DateTime?
+  dueTime         String?
+  completed       Boolean   @default(false)
+  status          String    @default("todo")
+  priority        String    @default("medium") // low, medium, high, urgent
+  actionType      String    @default("Aloqaga chiqish")
+  result          String?
+  order           Int       @default(0)
+  isArchived      Boolean   @default(false)
+  reminderMinutes Int?      // 5, 15, 30, 60, 1440
+  reminderSent    Boolean   @default(false)
+  labels          String?   // JSON array of strings: ["Mijoz", "Muhim"]
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  boardId Int?
+  board   TaskBoard? @relation(fields: [boardId], references: [id])
+
+  columnId Int?
+  column   TaskColumn? @relation(fields: [columnId], references: [id])
+
+  assignedToId Int?
+  assignedTo   User? @relation(fields: [assignedToId], references: [id])
+
+  createdById Int?
+  createdBy   User? @relation("TaskCreatedBy", fields: [createdById], references: [id])
+
+  dealId Int?
+  deal   Deal? @relation(fields: [dealId], references: [id])
+
+  clientId Int?
+  client   Client? @relation(fields: [clientId], references: [id])
+
+  contactId Int?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+
+  companyId Int?
+  company   Company? @relation(fields: [companyId], references: [id])
+
+  checklists  TaskChecklistItem[]
+  comments    TaskComment[]
+  attachments TaskAttachment[]
+  activities  TaskActivity[]
+
+
+  // OY YOPISH (Tarix): null — joriy (ochiq) davr; to'ldirilgan bo'lsa yozuv
+  // yopilgan oyga tegishli va kundalik ro'yxatlarda ko'rinmaydi
+  // (src/config/database.js dagi "ochiq davr" filtri). Qarang: ClosedPeriod.
+  closedPeriodId Int?
+
+  @@index([boardId])
+  @@index([columnId])
+  @@index([assignedToId])
+  @@index([createdById])
+  @@index([completed])
+  @@index([isArchived])
+  @@index([dueDate])
+  @@index([order])
+  @@index([contactId])
+  @@index([companyId])
+  @@index([createdAt])
+  @@index([tenantId])
+  @@index([tenantId, closedPeriodId])
+  @@index([tenantId, completed, dueDate])
+}
+
+model TaskChecklistItem {
+  id          Int      @id @default(autoincrement())
+  taskId      Int
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title       String
+  isCompleted Boolean  @default(false)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model TaskComment {
+  id        Int      @id @default(autoincrement())
+  taskId    Int
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+model TaskAttachment {
+  id           Int      @id @default(autoincrement())
+  taskId       Int
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  fileName     String
+  fileUrl      String
+  fileSize     Int?
+  fileType     String?
+  uploadedById Int?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id])
+  createdAt    DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model TaskActivity {
+  id        Int      @id @default(autoincrement())
+  taskId    Int
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([taskId])
+}
+
+model TaskLabel {
+  id        Int        @id @default(autoincrement())
+  boardId   Int?
+  board     TaskBoard? @relation(fields: [boardId], references: [id])
+  name      String
+  color     String     @default("#007AFF")
+  createdAt DateTime   @default(now())
+
+  @@index([boardId])
+}
+
+model CompanySettings {
+  id                    Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  companyName           String   @default("Selo CRM")
+  currency              String   @default("UZS")
+  logoUrl               String?
+  mandatoryFields       String   @default("")
+  // "Yangi sdelka" oynasida qaysi maydonlar ko'rinishi — JSON matn
+  // ({fields:{...}}). Bo'sh bo'lsa hamma maydon ko'rinadi.
+  dealFormConfig        String?
+  // Tahlil (dashboard) sahifasidagi kartochka/bo'limlarni har bir
+  // kompaniya o'ziga moslab sozlashi — JSON matn:
+  // {"leadlar":{"visible":true,"size":"md","order":1}, ...}
+  // Bo'sh bo'lsa hammasi standart holatda (hammasi ko'rinadi, "md" o'lcham).
+  dashboardLayout       String?
+  // Ombor ko'rinishini har bir korxona o'z biznesiga moslashi — JSON matn:
+  // {"variantEnabled":true,"variantLabel":"Rang","unit":"dona",
+  //  "lowStockThreshold":2,"preset":"rang"}. Bo'sh bo'lsa standart
+  // (Rang / dona / ≤2). FAQAT ko'rinish — zaxira mantig'iga tegmaydi.
+  warehouseConfig       String?
+  // "Operatorlar bo'yicha kunlik lead tahlili" da "ishlangan lead" qanday
+  // sanaladi: 'activity' — o'sha davrda harakat qilingan (yaratilgan yoki
+  // bosqichi o'zgargan) sdelkalar; 'created' — faqat o'sha davrda yaratilgan.
+  leadAnalyticsMode     String   @default("activity")
+  // Xarajat kategoriyalari — JSON massiv [{key,label,icon,color}]. Har
+  // kompaniya o'zi sozlaydi. Bo'sh bo'lsa standart (Maosh/Transport/Ofis/
+  // Marketing/Boshqa). Expense.category erkin matn — sxema o'zgarmaydi.
+  expenseCategories     String?
+  // Oylik/KPI sozlamasi — JSON {perDeal, labels:{base,kpi,bonus,avans,
+  // jarima,qoldiq}}. Qattiq 120000/sdelka stavkasi va komponent nomlari
+  // shu yerdan. Bo'sh bo'lsa standart. Menejer pul qiymatlariga tegmaydi.
+  kpiConfig             String?
+  // Yangi kompaniya birinchi marta kirganda ko'radigan "Boshlash"
+  // cheklisti — "Keyinroq" bosilsa true bo'ladi va banner qaytib
+  // chiqmaydi (hamma band bajarilganda ham avtomatik yashiriladi,
+  // bu maydonga tegilmasdan).
+  onboardingDismissed   Boolean  @default(false)
+  // Kanban kartochkasi ustida qaysi maydonlar ko'rinishi — JSON {fields:{...}}.
+  cardConfig            String?
+  telegramSessionString String?
+  telegramPhone         String?
+  telegramApiId         String?
+  telegramApiHash       String?
+  instagramAccessToken  String?
+  instagramPageId       String?
+  instagramVerifyToken  String?
+  wazzupApiKey          String?
+  // Umnico (umnico.com) — Wazzup24'ga muqobil boshqa Instagram/Telegram
+  // agregatori. Har bir kompaniya o'zining Umnico shaxsiy kabinetidan
+  // olingan JWT/API tokenini shu yerga kiritadi (o'zi sozlaydi).
+  umnicoApiToken        String?
+  // Umnico xabar yuborish API'si "userId" (Umnico akkauntidagi xodim ID'i)
+  // talab qiladi — bitta kompaniya uchun bitta "yuboruvchi" sifatida shu
+  // qiymat ishlatiladi. Aniq bo'lmasa bo'sh qoldiriladi (Umnico o'zi rad
+  // etsa, aniq xato loglanadi — pastga qarang).
+  umnicoUserId          Int?
+  instagramAiEnabled    Boolean  @default(false)
+  instagramAiPrompt     String?
+  // Moizvonki (Android qo'ng'iroqlarni yozib oluvchi xizmat) — webhook
+  // yubormaydi, o'rniga uning API'sidan doimiy so'rab (poll) turiladi.
+  moizvonkiSubdomain    String?
+  moizvonkiApiKey       String?
+  moizvonkiUserName     String?
+  moizvonkiLastCallId   String?
+
+  // SIP / IP-telefoniya (OnlinePBX, Sipuni, Zadarma, Mango, Asterisk).
+  // Har bir korxona o'z ATS'ini ulaydi — sozlamalar shuning uchun
+  // env emas, aynan shu jadvalda saqlanadi.
+  telephonyProvider     String?
+  telephonyDomain       String?
+  telephonyApiKey       String?
+  telephonyApiSecret    String?
+  telephonyExtension    String?
+  telephonyCallUrl      String?
+  // Desco AI (umumiy chat yordamchisi, /ai sahifasi) uchun tashkilotga oid
+  // kontekst — mahsulotlar, narxlar, siyosatlar. Har bir javobga qo'shiladi.
+  aiBusinessContext     String?
+  // "Qanday gaplashish" — AI ohang/uslub qoidalari (kompaniya kiritadi).
+  // Kontekstdan (bilim) alohida: bu — javob berish USLUBI. Chat va
+  // Instagram avto-javob shu ohangga amal qiladi. Bo'sh bo'lsa standart.
+  aiTone                String?
+  // Har bir tashkilot (tenant) o'zining AI provayder hisobidan
+  // foydalanishi mumkin — umumiy (global, Railway environment) kalitlar
+  // barcha kompaniyalar orasida bo'lishilgani uchun bittasi kvotani
+  // tugatib qo'ysa, boshqalariga ham ta'sir qilardi. Bu yerda bo'sh
+  // bo'lsa, tizim global .env kalitiga qaytadi (mavjud xatti-harakat
+  // buzilmaydi) — tenant o'zinikini kiritsa, shu ustunlik oladi.
+  aiDeepseekKey         String?
+  aiXaiKey              String?
+  aiGeminiKey           String?
+  aiOpenaiKey           String?
+  aiClaudeKey           String?
+  // ── SMS (Eskiz.uz) — parol va token SIR: API/HTML'da hech qachon qaytarilmaydi ──
+  eskizEmail          String?
+  eskizPassword       String?
+  eskizToken          String?
+  eskizTokenExpiresAt DateTime?
+  eskizSender         String?   // Eskiz'da tasdiqlangan "nickname" (standart: 4546)
+  // ── Davomat sozlamalari (JSON): ish boshlanishi/tugashi, kechikish chegarasi, ish kunlari ──
+  attendanceConfig    String?
+  updatedAt             DateTime @updatedAt
+  // Har tenant uchun BITTA qator (ilgari parallel birinchi saqlash dublikat yaratardi, audit O-08)
+  @@unique([tenantId])
+  // Lid taymeri chegaralari va "Ko'tarmadi" limiti (JSON; src/config/dealSignals.js)
+  dealSignalsConfig      String?
+  // Eski lidlar hisoblagichi bosqichlar tarixidan bir marta to'ldirilgan payt
+  dealSignalsBackfilledAt DateTime?
+  // Yangi lead avtomatik taqsimlash (src/services/leadAssign.js):
+  // none | round_robin | least_open
+  leadAssignMode         String    @default("none")
+  // Sayt formasi integratsiyasi: ochiq (saytga qo'yiladigan) kalit — asosiy
+  // webhookToken'dan ALOHIDA, faqat lead yuborishga yaraydi; va ruxsat
+  // etilgan sayt domenlari (vergul bilan; bo'sh — hamma sayt)
+  siteFormKey     String?   @unique
+  siteFormDomains String?
+  // Oxirgi rad etilgan ariza (JSON: vaqt, sabab, maydon NOMLARI) — diagnostika
+  siteFormLastError String?
+  // Admin oyni qayta ochgan oy ("2026-11"): shu oy davomida avtomatik yopish
+  // uni qayta yopmaydi (src/services/periodClose.js)
+  periodAutoPausedMonth String?
+  // Kunlik hisobotni Telegramga yuborish: bot tokeni (secretBox bilan
+  // shifrlangan) va sozlama JSON {enabled, chatId, chatTitle, time, botName, lastSentDate}
+  dailyReportBotToken String?
+  dailyReportTelegram String?
+}
+
+
+model InstagramMessage {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  messageId String
+  text      String?
+  senderId  String
+  recipientId String
+  timestamp DateTime
+  isOutgoing Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  clientId  Int?
+  client    Client?  @relation(fields: [clientId], references: [id])
+
+  contactId Int?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+
+  attachmentType String?
+  attachmentUrl  String?
+  isAiGenerated  Boolean @default(false)
+  // Umnico orqali kelgan xabar post ostidagi IZOH (comment) bo'lsa true —
+  // to'g'ridan-to'g'ri DM'dan farqlab ko'rsatish uchun.
+  isComment      Boolean @default(false)
+  // Instagram messageId ham akkaunt bo'yicha beriladi — tenant bo'yicha
+  // noyob (global emas), kelajakda multi-tenant bo'lsa ham to'g'ri ishlashi uchun.
+  @@unique([tenantId, messageId])
+  @@index([tenantId])
+  @@index([clientId, timestamp])
+}
+
+model Installment {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  dealId      Int
+  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  dueDate     DateTime
+  amount      Float    @default(0)
+  paid        Boolean  @default(false)
+  // Shu oyga tushgan summa (qisman to'lov) va to'liq yopilgan sana.
+  // Qo'lda yozilmaydi — to'lov reestridan (DealPayment) qayta hisoblanadi:
+  // src/services/nasiyaSchedule.js rebalance()
+  paidAmount  Float    @default(0)
+  paidAt      DateTime?
+  productName String?
+  month       String?
+  notes       String?
+  smsSentAt   DateTime? // QUVUR: muddat o'tgach avtomatik SMS yuborilgan vaqt (bir marta)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([dealId])
+  @@index([dueDate])
+  @@index([tenantId])
+}
+
+model ProductCatalog {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name      String
+  price     Float    @default(0)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId])
+}
+
+model Shopir {
+  id         Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name       String
+  phone      String?
+  region     String?
+  price      Float    @default(0)
+  travelCost Float    @default(0)
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@index([tenantId])
+}
+
+model IshonchFilial {
+  id         Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  name       String
+  phone      String?
+  region     String?
+  price      Float    @default(0)
+  travelCost Float    @default(0)
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  @@index([tenantId])
+}
+
+// Ombor (filial) — har bir korxona o'zi qo'shadi, o'zi nomlaydi, o'zi
+// o'chiradi. Ilgari ombor nomi alohida jadval sifatida saqlanmasdi — faqat
+// WarehouseStock yozuvlaridagi matn sifatida "taxmin qilinardi", shu sabab
+// yangi (hali hech narsa sotib olmagan) korxona ochilganda tizim o'zidan
+// "Toshkent ombori" / "Qo'qon ombori" deb qattiq yozilgan ikkita nomni
+// ko'rsatib turardi — bu HAR BIR korxonaga tegishli emas edi.
+model Warehouse {
+  id        Int      @id @default(autoincrement())
+  tenantId  Int
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model WarehouseStock {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  warehouse   String
+  productName String
+  color       String   @default("oddiy")
+  stock       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, warehouse, productName, color])
+  @@index([tenantId])
+}
+
+// 1C:Enterprise "Обмен с сайтом" (CommerceML 2) integratsiyasi orqali
+// kelgan mahsulotlarni bizning WarehouseStock/ProductCatalog'imizga
+// bog'lash uchun xarita. 1C har bir mahsulotni o'zining ichki GUID'i
+// (<Ид>) bilan yuboradi — import.xml (nomenclature) va offers.xml
+// (narx/qoldiq) ALOHIDA fayllar sifatida keladi va offers.xml'da
+// mahsulot NOMI umuman bo'lmaydi, faqat shu GUID bor. Shuning uchun
+// GUID -> bizning productName'imiz xaritasini saqlab turishimiz kerak.
+model OneCProductMap {
+  id Int @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  externalId  String
+  productName String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId])
+}
+
+model WarehouseLog {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  warehouse   String
+  productName String
+  color       String   @default("oddiy")
+  changeQty   Int
+  action      String
+  notes       String?
+  dealId      Int?
+  userName    String?
+  createdAt   DateTime @default(now())
+  @@index([tenantId])
+}
+
+// ── MARKETING & TARGET ──
+model MarketingLog {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  date      DateTime
+  channel   String   // instagram, facebook, google, tiktok, other
+  campaign  String?  // kampaniya nomi / reklamasi
+  spent     Float    @default(0)
+  leads     Int      @default(0)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([tenantId])
+}
+
+// ── HODIMLAR OYLIK ──
+model ManagerSalary {
+  id         Int   @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  managerId  Int   @unique
+  baseSalary Float @default(0)
+  // Shu oy uchun oldindan berilgan avans — oy oxiridagi umumiy hisob-kitobdan
+  // ayiriladi (mijoz/admin o'zi kiritadi, kompaniyadan kompaniyaga farqli).
+  advance    Float @default(0)
+  bonus      Float @default(0)
+  kpiBonus   Float @default(0)
+  manager    User  @relation(fields: [managerId], references: [id])
+  @@index([tenantId])
+}
+
+model ManagerFine {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  managerId Int
+  amount    Float    @default(0)
+  reason    String?
+  month     String   // "2025-01"
+  createdAt DateTime @default(now())
+  manager   User     @relation(fields: [managerId], references: [id])
+  @@index([tenantId])
+}
+
+model Plan {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  title       String
+  description String?
+  status      String   @default("todo") // "todo", "progress", "done"
+  priority    String   @default("medium") // "high", "medium", "low"
+  color       String?  @default("#3b82f6")
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creatorId   Int
+  creator     User     @relation(fields: [creatorId], references: [id])
+  @@index([tenantId])
+}
+
+model TelegramMessage {
+  id             Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  messageId      String
+  text           String?
+  senderId       String
+  recipientId    String
+  timestamp      DateTime
+  isOutgoing     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  clientId       Int?
+  client         Client?  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  contactId      Int?
+  contact        Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  attachmentType String?
+  attachmentUrl  String?
+  // messageId Telegram tomonidan har bir bot/akkaunt uchun alohida beriladi
+  // — tenant bo'yicha noyob (global emas), kelajakda multi-tenant bo'lsa ham to'g'ri ishlashi uchun.
+  @@unique([tenantId, messageId])
+  @@index([tenantId])
+  @@index([clientId, timestamp])
+}
+
+model DealStageHistory {
+  id          Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  dealId      Int
+  deal        Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  fromStageId Int?
+  fromStage   PipelineStage? @relation("HistoryFromStage", fields: [fromStageId], references: [id])
+  toStageId   Int
+  toStage     PipelineStage @relation("HistoryToStage", fields: [toStageId], references: [id])
+  changedById Int?
+  changedBy   User?    @relation(fields: [changedById], references: [id])
+  changedAt   DateTime @default(now())
+
+  @@map("deal_stage_history")
+  @@index([tenantId])
+}
+
+
+model CallLog {
+  id           Int       @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  // Provayder ID'si faqat tenant ichida noyob — boshqa kompaniya bir xil
+  // callId yuborib, o'zganing qo'ng'iroq yozuvini o'qiy/yoza olmasin.
+  callId       String?
+  provider     String?   @default("generic")
+  type         String    @default("incoming") // incoming | outgoing | missed
+  fromNumber   String
+  toNumber     String
+  clientName   String?
+  duration     Int       @default(0) // seconds
+  status       String    @default("answered") // ringing | answered | missed | busy | failed | completed | rejected
+  recordingUrl String?
+  notes        String?
+  sipExtension String?   @default("101")
+  startedAt    DateTime?
+  answeredAt   DateTime?
+  endedAt      DateTime?
+
+  // Desco AI call analysis (Gemini audio understanding on recordingUrl)
+  transcript     String?   @db.Text
+  aiSummary      String?   @db.Text // qisqa 1-qatorli "baho — tavsiya" (kartochka/ro'yxatda tezkor ko'rish uchun)
+  aiSentiment    String?   // positive | neutral | negative
+  aiAnalyzedAt   DateTime?
+  aiReviewedAt   DateTime? // operator "ko'rdim/tasdiqladim" deb bosgan payt
+  // AI tahlil urinishlari — xarajat nazorati: 3 martadan keyin qayta urinilmaydi
+  // (ilgari har webhook hodisasida audio qayta yuklanib, Gemini qayta chaqirilardi)
+  aiAttempts     Int       @default(0)
+  aiLastError    String?
+
+  // "Tavsif" oynasi uchun to'liq tahlil — mijoz nima dedi/qaysi mahsulotga
+  // qiziqdi, operator qanday javob berdi, operatorga batafsil tavsiyalar,
+  // va 10 ballik professional baho (real sotuv nazoratchisi qanday
+  // baholasa, shunga o'xshab).
+  aiCustomerSummary  String? @db.Text
+  aiOperatorSummary  String? @db.Text
+  aiRecommendations  String? @db.Text
+  aiScore            Int?
+
+  managerId    Int?
+  manager      User?     @relation(fields: [managerId], references: [id])
+  clientId     Int?
+  client       Client?   @relation(fields: [clientId], references: [id])
+  dealId       Int?
+  deal         Deal?     @relation(fields: [dealId], references: [id])
+
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([fromNumber])
+  @@index([toNumber])
+  @@index([createdAt])
+  @@index([provider])
+  @@map("call_logs")
+  @@index([tenantId])
+  @@unique([tenantId, callId])
+  @@index([tenantId, createdAt])
+}
+
+model PushSubscription {
+  id        Int      @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  endpoint  String   @unique
+  keys      String   // JSON string of auth & p256dh keys
+  userAgent String?
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("push_subscriptions")
+  @@index([tenantId])
+}
+
+// ── MULTI-TENANT & SAAS BILLING ──
+model Tenant {
+  id           Int      @id @default(autoincrement())
+  name         String
+  slug         String   @unique
+  // Random, non-guessable segment used in this tenant's own webhook URLs
+  // (Telegram bot, Instagram/Wazzup, telephony) so an inbound webhook can
+  // be routed to the right company without ever trusting a client-supplied
+  // header. Unlike slug, this must never be derived from the company name.
+  webhookToken String  @unique @default(cuid())
+  // TARIF — tenant darajasida (src/config/edition.js: modulesFor(plan)).
+  // basic | pro | premium | selo. Noma'lum qiymat bo'lsa kod build'dagi
+  // EDITION zaxirasiga qaytadi va initDb.ensureTenantPlans uni to'g'rilaydi.
+  plan         String   @default("premium")
+  status       String   @default("active") // active | trial | past_due | suspended
+  // Sinov (demo) muddati: o'tgach tenant faqat o'qish rejimiga tushadi
+  // (src/middleware/trial.js — POST/PATCH/DELETE → 402). NULL = muddatsiz.
+  trialEndsAt  DateTime?
+  // /register orqali o'zi ro'yxatdan o'tgan demo korxona
+  isDemo       Boolean  @default(false)
+  customDomain String?  @unique
+  logoUrl      String?
+  currency     String   @default("UZS")
+  maxUsers     Int      @default(10)
+  maxDeals     Int      @default(50000)
+  settings     String?  // JSON settings string
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users User[]
+  stockCounts StockCount[]
+  clients Client[]
+  companiesTenant Company[]
+  contacts Contact[]
+  pipelines Pipeline[]
+  pipelineStages PipelineStage[]
+  deals Deal[]
+  activityLogs ActivityLog[]
+  expenses Expense[]
+  taskBoards TaskBoard[]
+  tasksTenant Task[]
+  companySettingsList CompanySettings[]
+  installments Installment[]
+  productCatalogs ProductCatalog[]
+  shopirs Shopir[]
+  ishonchFilials IshonchFilial[]
+  warehouseStocks WarehouseStock[]
+  warehouseLogs WarehouseLog[]
+  warehouses Warehouse[]
+  oneCProductMaps OneCProductMap[]
+  marketingLogs MarketingLog[]
+  managerSalaries ManagerSalary[]
+  managerFines ManagerFine[]
+  plans Plan[]
+  callLogs CallLog[]
+  pushSubscriptions PushSubscription[]
+  userSessionLogs UserSessionLog[]
+  dealStageHistories DealStageHistory[]
+  instagramMessages InstagramMessage[]
+  telegramMessages TelegramMessage[]
+  deliveryLogs DeliveryLog[]
+  smsCampaigns SmsCampaign[]
+  smsMessages SmsMessage[]
+  attendanceRecords AttendanceRecord[]
+
+  @@index([slug])
+  @@index([status])
+  @@map("tenants")
+}
+
+
+
+model UserSessionLog {
+  id              Int       @id @default(autoincrement())
+
+  tenantId Int    @default(1)
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  userId          Int
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date            String    // YYYY-MM-DD
+  firstLogin      DateTime  @default(now())
+  lastPing        DateTime  @default(now())
+  activeSeconds   Int       @default(0)
+  idleSeconds     Int       @default(0)
+  status          String    @default("active") // active | idle | offline
+  totalActions    Int       @default(0)
+  // Oxirgi AKTIV signal (bir nechta yorliq: yashirin yorliqning "tanaffus"
+  // signali aktiv yorliqdagi ish vaqtini buzmasin)
+  lastActiveAt    DateTime?
+  device          String?
+  ipAddress       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
+  @@index([lastPing])
+  @@map("user_session_logs")
+  @@index([tenantId])
+}
+
+
+
+
+
+// ── These two tables are created/managed by raw SQL at runtime
+// (connect-pg-simple for sessions, auditLog.js for audit_logs), never
+// through Prisma migrations. They MUST be declared here even though no
+// application code queries them through Prisma Client — `prisma db push`
+// otherwise sees them as "unknown tables" and proposes DROPPING them on
+// every single deploy (this app's prestart script runs `prisma db push
+// --accept-data-loss` unconditionally on every boot). Before this model
+// existed, EVERY deploy silently wiped all logged-in sessions and the
+// entire audit trail.
+model Session {
+  sid    String   @id
+  sess   Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], name: "IDX_session_expire")
+  @@map("session")
+}
+
+model AuditLogRaw {
+  id        Int      @id @default(autoincrement())
+  action    String   @db.VarChar(100)
+  details   String?
+  userId    Int?
+  userEmail String?  @db.VarChar(255)
+  ipAddress String?  @db.VarChar(50)
+  userAgent String?  @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SMS RASSILKA (Eskiz.uz)
+// ═══════════════════════════════════════════════════════════════
+model SmsCampaign {
+  id          Int          @id @default(autoincrement())
+  tenantId    Int
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  name        String
+  text        String
+  // Qabul qiluvchilar filtri (JSON): { stageIds, sources, cities, clientIds }
+  filter      String?
+  status      String       @default("draft") // draft | sending | done | failed | cancelled
+  total       Int          @default(0)
+  sent        Int          @default(0)
+  delivered   Int          @default(0)
+  failed      Int          @default(0)
+  createdById Int?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  messages    SmsMessage[]
+
+  @@index([tenantId, createdAt])
+  @@map("sms_campaigns")
+}
+
+model SmsMessage {
+  id         Int          @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant       @relation(fields: [tenantId], references: [id])
+  campaignId Int?
+  campaign   SmsCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  clientId   Int?
+  phone      String // 998XXXXXXXXX
+  text       String
+  status     String       @default("queued") // queued | sent | delivered | failed
+  providerId String? // Eskiz xabar ID'si (yetkazilganlik holatini kuzatish uchun)
+  installmentId Int? // QUVUR: nasiya muddati bo'yicha avtomatik SMS
+  error      String?
+  sentById   Int?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@index([tenantId, createdAt])
+  @@index([campaignId])
+  @@index([providerId])
+  @@map("sms_messages")
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DAVOMAT (HR)
+// Avtomatik: user_session_logs (birinchi kirish / oxirgi faollik) dan
+// hisoblanadi. Bu jadval faqat QO'LDA kiritilgan yoki tuzatilgan kunlar
+// (sababli kelmaslik, ta'til, vaqtni tuzatish) uchun — tuzatish ustun.
+// ═══════════════════════════════════════════════════════════════
+model AttendanceRecord {
+  id         Int       @id @default(autoincrement())
+  tenantId   Int
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  userId     Int
+  date       String // YYYY-MM-DD (Asia/Tashkent)
+  status     String    @default("present") // present | late | absent | excused | vacation | sick | dayoff
+  checkIn    DateTime?
+  checkOut   DateTime?
+  note       String?
+  editedById Int?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([tenantId, userId, date])
+  @@index([tenantId, date])
+  @@map("attendance_records")
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  OY YOPISH — "TARIX"
+//
+//  Oy oxirida hisob-kitob qilingach admin "Oyni yopish" tugmasini bosadi:
+//  shu davrdagi sdelkalar, vazifalar va xarajatlar closedPeriodId bilan
+//  belgilanib tarixga o'tadi, yangi oy toza voronka bilan boshlanadi.
+//  Hech narsa O'CHIRILMAYDI — yozuvlar faqat belgilanadi, shuning uchun
+//  yopilgan oyni qayta ochish yoki bitta sdelkani qaytarish mumkin.
+//
+//  `summary` — yopilgan paytdagi yakuniy hisobot (JSON): savdo, menejerlar
+//  oyligi/KPI, xarajatlar, vazifalar. U MUZLATILGAN nusxa: keyin oylik
+//  yoki bosqich o'zgarsa ham o'sha oyning raqamlari o'zgarmaydi.
+// ═══════════════════════════════════════════════════════════════════
+model ClosedPeriod {
+  id        Int      @id @default(autoincrement())
+  tenantId  Int      @default(1)
+  title     String                       // "2026-yil Oktabr"
+  month     String   @db.VarChar(7)      // "2026-10" — ManagerFine.month bilan bir xil format
+  startDate DateTime?                    // davrdagi eng birinchi yozuv sanasi
+  endDate   DateTime                     // shu sanagacha (shu kun ham) yaratilganlar yopilgan
+  note      String?
+  summary   String   @db.Text            // JSON — qarang: src/services/periodClose.js
+  dealsCount    Int  @default(0)
+  tasksCount    Int  @default(0)
+  expensesCount Int  @default(0)
+  closedById Int?
+  closedAt   DateTime @default(now())
+
+  @@index([tenantId, endDate])
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  SDELKA TO'LOVLARI — haqiqatda KELIB TUSHGAN pul
+//
+//  Sdelka summasi bir necha bo'lib to'lanadi (masalan shartnoma bo'yicha
+//  50% boshlang'ich to'lov, qolgani platforma topshirilganda). Har bir
+//  tushum alohida yozuv: 1-to'lov, 2-to'lov, ...
+//
+//  Deal.paidAmount = shu yozuvlar yig'indisi (src/services/dealPayments.js
+//  har o'zgarishda qayta hisoblaydi) — eski hisobotlar (Tahlil, KPI, Tarix)
+//  o'zgarishsiz ishlayveradi.
+//
+//  Installment'dan farqi: u nasiya REJASI (kelajakdagi to'lov sanalari),
+//  bu esa bo'lib o'tgan to'lovlar DAFTARI.
+// ═══════════════════════════════════════════════════════════════════
+model DealPayment {
+  id        Int      @id @default(autoincrement())
+  tenantId  Int      @default(1)
+  dealId    Int
+  deal      Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  amount    Float
+  paidAt    DateTime @default(now())     // pul tushgan sana
+  method    String?                      // cash | card | transfer | other
+  note      String?
+  createdById Int?
+  createdAt DateTime @default(now())
+
+  @@index([dealId])
+  @@index([tenantId, paidAt])
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  VALYUTA KURSLARI — O'zbekiston Markaziy banki (cbu.uz) rasmiy kursi
+//
+//  1 birlik valyuta = `rate` so'm, `date` kuni kuchga kirgan (dam olish
+//  kunlari Markaziy bank kurs e'lon qilmaydi — shuning uchun kerakli kun
+//  uchun shu sanadan oldingi ENG YAQIN kurs olinadi).
+//
+//  Har sdelka/xarajat O'Z SANASIDAGI kurs bilan asosiy valyutaga
+//  aylantiriladi: kurs keyin o'zgarsa ham o'tgan oylar hisoboti "suzib"
+//  ketmaydi. Kurslar avtomatik yangilanadi: src/services/currency.js.
+// ═══════════════════════════════════════════════════════════════════
+model ExchangeRate {
+  id        Int      @id @default(autoincrement())
+  ccy       String   @db.VarChar(3)      // USD, EUR
+  date      String   @db.VarChar(10)     // YYYY-MM-DD (kuchga kirgan sana)
+  rate      Float                        // 1 ccy = rate so'm
+  fetchedAt DateTime @default(now())
+
+  @@unique([ccy, date])
+  @@index([ccy, date])
+}
+
+// Inventarizatsiya (sanoq) hujjati — omborda haqiqiy sanalgan miqdor
+// hisobdagi bilan solishtiriladi; "Qo'llash"da farq zaxiraga yoziladi
+// (WarehouseLog action='inventory'). Qoralama holatida bir necha kun
+// davomida to'ldirilishi mumkin. Mantiq: src/services/stockCount.js
+model StockCount {
+  id            Int       @id @default(autoincrement())
+  tenantId      Int
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  warehouse     String
+  status        String    @default("draft") // draft | applied
+  notes         String?
+  // [{ productName, color, expected, actual }] — actual=null: sanalmagan
+  items         Json      @default("[]")
+  shortage      Int       @default(0) // kamomad (jami, birlikda)
+  surplus       Int       @default(0) // ortiqcha
+  createdById   Int?
+  createdByName String?
+  appliedAt     DateTime?
+  appliedByName String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@map("stock_counts")
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  QUVUR: ishlab chiqarish, ombor, tannarx (politilen quvur)
+//  Barcha jadvallar tenant bo'yicha (tenantId); o'chirish — soft delete (deletedAt).
+// ═══════════════════════════════════════════════════════════════════
+model PipeProduct {
+  id            Int       @id @default(autoincrement())
+  tenantId      Int       @default(1)
+  name          String
+  kind          String // RAW | FINISHED
+  unit          String    @default("metr")
+  diameterMm    Float?
+  wallMm        Float?
+  pressureClass String?
+  retailPrice   Float     @default(0)
+  dealerPrice   Float?
+  minStock      Float     @default(0)
+  stock         Float     @default(0)
+  avgCost       Float     @default(0) // o'rtacha vaznli tannarx (so'm)
+  lowAlerted    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  recipe       PipeRecipe?
+  recipeLines  PipeRecipeLine[]        @relation("RawInRecipe")
+  moves        PipeStockMove[]
+  receipts     PipeReceipt[]
+  orders       PipeProductionOrder[]
+  consumptions PipeProductionItem[]
+  saleLines    PipeSaleLine[]
+  clientPrices PipeClientPrice[]
+
+  @@index([tenantId, kind])
+}
+
+model PipeRecipe {
+  id        Int              @id @default(autoincrement())
+  tenantId  Int              @default(1)
+  productId Int              @unique
+  product   PipeProduct      @relation(fields: [productId], references: [id])
+  lines     PipeRecipeLine[]
+  updatedAt DateTime         @updatedAt
+}
+
+model PipeRecipeLine {
+  id         Int         @id @default(autoincrement())
+  recipeId   Int
+  recipe     PipeRecipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  rawId      Int
+  raw        PipeProduct @relation("RawInRecipe", fields: [rawId], references: [id])
+  qtyPerUnit Float // tayyor mahsulotning 1 birligiga xomashyo miqdori
+}
+
+model PipeSupplier {
+  id        Int           @id @default(autoincrement())
+  tenantId  Int           @default(1)
+  name      String
+  phone     String?
+  deletedAt DateTime?
+  receipts  PipeReceipt[]
+}
+
+model PipeReceipt {
+  id          Int           @id @default(autoincrement())
+  tenantId    Int           @default(1)
+  supplierId  Int?
+  supplier    PipeSupplier? @relation(fields: [supplierId], references: [id])
+  productId   Int
+  product     PipeProduct   @relation(fields: [productId], references: [id])
+  qty         Float
+  unitPrice   Float
+  total       Float
+  receiptDate DateTime      @db.Date
+  note        String?
+  createdBy   String?
+  createdAt   DateTime      @default(now())
+  deletedAt   DateTime?
+
+  @@index([tenantId, receiptDate])
+}
+
+model PipeProductionOrder {
+  id           Int                  @id @default(autoincrement())
+  tenantId     Int                  @default(1)
+  productId    Int
+  product      PipeProduct          @relation(fields: [productId], references: [id])
+  qty          Float // yaroqli tayyor mahsulot
+  scrapPercent Float                @default(0)
+  extraCost    Float                @default(0) // elektr, ish haqi va h.k. (jami)
+  rawCost      Float                @default(0)
+  totalCost    Float                @default(0)
+  unitCost     Float                @default(0)
+  prodDate     DateTime             @db.Date
+  note         String?
+  createdBy    String?
+  createdAt    DateTime             @default(now())
+  deletedAt    DateTime?
+  items        PipeProductionItem[]
+
+  @@index([tenantId, prodDate])
+}
+
+model PipeProductionItem {
+  id       Int                 @id @default(autoincrement())
+  orderId  Int
+  order    PipeProductionOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  rawId    Int
+  raw      PipeProduct         @relation(fields: [rawId], references: [id])
+  qty      Float
+  unitCost Float
+}
+
+model PipeStockMove {
+  id        Int         @id @default(autoincrement())
+  tenantId  Int         @default(1)
+  productId Int
+  product   PipeProduct @relation(fields: [productId], references: [id])
+  type      String // RECEIPT | PROD_IN | PROD_OUT | SALE | SALE_REVERSE | ADJUST
+  qty       Float // + kirim, - chiqim
+  unitCost  Float       @default(0)
+  refType   String?
+  refId     Int?
+  note      String?
+  createdAt DateTime    @default(now())
+
+  @@index([productId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model PipeClientPrice {
+  id        Int         @id @default(autoincrement())
+  tenantId  Int         @default(1)
+  clientId  Int
+  client    Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  productId Int
+  product   PipeProduct @relation(fields: [productId], references: [id])
+  price     Float
+
+  @@unique([clientId, productId])
+}
+
+// Savdo qatori: sdelka (Deal) ichidagi mahsulot. Tannarx va foyda savdo paytida qotadi.
+model PipeSaleLine {
+  id        Int         @id @default(autoincrement())
+  tenantId  Int         @default(1)
+  dealId    Int
+  deal      Deal        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  productId Int
+  product   PipeProduct @relation(fields: [productId], references: [id])
+  qty       Float
+  price     Float
+  unitCost  Float
+  total     Float
+  cost      Float
+  profit    Float
+
+  @@index([dealId])
+}
+
+// Telegram xabarlarini kim oladi: PAYMENT | LOW_STOCK | OVERDUE_DIGEST
+model PipeNotifyRecipient {
+  id        Int       @id @default(autoincrement())
+  tenantId  Int       @default(1)
+  name      String
+  chatId    String
+  role      String    @default("ADMIN") // ADMIN | ACCOUNTANT
+  events    String    @default("PAYMENT,LOW_STOCK,OVERDUE_DIGEST")
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+}
+
+// Sozlamalar (kalit-qiymat): SMS matni/vaqti, dayjest vaqti, ish boshlanish vaqti va h.k. Kod ichida qattiq yozilmaydi.
+model PipeSetting {
+  id       Int    @id @default(autoincrement())
+  tenantId Int    @default(1)
+  key      String
+  value    String
+
+  @@unique([tenantId, key])
+}
+
+model PipeExpenseCategory {
+  id        Int       @id @default(autoincrement())
+  tenantId  Int       @default(1)
+  name      String
+  deletedAt DateTime?
+
+  @@unique([tenantId, name])
+}

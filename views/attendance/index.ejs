@@ -1,0 +1,579 @@
+<%- include('../layouts/header', {
+  title: 'Davomat',
+  activePage: 'attendance',
+  user: user
+}) %>
+
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   DAVOMAT (HR) — kunlik holat, oylik jadval, sozlamalar
+   Ranglar holat bo'yicha bir xil: jadval, nishon va legenda.
+   ═══════════════════════════════════════════════════════════════ */
+.att-page { display: flex; flex-direction: column; gap: 20px; animation: attFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes attFadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.att-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.att-header h1 { font-size: 22px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.4px; margin-bottom: 4px; display: flex; align-items: center; gap: 10px; }
+.att-header p { font-size: 13px; color: var(--text-secondary); margin: 0; }
+
+.att-tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border); flex-wrap: wrap; }
+.att-tab { border: none; background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all .2s ease; }
+.att-tab:hover { color: var(--text-primary); }
+.att-tab.active { background: var(--brand); color: #fff; box-shadow: var(--shadow-brand); }
+.att-panel { display: none; flex-direction: column; gap: 18px; }
+.att-panel.active { display: flex; }
+
+.att-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.att-toolbar .form-control { width: auto; min-width: 160px; }
+.att-toolbar .spacer { flex: 1; }
+
+.att-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.att-stat { background: var(--surface-card); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow-sm); }
+.att-stat-label { font-size: 12px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .5px; }
+.att-stat-value { font-size: 26px; font-weight: 800; color: var(--text-primary); margin-top: 4px; }
+.att-stat-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.att-stat-icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+.att-stat-icon.green { background: rgba(16,185,129,.15); color: #10B981; }
+.att-stat-icon.amber { background: rgba(245,158,11,.15); color: #F59E0B; }
+.att-stat-icon.red   { background: rgba(239,68,68,.15);  color: #EF4444; }
+.att-stat-icon.blue  { background: rgba(59,130,246,.15); color: #3B82F6; }
+
+.att-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.att-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.att-card-head h3 { font-size: 15px; font-weight: 800; color: var(--text-primary); margin: 0; }
+.att-scroll { overflow-x: auto; }
+
+.att-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.att-table th { text-align: left; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-tertiary); padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.att-table td { padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--text-primary); white-space: nowrap; }
+.att-table tbody tr:last-child td { border-bottom: none; }
+.att-table .muted { color: var(--text-tertiary); }
+.att-name { font-weight: 700; }
+.att-role { font-size: 11.5px; color: var(--text-tertiary); }
+.att-note { max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+
+/* Holat ranglari — nishon, katak va legenda uchun yagona manba */
+.st-present  { --st: #10B981; }
+.st-late     { --st: #F59E0B; }
+.st-absent   { --st: #EF4444; }
+.st-excused  { --st: #3B82F6; }
+.st-vacation { --st: #8B5CF6; }
+.st-sick     { --st: #EC4899; }
+.st-dayoff   { --st: #94A3B8; }
+.st-none     { --st: transparent; }
+
+.att-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); border: 1px solid color-mix(in srgb, var(--st) 30%, transparent); }
+.att-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
+.att-src { font-size: 10.5px; font-weight: 700; color: var(--text-tertiary); margin-left: 6px; text-transform: uppercase; }
+.att-short { color: #F59E0B; margin-left: 4px; }
+
+.att-btn-icon { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); width: 30px; height: 30px; border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.att-btn-icon:hover { color: var(--brand); border-color: var(--brand); }
+
+/* Oylik matritsa */
+.att-matrix { border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.att-matrix th, .att-matrix td { border-bottom: 1px solid var(--border); padding: 0; text-align: center; }
+.att-matrix th { font-size: 11px; font-weight: 700; color: var(--text-tertiary); padding: 6px 2px; min-width: 30px; }
+.att-matrix th .wd { display: block; font-size: 9.5px; font-weight: 600; opacity: .8; }
+.att-matrix th.off { color: var(--text-tertiary); opacity: .55; }
+.att-matrix th.today { color: var(--brand); }
+.att-matrix .sticky { position: sticky; left: 0; z-index: 2; background: var(--bg-primary, var(--surface-card)); text-align: left; padding: 8px 12px; min-width: 170px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--border); }
+.att-matrix td.tot { padding: 6px 10px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+.att-matrix th.tot { padding: 6px 10px; white-space: nowrap; }
+.att-cell { width: 28px; height: 28px; margin: 3px auto; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 800; color: #fff; background: var(--st); position: relative; }
+.att-cell.st-dayoff { background: color-mix(in srgb, var(--st) 25%, transparent); color: var(--text-tertiary); }
+.att-cell.st-none { background: transparent; border: 1px dashed var(--border); color: var(--text-tertiary); }
+.att-cell.manual::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .9; }
+.att-cell.clickable { cursor: pointer; transition: transform .12s ease; }
+.att-cell.clickable:hover { transform: scale(1.12); box-shadow: 0 0 0 2px var(--brand); }
+
+.att-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); }
+.att-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.att-legend i.sw { width: 14px; height: 14px; border-radius: 4px; background: var(--st); display: inline-block; }
+
+/* Sozlamalar */
+.att-settings { padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.att-days { display: flex; flex-wrap: wrap; gap: 8px; }
+.att-day-chk { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; font-weight: 600; font-size: 13px; color: var(--text-primary); }
+.att-day-chk input { accent-color: var(--brand); }
+.att-hint { font-size: 12px; color: var(--text-tertiary); margin-top: 6px; }
+
+.att-empty { padding: 40px 20px; text-align: center; color: var(--text-tertiary); }
+.att-modal-meta { font-size: 13px; color: var(--text-secondary); margin-bottom: 14px; }
+.att-modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+@media (max-width: 640px) {
+  .att-toolbar .form-control { min-width: 0; flex: 1; }
+  .att-modal-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<div class="att-page">
+  <div class="att-header">
+    <div>
+      <h1><i class="fas fa-user-clock" style="color:#F472B6;"></i> Davomat</h1>
+      <p>Xodimlarning kelish-ketishi tizimga kirish faolligidan avtomatik hisoblanadi; tuzatishlar qo'lda kiritiladi</p>
+    </div>
+    <div class="att-tabs" role="tablist">
+      <button class="att-tab active" data-tab="today" role="tab"><i class="fas fa-calendar-day"></i> Bugun</button>
+      <button class="att-tab" data-tab="month" role="tab"><i class="fas fa-table-cells"></i> Oylik jadval</button>
+      <button class="att-tab" data-tab="settings" role="tab" id="attSettingsTab" style="display:none;"><i class="fas fa-sliders"></i> Sozlamalar</button>
+    </div>
+  </div>
+
+  <!-- ── BUGUN ── -->
+  <section class="att-panel active" id="panel-today">
+    <div class="att-toolbar">
+      <input type="date" id="attDate" class="form-control" aria-label="Sana">
+      <button class="btn btn-secondary btn-sm" id="attTodayBtn"><i class="fas fa-rotate-left"></i> Bugun</button>
+    </div>
+    <div class="att-stats" id="attStats"></div>
+    <div class="att-card">
+      <div class="att-card-head"><h3 id="attDayTitle">Xodimlar</h3><span class="att-role" id="attDayRule"></span></div>
+      <div class="att-scroll">
+        <table class="att-table">
+          <thead>
+            <tr><th>Xodim</th><th>Holat</th><th>Kelish</th><th>Ketish</th><th>Ishlagan</th><th>Kechikish</th><th>Izoh</th><th></th></tr>
+          </thead>
+          <tbody id="attDayBody"><tr><td colspan="8" class="att-empty">Yuklanmoqda…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── OYLIK JADVAL ── -->
+  <section class="att-panel" id="panel-month">
+    <div class="att-toolbar">
+      <button class="att-btn-icon" id="attPrevMonth" title="Oldingi oy"><i class="fas fa-chevron-left"></i></button>
+      <input type="month" id="attMonth" class="form-control" aria-label="Oy">
+      <button class="att-btn-icon" id="attNextMonth" title="Keyingi oy"><i class="fas fa-chevron-right"></i></button>
+      <span class="spacer"></span>
+      <button class="btn btn-primary btn-sm" id="attExportBtn" style="display:none;"><i class="fas fa-file-excel"></i> Excel</button>
+    </div>
+    <div class="att-card">
+      <div class="att-scroll">
+        <table class="att-matrix" id="attMatrix"><tbody><tr><td class="att-empty">Yuklanmoqda…</td></tr></tbody></table>
+      </div>
+      <div class="att-legend" id="attLegend"></div>
+    </div>
+  </section>
+
+  <!-- ── SOZLAMALAR (admin) ── -->
+  <section class="att-panel" id="panel-settings">
+    <div class="att-card">
+      <div class="att-card-head"><h3>Ish vaqti sozlamalari</h3></div>
+      <div class="att-settings">
+        <div>
+          <label class="form-label" for="cfgStart">Ish boshlanishi</label>
+          <input type="time" id="cfgStart" class="form-control">
+        </div>
+        <div>
+          <label class="form-label" for="cfgEnd">Ish tugashi</label>
+          <input type="time" id="cfgEnd" class="form-control">
+        </div>
+        <div>
+          <label class="form-label" for="cfgGrace">Kechikish muhlati (daqiqa)</label>
+          <input type="number" id="cfgGrace" class="form-control" min="0" max="120" step="1">
+          <div class="att-hint">Shu muhlatdan keyin kelgan xodim "kechikdi" hisoblanadi; kechikish ish boshlanishidan sanaladi.</div>
+        </div>
+        <div>
+          <label class="form-label" for="cfgMinHours">To'liq kun uchun minimal soat</label>
+          <input type="number" id="cfgMinHours" class="form-control" min="0" max="24" step="0.5">
+          <div class="att-hint">Kamroq ishlangan kunlar jadvalda belgi bilan ko'rsatiladi.</div>
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <label class="form-label">Ish kunlari</label>
+          <div class="att-days" id="cfgDays"></div>
+        </div>
+        <div style="grid-column: 1 / -1; display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary" id="cfgSaveBtn"><i class="fas fa-check"></i> Saqlash</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ── TUZATISH OYNASI ── -->
+<div class="modal-overlay hidden" id="attEditModal">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h3 style="margin:0; font-size:16px; font-weight:800;"><i class="fas fa-pen-to-square"></i> Davomatni tuzatish</h3>
+      <button class="modal-close" data-close-modal>&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px;">
+      <div class="att-modal-meta" id="editMeta"></div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label class="form-label" for="editStatus">Holat</label>
+        <select id="editStatus" class="form-control"></select>
+      </div>
+      <div class="att-modal-grid" id="editTimes">
+        <div>
+          <label class="form-label" for="editIn">Kelish</label>
+          <input type="time" id="editIn" class="form-control">
+        </div>
+        <div>
+          <label class="form-label" for="editOut">Ketish</label>
+          <input type="time" id="editOut" class="form-control">
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:12px;">
+        <label class="form-label" for="editNote">Izoh</label>
+        <textarea id="editNote" class="form-control" rows="3" maxlength="500" placeholder="Masalan: shifokorga bordi, ma'lumotnoma bor"></textarea>
+      </div>
+      <div class="att-hint" id="editAutoHint"></div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:space-between; gap:8px; padding:14px 18px; border-top:1px solid var(--border);">
+      <button class="btn btn-ghost btn-sm" id="editResetBtn" style="display:none;"><i class="fas fa-rotate-left"></i> Avtomatikka qaytarish</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-secondary btn-sm" data-close-modal>Bekor</button>
+      <button class="btn btn-primary btn-sm" id="editSaveBtn"><i class="fas fa-save"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  // ── Holatlar (server bilan bir xil ro'yxat) ──
+  var STATUS = {
+    present:  { label: 'Keldi',     code: 'K' },
+    late:     { label: 'Kechikdi',  code: 'Kc' },
+    absent:   { label: 'Kelmadi',   code: 'Y' },
+    excused:  { label: 'Sababli',   code: 'S' },
+    vacation: { label: "Ta'til",    code: 'T' },
+    sick:     { label: 'Kasal',     code: 'B' },
+    dayoff:   { label: 'Dam olish', code: 'D' }
+  };
+  var FUTURE_ALLOWED = ['vacation', 'excused', 'sick', 'dayoff'];
+  var WEEKDAYS = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
+  var WEEKDAYS_FULL = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+
+  var state = { cfg: null, can: {}, me: {}, today: '', day: null, month: null, edit: null };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function stClass(s) { return 'st-' + (STATUS[s] ? s : 'none'); }
+  function badge(s) {
+    if (!STATUS[s]) return '<span class="muted">—</span>';
+    return '<span class="att-badge ' + stClass(s) + '">' + escHtml(STATUS[s].label) + '</span>';
+  }
+  function fmtMin(m) {
+    m = Number(m) || 0;
+    if (!m) return '—';
+    var h = Math.floor(m / 60), r = m % 60;
+    return h ? (h + ' soat ' + (r ? r + ' daq' : '')) : (r + ' daq');
+  }
+  function addDays(dateStr, n) {
+    var p = dateStr.split('-').map(Number);
+    return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10);
+  }
+  function shiftMonth(m, n) {
+    var p = m.split('-').map(Number);
+    var d = new Date(Date.UTC(p[0], p[1] - 1 + n, 1));
+    return d.toISOString().slice(0, 7);
+  }
+  async function api(method, url, body) {
+    var opts = { method: method, headers: { 'Content-Type': 'application/json' } };
+    if (body !== undefined) opts.body = JSON.stringify(body);
+    var res = await fetch(url, opts);
+    var json = null;
+    try { json = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error((json && json.message) || ('Xatolik: ' + res.status));
+    return json;
+  }
+
+  // Server tomoni bilan bir xil shart — tugma ko'rinishi uchun. Haqiqiy
+  // tekshiruv serverda (requirePermission + resolveTarget).
+  function canEditCell(userId, date) {
+    if (!state.can.edit) return false;
+    if (userId === state.me.id && state.me.role !== 'admin') return false;
+    if (userId !== state.me.id && !state.can.viewAll) return false;
+    return date <= addDays(state.today, 30);
+  }
+
+  // ── Tablar ──
+  document.querySelectorAll('.att-tab').forEach(function (btn) {
+    btn.addEventListener('click', function () { showTab(btn.getAttribute('data-tab')); });
+  });
+  function showTab(name) {
+    document.querySelectorAll('.att-tab').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-tab') === name); });
+    document.querySelectorAll('.att-panel').forEach(function (p) { p.classList.toggle('active', p.id === 'panel-' + name); });
+    try { localStorage.setItem('attTab', name); } catch (e) {}
+    if (name === 'month' && !state.month) loadMonth();
+    if (name === 'settings') fillSettings();
+  }
+
+  // ── BUGUN ──
+  async function loadDay() {
+    var date = $('attDate').value || state.today;
+    $('attDayBody').innerHTML = '<tr><td colspan="8" class="att-empty">Yuklanmoqda…</td></tr>';
+    try {
+      state.day = await api('GET', '/api/attendance/day?date=' + encodeURIComponent(date));
+      renderDay();
+    } catch (e) {
+      $('attDayBody').innerHTML = '<tr><td colspan="8" class="att-empty">' + escHtml(e.message) + '</td></tr>';
+    }
+  }
+
+  function statCard(label, value, sub, icon, color) {
+    return '<div class="att-stat"><div><div class="att-stat-label">' + escHtml(label) + '</div>'
+      + '<div class="att-stat-value">' + escHtml(value) + '</div>'
+      + (sub ? '<div class="att-stat-sub">' + escHtml(sub) + '</div>' : '')
+      + '</div><div class="att-stat-icon ' + color + '"><i class="fas ' + icon + '"></i></div></div>';
+  }
+
+  function renderDay() {
+    var d = state.day, s = d.summary;
+    var dt = d.date.split('-').map(Number);
+    var wd = new Date(Date.UTC(dt[0], dt[1] - 1, dt[2])).getUTCDay();
+    $('attDayTitle').textContent = (d.date === d.today ? 'Bugun' : d.date) + ' — ' + WEEKDAYS_FULL[wd];
+    $('attDayRule').textContent = 'Ish vaqti ' + d.config.workStart + '–' + d.config.workEnd + ', muhlat ' + d.config.graceMinutes + ' daq';
+
+    if (d.scope === 'all') {
+      $('attStats').innerHTML =
+        statCard('Kelgan', s.arrived, "o'z vaqtida: " + s.present + ' / jami ' + s.total, 'fa-user-check', 'green') +
+        statCard('Kechikkan', s.late, '', 'fa-clock', 'amber') +
+        statCard('Kelmagan', s.absent, s.pending ? ('hali aniqlanmagan: ' + s.pending) : '', 'fa-user-xmark', 'red') +
+        statCard('Sababli', s.excused, "sababli, ta'til, kasal", 'fa-file-medical', 'blue');
+    } else {
+      $('attStats').innerHTML = '';
+    }
+
+    if (!d.rows.length) {
+      $('attDayBody').innerHTML = '<tr><td colspan="8" class="att-empty">Xodimlar topilmadi</td></tr>';
+      return;
+    }
+    $('attDayBody').innerHTML = d.rows.map(function (r) {
+      var editable = canEditCell(r.userId, d.date);
+      return '<tr>'
+        + '<td><div class="att-name">' + escHtml(r.name) + '</div><div class="att-role">' + escHtml(r.role || '') + '</div></td>'
+        + '<td>' + (r.status ? badge(r.status) : '<span class="muted">Hali aniqlanmagan</span>')
+        + (r.source === 'manual' ? '<span class="att-src" title="Qo\'lda kiritilgan">qo\'lda</span>' : '') + '</td>'
+        + '<td>' + escHtml(r.checkInTime || '—') + '</td>'
+        + '<td>' + escHtml(r.checkOutTime || '—') + '</td>'
+        + '<td>' + escHtml(fmtMin(r.workedMinutes))
+        + (r.short ? '<i class="fas fa-triangle-exclamation att-short" title="To\'liq kun uchun kam"></i>' : '') + '</td>'
+        + '<td>' + (r.lateMinutes ? '<span style="color:#F59E0B; font-weight:700;">' + escHtml(r.lateMinutes) + ' daq</span>' : '<span class="muted">—</span>') + '</td>'
+        + '<td><div class="att-note" title="' + escHtml(r.note || '') + '">' + escHtml(r.note || '') + '</div></td>'
+        + '<td>' + (editable ? '<button class="att-btn-icon" data-edit-user="' + escHtml(r.userId) + '" data-edit-date="' + escHtml(d.date) + '" title="Tuzatish"><i class="fas fa-pen"></i></button>' : '') + '</td>'
+        + '</tr>';
+    }).join('');
+  }
+
+  $('attDate').addEventListener('change', loadDay);
+  $('attTodayBtn').addEventListener('click', function () { $('attDate').value = state.today; loadDay(); });
+  $('attDayBody').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-edit-user]');
+    if (!b) return;
+    var uid = Number(b.getAttribute('data-edit-user'));
+    var row = (state.day.rows || []).find(function (r) { return r.userId === uid; });
+    if (row) openEdit(row.userId, row.name, row);
+  });
+
+  // ── OYLIK JADVAL ──
+  async function loadMonth() {
+    var month = $('attMonth').value || state.today.slice(0, 7);
+    $('attMatrix').innerHTML = '<tbody><tr><td class="att-empty">Yuklanmoqda…</td></tr></tbody>';
+    try {
+      // view_all bo'lmasa — o'z oyi (/me); server baribir faqat o'zini qaytaradi
+      var url = state.can.viewAll ? '/api/attendance/month?month=' : '/api/attendance/me?month=';
+      state.month = await api('GET', url + encodeURIComponent(month));
+      renderMonth();
+    } catch (e) {
+      $('attMatrix').innerHTML = '<tbody><tr><td class="att-empty">' + escHtml(e.message) + '</td></tr></tbody>';
+    }
+  }
+
+  function renderMonth() {
+    var m = state.month;
+    var head = '<thead><tr><th class="sticky">Xodim</th>' + m.days.map(function (d) {
+      var cls = (d.workDay ? '' : 'off') + (d.date === m.today ? ' today' : '');
+      return '<th class="' + cls + '">' + escHtml(d.day) + '<span class="wd">' + escHtml(WEEKDAYS[d.weekday]) + '</span></th>';
+    }).join('')
+      + '<th class="tot" title="O\'z vaqtida kelgan">Keldi</th><th class="tot">Kechikdi</th><th class="tot">Kelmadi</th>'
+      + '<th class="tot" title="Sababli + ta\'til + kasal">Sababli</th><th class="tot">Kech. (daq)</th><th class="tot">Soat</th><th class="tot">Ish kuni</th></tr></thead>';
+
+    if (!m.rows.length) {
+      $('attMatrix').innerHTML = head + '<tbody><tr><td class="att-empty" colspan="' + (m.days.length + 8) + '">Xodimlar topilmadi</td></tr></tbody>';
+      return;
+    }
+    var body = '<tbody>' + m.rows.map(function (r) {
+      var cells = r.days.map(function (d) {
+        var st = d.status;
+        var editable = canEditCell(r.userId, d.date);
+        var tip = d.date + ': ' + (STATUS[st] ? STATUS[st].label : 'ma\'lumot yo\'q')
+          + (d.checkInTime ? ' · ' + d.checkInTime + '–' + (d.checkOutTime || '?') : '')
+          + (d.lateMinutes ? ' · kechikish ' + d.lateMinutes + ' daq' : '')
+          + (d.source === 'manual' ? " · qo'lda" : '')
+          + (d.note ? ' · ' + d.note : '');
+        var cls = 'att-cell ' + stClass(st) + (d.source === 'manual' ? ' manual' : '') + (editable ? ' clickable' : '');
+        return '<td><div class="' + cls + '" title="' + escHtml(tip) + '"'
+          + (editable ? ' data-cell-user="' + escHtml(r.userId) + '" data-cell-date="' + escHtml(d.date) + '"' : '')
+          + '>' + escHtml(STATUS[st] ? STATUS[st].code : '') + '</div></td>';
+      }).join('');
+      var t = r.totals;
+      return '<tr><td class="sticky" title="' + escHtml(r.name) + '"><div class="att-name">' + escHtml(r.name) + '</div><div class="att-role">' + escHtml(r.role || '') + '</div></td>'
+        + cells
+        + '<td class="tot" style="color:#10B981">' + escHtml(t.present) + '</td>'
+        + '<td class="tot" style="color:#F59E0B">' + escHtml(t.late) + '</td>'
+        + '<td class="tot" style="color:#EF4444">' + escHtml(t.absent) + '</td>'
+        + '<td class="tot" style="color:#3B82F6">' + escHtml(t.excusedTotal) + '</td>'
+        + '<td class="tot">' + escHtml(t.totalLateMinutes) + '</td>'
+        + '<td class="tot">' + escHtml(t.totalWorkedHours) + '</td>'
+        + '<td class="tot">' + escHtml(t.workDays) + '</td></tr>';
+    }).join('') + '</tbody>';
+    $('attMatrix').innerHTML = head + body;
+  }
+
+  function renderLegend() {
+    $('attLegend').innerHTML = Object.keys(STATUS).map(function (k) {
+      return '<span class="' + stClass(k) + '"><i class="sw"></i><b>' + escHtml(STATUS[k].code) + '</b> ' + escHtml(STATUS[k].label) + '</span>';
+    }).join('') + '<span><i class="fas fa-circle" style="font-size:6px;"></i> nuqta — qo\'lda kiritilgan</span>';
+  }
+
+  $('attMonth').addEventListener('change', loadMonth);
+  $('attPrevMonth').addEventListener('click', function () { $('attMonth').value = shiftMonth($('attMonth').value || state.today.slice(0, 7), -1); loadMonth(); });
+  $('attNextMonth').addEventListener('click', function () { $('attMonth').value = shiftMonth($('attMonth').value || state.today.slice(0, 7), 1); loadMonth(); });
+  $('attExportBtn').addEventListener('click', function () {
+    var month = $('attMonth').value || state.today.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) return;
+    window.location.href = '/api/attendance/export?month=' + encodeURIComponent(month);
+  });
+  $('attMatrix').addEventListener('click', function (e) {
+    var c = e.target.closest('[data-cell-user]');
+    if (!c) return;
+    var uid = Number(c.getAttribute('data-cell-user'));
+    var date = c.getAttribute('data-cell-date');
+    var row = (state.month.rows || []).find(function (r) { return r.userId === uid; });
+    if (!row) return;
+    var d = row.days.find(function (x) { return x.date === date; });
+    if (d) openEdit(uid, row.name, d);
+  });
+
+  // ── TUZATISH OYNASI ──
+  function openEdit(userId, name, d) {
+    var future = d.date > state.today;
+    state.edit = { userId: userId, date: d.date, source: d.source };
+    $('editMeta').innerHTML = '<b>' + escHtml(name) + '</b> · ' + escHtml(d.date)
+      + (d.source === 'manual' ? ' · <span class="att-src">qo\'lda kiritilgan</span>' : '');
+    $('editStatus').innerHTML = Object.keys(STATUS).filter(function (k) {
+      return !future || FUTURE_ALLOWED.indexOf(k) !== -1;
+    }).map(function (k) {
+      return '<option value="' + escHtml(k) + '">' + escHtml(STATUS[k].label) + '</option>';
+    }).join('');
+    var cur = d.status && (!future || FUTURE_ALLOWED.indexOf(d.status) !== -1) ? d.status : (future ? 'vacation' : 'present');
+    $('editStatus').value = cur;
+    $('editIn').value = d.checkInTime || '';
+    $('editOut').value = d.checkOutTime || '';
+    $('editNote').value = d.note || '';
+    $('editResetBtn').style.display = d.source === 'manual' ? '' : 'none';
+    $('editAutoHint').textContent = d.source === 'manual'
+      ? "Qo'lda kiritilgan qiymat avtomatik hisobdan ustun turadi."
+      : 'Saqlansa, bu kun uchun avtomatik hisob o\'rniga shu qiymat ishlatiladi.';
+    toggleTimes();
+    $('attEditModal').classList.remove('hidden');
+  }
+  function closeEdit() { $('attEditModal').classList.add('hidden'); state.edit = null; }
+  function toggleTimes() {
+    var s = $('editStatus').value;
+    $('editTimes').style.display = (s === 'present' || s === 'late') ? '' : 'none';
+  }
+  $('editStatus').addEventListener('change', toggleTimes);
+  document.querySelectorAll('[data-close-modal]').forEach(function (b) { b.addEventListener('click', closeEdit); });
+  $('attEditModal').addEventListener('click', function (e) { if (e.target === this) closeEdit(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.edit) closeEdit(); });
+
+  function editUrl() {
+    return '/api/attendance/' + encodeURIComponent(state.edit.userId) + '/' + encodeURIComponent(state.edit.date);
+  }
+  async function afterEdit(msg) {
+    closeEdit();
+    showToast(msg, 'success');
+    await loadDay();
+    if (state.month) await loadMonth();
+  }
+  $('editSaveBtn').addEventListener('click', async function () {
+    if (!state.edit) return;
+    var s = $('editStatus').value;
+    var timed = s === 'present' || s === 'late';
+    var body = {
+      status: s,
+      checkIn: timed ? ($('editIn').value || null) : null,
+      checkOut: timed ? ($('editOut').value || null) : null,
+      note: $('editNote').value
+    };
+    if (body.checkIn && body.checkOut && body.checkOut < body.checkIn) {
+      showToast("Ketish vaqti kelishdan oldin bo'lishi mumkin emas", 'warning');
+      return;
+    }
+    this.disabled = true;
+    try { await api('PUT', editUrl(), body); await afterEdit('Saqlandi'); }
+    catch (e) { showToast(e.message, 'error'); }
+    finally { this.disabled = false; }
+  });
+  $('editResetBtn').addEventListener('click', async function () {
+    if (!state.edit) return;
+    if (!confirm("Qo'lda kiritilgan qiymat o'chirilib, avtomatik hisobga qaytarilsinmi?")) return;
+    this.disabled = true;
+    try { await api('DELETE', editUrl()); await afterEdit('Avtomatik hisobga qaytarildi'); }
+    catch (e) { showToast(e.message, 'error'); }
+    finally { this.disabled = false; }
+  });
+
+  // ── SOZLAMALAR ──
+  function fillSettings() {
+    var c = state.cfg;
+    if (!c) return;
+    $('cfgStart').value = c.workStart;
+    $('cfgEnd').value = c.workEnd;
+    $('cfgGrace').value = c.graceMinutes;
+    $('cfgMinHours').value = c.minHoursForFullDay;
+    // Dushanbadan boshlab ko'rsatamiz (O'zbekistonda hafta Du'dan boshlanadi)
+    $('cfgDays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+      return '<label class="att-day-chk"><input type="checkbox" value="' + d + '"' + (c.workDays.indexOf(d) !== -1 ? ' checked' : '') + '> ' + escHtml(WEEKDAYS_FULL[d]) + '</label>';
+    }).join('');
+  }
+  $('cfgSaveBtn').addEventListener('click', async function () {
+    var days = Array.prototype.map.call(document.querySelectorAll('#cfgDays input:checked'), function (i) { return Number(i.value); });
+    var body = {
+      workStart: $('cfgStart').value,
+      workEnd: $('cfgEnd').value,
+      graceMinutes: parseInt($('cfgGrace').value, 10),
+      minHoursForFullDay: Number($('cfgMinHours').value),
+      workDays: days
+    };
+    if (!days.length) { showToast('Kamida bitta ish kunini belgilang', 'warning'); return; }
+    this.disabled = true;
+    try {
+      var r = await api('PATCH', '/api/attendance/config', body);
+      state.cfg = r.config;
+      fillSettings();
+      showToast('Sozlamalar saqlandi', 'success');
+      state.month = null;
+      await loadDay();
+    } catch (e) { showToast(e.message, 'error'); }
+    finally { this.disabled = false; }
+  });
+
+  // ── Ishga tushirish ──
+  (async function init() {
+    renderLegend();
+    try {
+      var c = await api('GET', '/api/attendance/config');
+      state.cfg = c.config; state.can = c.can || {}; state.me = c.me || {}; state.today = c.today;
+    } catch (e) {
+      showToast(e.message, 'error');
+      return;
+    }
+    $('attDate').value = state.today;
+    $('attDate').max = addDays(state.today, 30);
+    $('attMonth').value = state.today.slice(0, 7);
+    if (state.can.settings) $('attSettingsTab').style.display = '';
+    if (state.can.viewAll) $('attExportBtn').style.display = '';
+    await loadDay();
+    var saved = null;
+    try { saved = localStorage.getItem('attTab'); } catch (e) {}
+    if (saved === 'month' || (saved === 'settings' && state.can.settings)) showTab(saved);
+  })();
+});
+</script>
+
+<%- include('../layouts/footer') %>

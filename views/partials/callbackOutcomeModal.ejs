@@ -1,0 +1,247 @@
+<%# ═══════════════════════════════════════════════════════════════════
+    QO'NG'IROQ NATIJASI — umumiy oyna (Vazifalar sahifasi + Sdelka kartochkasi)
+    window.openCallbackOutcome(task, { onDone })  →  POST /api/tasks/:id/outcome
+    Operator bitta savolga javob beradi: "Nima bo'ldi?" — qolganini tizim qiladi
+    (vazifa yopiladi, keyingi aloqa yaratiladi, sdelka bosqichi o'zgaradi).
+    Mantiq: src/services/callbackOutcome.js
+═══════════════════════════════════════════════════════════════════ %>
+<style>
+  .co-choice { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; }
+  .co-choice button { border:2px solid var(--border); background:var(--bg-secondary); border-radius:12px; padding:12px 6px; cursor:pointer; text-align:center; transition:all .15s; color:var(--text-primary); }
+  .co-choice button .co-ic { font-size:22px; display:block; margin-bottom:4px; }
+  .co-choice button .co-lb { font-size:12px; font-weight:700; display:block; }
+  .co-choice button:hover { border-color: var(--accent); }
+  .co-choice button.active { border-color: var(--co-color, var(--accent)); box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--co-color, var(--accent)) 10%, transparent); }
+  .co-chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .co-chips button { border:1px solid var(--border); background:var(--bg-secondary); color:var(--text-primary); border-radius:20px; padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+  .co-chips button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .co-section { margin-top:14px; }
+  .co-hint { font-size:12px; color:var(--text-secondary); margin-top:6px; line-height:1.45; }
+  .co-ctx { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-secondary); margin-bottom:14px; }
+  @media (max-width: 560px) { .co-choice { grid-template-columns: repeat(2, 1fr); } }
+</style>
+
+<div class="modal-overlay hidden" id="callbackOutcomeModal">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <h2><i class="fas fa-phone-alt" style="color:var(--accent); margin-right:8px;"></i> Qo'ng'iroq natijasi</h2>
+      <button class="modal-close" onclick="closeCallbackOutcome()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="co-ctx" id="co-ctx"></div>
+
+      <div class="co-choice" id="co-choice">
+        <button type="button" data-outcome="connected" style="--co-color:#10b981" onclick="coPick('connected')"><span class="co-ic">✅</span><span class="co-lb">Gaplashdim</span></button>
+        <button type="button" data-outcome="no_answer" style="--co-color:#f59e0b" onclick="coPick('no_answer')"><span class="co-ic">📵</span><span class="co-lb">Ko'tarmadi</span></button>
+        <button type="button" data-outcome="reschedule" style="--co-color:#6366f1" onclick="coPick('reschedule')"><span class="co-ic">📅</span><span class="co-lb">Keyinga surish</span></button>
+        <button type="button" data-outcome="refused" style="--co-color:#ef4444" onclick="coPick('refused')"><span class="co-ic">❌</span><span class="co-lb">Rad etdi</span></button>
+      </div>
+
+      <!-- Keyingi aloqa vaqti -->
+      <div class="co-section" id="co-next-wrap" style="display:none;">
+        <label class="form-label" id="co-next-label">Keyingi aloqa</label>
+        <div class="co-chips" id="co-next-chips">
+          <button type="button" data-next="none" onclick="coNext('none')">Kerak emas</button>
+          <button type="button" data-next="1h" onclick="coNext('1h')">+1 soat</button>
+          <button type="button" data-next="2h" onclick="coNext('2h')">+2 soat</button>
+          <button type="button" data-next="tomorrow" onclick="coNext('tomorrow')">Ertaga 10:00</button>
+          <button type="button" data-next="3d" onclick="coNext('3d')">+3 kun</button>
+          <button type="button" data-next="custom" onclick="coNext('custom')">Sana tanlash</button>
+        </div>
+        <div id="co-next-custom" style="display:none; gap:8px; margin-top:8px;">
+          <input type="date" id="co-next-date" class="form-control" style="height:36px; font-size:13px;">
+          <input type="time" id="co-next-time" class="form-control" style="height:36px; font-size:13px; width:110px;">
+        </div>
+        <div class="co-hint" id="co-next-hint"></div>
+      </div>
+
+      <!-- Sdelka bosqichi (gaplashdim) -->
+      <div class="co-section" id="co-stage-wrap" style="display:none;">
+        <label class="form-label">Sdelka bosqichi</label>
+        <select id="co-stage" class="form-control" style="height:36px; font-size:13px;"></select>
+        <div class="co-hint">Gaplashuvdan keyin sdelka qaysi bosqichda? Tanlamasangiz — joyida qoladi.</div>
+      </div>
+
+      <!-- Rad etish sababi -->
+      <div class="co-section" id="co-reason-wrap" style="display:none;">
+        <label class="form-label">Sabab</label>
+        <div class="co-chips" id="co-reason-chips">
+          <button type="button" onclick="coReason(this, 'Qimmat')">Qimmat</button>
+          <button type="button" onclick="coReason(this, 'Boshqa joydan oldi')">Boshqa joydan oldi</button>
+          <button type="button" onclick="coReason(this, 'Kerak emas')">Kerak emas</button>
+          <button type="button" onclick="coReason(this, 'Aloqaga chiqmadi')">Aloqaga chiqmadi</button>
+          <button type="button" onclick="coReason(this, '')">Boshqa</button>
+        </div>
+        <input type="text" id="co-reason" class="form-control" style="height:36px; font-size:13px; margin-top:8px;" placeholder="Sabab (ixtiyoriy)">
+        <div class="co-hint" id="co-reason-hint"></div>
+      </div>
+
+      <!-- Izoh -->
+      <div class="co-section" id="co-note-wrap" style="display:none;">
+        <label class="form-label">Izoh</label>
+        <textarea id="co-note" class="form-control" rows="2" style="font-size:13px;" placeholder="Qisqacha: nima gaplashildi, mijoz nima dedi..."></textarea>
+      </div>
+
+      <div id="co-error" style="display:none; margin-top:12px; padding:8px 10px; border-radius:8px; background:rgba(239,68,68,0.1); color:#ef4444; font-size:12.5px; font-weight:600;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeCallbackOutcome()">Bekor qilish</button>
+      <button class="btn btn-primary" id="co-save" onclick="submitCallbackOutcome()" disabled><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var S = { task: null, onDone: null, outcome: null, nextCode: 'none', pipelines: null };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  var $ = function (id) { return document.getElementById(id); };
+  var p2 = function (n) { return String(n).padStart(2, '0'); };
+  var toDateStr = function (d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+  var toTimeStr = function (d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  var fmtUz = function (d) { return p2(d.getDate()) + '.' + p2(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + toTimeStr(d); };
+  var toast = function (msg, type) {
+    if (typeof window.showToast === 'function') return window.showToast(msg, type || 'info');
+    if (typeof window._toast === 'function') return window._toast(msg, type || 'info');
+    alert(msg);
+  };
+
+  // Chip → aniq sana/vaqt. +1/+2 soat ish vaqtidan (09–20) tashqariga chiqsa — ertaga 10:00.
+  function resolveNext(code) {
+    var now = new Date(), d;
+    if (code === 'none') return null;
+    if (code === 'custom') {
+      var ds = $('co-next-date').value, ts = $('co-next-time').value;
+      return (ds && ts) ? { date: ds, time: ts } : null;
+    }
+    if (code === '1h' || code === '2h') {
+      d = new Date(now.getTime() + (code === '1h' ? 1 : 2) * 3600000);
+      d.setSeconds(0, 0);
+      d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5);
+      if (d.getHours() >= 20 || d.getHours() < 9) { d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); }
+      return { date: toDateStr(d), time: toTimeStr(d) };
+    }
+    if (code === 'tomorrow') { d = new Date(now); d.setDate(d.getDate() + 1); return { date: toDateStr(d), time: '10:00' }; }
+    if (code === '3d') { d = new Date(now); d.setDate(d.getDate() + 3); return { date: toDateStr(d), time: '10:00' }; }
+    return null;
+  }
+
+  function show(id, on) { var el = $(id); if (el) el.style.display = on ? '' : 'none'; }
+  function setError(msg) { var e = $('co-error'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+
+  function renderCtx(t) {
+    var client = t.client || (t.deal && t.deal.client) || null;
+    var stageName = t.deal && t.deal.stage ? t.deal.stage.name : '';
+    var tries = t.deal && Number(t.deal.noAnswerTotal) > 0 ? '<span style="font-size:11px; color:#f59e0b; font-weight:700;">📵 ' + Number(t.deal.noAnswerTotal) + ' marta ko\'tarmagan</span>' : '';
+    $('co-ctx').innerHTML =
+      '<div style="min-width:0;">' +
+        '<div style="font-weight:800; font-size:14px; color:var(--text-primary);">' + esc(client ? client.name : (t.title || 'Vazifa')) + '</div>' +
+        (client && client.phone ? '<a href="tel:' + esc(client.phone) + '" style="font-size:13px; font-weight:700; color:var(--accent); text-decoration:none;"><i class="fas fa-phone-alt" style="font-size:10px;"></i> ' + esc(client.phone) + '</a>' : '') +
+        '<div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">' + esc(t.title || '') + (t.deal && t.deal.productName && (t.title || '').indexOf(t.deal.productName) === -1 ? ' · ' + esc(t.deal.productName) : '') + '</div>' +
+      '</div>' +
+      '<div style="text-align:right; flex-shrink:0;">' +
+        (stageName ? '<span class="badge badge-blue" style="font-size:10.5px; font-weight:700;">' + esc(stageName) + '</span>' : '') +
+        (tries ? '<div style="margin-top:4px;">' + tries + '</div>' : '') +
+      '</div>';
+  }
+
+  async function loadStages(t) {
+    var sel = $('co-stage');
+    sel.innerHTML = '<option value="">— O\'zgarmasin —</option>';
+    if (!t.deal) return;
+    try {
+      if (!S.pipelines) {
+        var r = await fetch('/api/pipelines');
+        S.pipelines = r.ok ? await r.json() : [];
+      }
+      var curStageId = t.deal.stageId || (t.deal.stage && t.deal.stage.id);
+      var pipe = (S.pipelines || []).find(function (p) { return (p.stages || []).some(function (s) { return s.id === curStageId; }); }) || (S.pipelines || [])[0];
+      ((pipe && pipe.stages) || []).forEach(function (s) {
+        if (s.id === curStageId) return;
+        var o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o);
+      });
+    } catch (e) { /* bosqich tanlovi ixtiyoriy */ }
+  }
+
+  window.openCallbackOutcome = function (task, opts) {
+    S.task = task; S.onDone = opts && opts.onDone; S.outcome = null; S.nextCode = 'none';
+    renderCtx(task);
+    document.querySelectorAll('#co-choice button, #co-next-chips button, #co-reason-chips button').forEach(function (b) { b.classList.remove('active'); });
+    ['co-next-wrap', 'co-stage-wrap', 'co-reason-wrap', 'co-note-wrap', 'co-next-custom'].forEach(function (id) { show(id, false); });
+    $('co-note').value = ''; $('co-reason').value = ''; $('co-next-date').value = ''; $('co-next-time').value = '';
+    $('co-next-hint').textContent = ''; $('co-reason-hint').textContent = '';
+    $('co-save').disabled = true; setError('');
+    $('callbackOutcomeModal').classList.remove('hidden');
+    loadStages(task);
+  };
+  window.closeCallbackOutcome = function () { $('callbackOutcomeModal').classList.add('hidden'); };
+
+  window.coPick = function (outcome) {
+    S.outcome = outcome; setError('');
+    document.querySelectorAll('#co-choice button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-outcome') === outcome); });
+    var canStage = (typeof window.seloCan !== 'function') || window.seloCan('deals.change_stage');
+    show('co-next-wrap', outcome !== 'refused');
+    show('co-stage-wrap', outcome === 'connected' && !!(S.task && S.task.deal) && canStage);
+    show('co-reason-wrap', outcome === 'refused');
+    show('co-note-wrap', true);
+    $('co-next-label').textContent = outcome === 'no_answer' ? 'Qachon qayta urinamiz?' : outcome === 'reschedule' ? 'Yangi vaqt' : 'Keyingi aloqa';
+    var noneBtn = document.querySelector('#co-next-chips [data-next="none"]');
+    if (noneBtn) noneBtn.style.display = (outcome === 'connected') ? '' : 'none';
+    // Standart: ko'tarmadi → +2 soat; surish → ertaga; gaplashdim → kerak emas
+    coNext(outcome === 'no_answer' ? '2h' : outcome === 'reschedule' ? 'tomorrow' : 'none');
+    if (outcome === 'refused') {
+      $('co-reason-hint').textContent = (canStage && S.task && S.task.deal) ? 'Sdelka "Otkaz" turidagi bosqichga o\'tkaziladi, ochiq vazifalari yopiladi.' : 'Vazifa yopiladi.';
+    }
+    $('co-save').disabled = false;
+  };
+
+  window.coNext = function (code) {
+    S.nextCode = code;
+    document.querySelectorAll('#co-next-chips button').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-next') === code); });
+    show('co-next-custom', code === 'custom');
+    if (code === 'custom' && !$('co-next-date').value) {
+      var d = new Date(); d.setDate(d.getDate() + 1);
+      $('co-next-date').value = toDateStr(d); $('co-next-time').value = '10:00';
+    }
+    var n = resolveNext(code);
+    var hint = $('co-next-hint');
+    if (code === 'none') hint.textContent = S.outcome === 'connected' ? 'Yangi eslatma yaratilmaydi.' : '';
+    else if (n) {
+      var dd = new Date(n.date + 'T' + n.time + ':00');
+      hint.textContent = (S.outcome === 'no_answer' ? 'Yangi "qayta urinish" eslatmasi: ' : S.outcome === 'reschedule' ? 'Shu eslatma ko\'chiriladi: ' : 'Yangi eslatma: ') + fmtUz(dd);
+    } else hint.textContent = 'Sana va vaqtni tanlang';
+  };
+  document.addEventListener('change', function (e) {
+    if (e.target && (e.target.id === 'co-next-date' || e.target.id === 'co-next-time') && S.nextCode === 'custom') coNext('custom');
+  });
+
+  window.coReason = function (btn, text) {
+    document.querySelectorAll('#co-reason-chips button').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    $('co-reason').value = text; if (!text) $('co-reason').focus();
+  };
+
+  window.submitCallbackOutcome = async function () {
+    if (!S.task || !S.outcome) return;
+    var next = resolveNext(S.nextCode || 'none');
+    if ((S.outcome === 'no_answer' || S.outcome === 'reschedule') && !next) { setError('Sana va vaqtni tanlang'); return; }
+    var body = { outcome: S.outcome, note: $('co-note').value.trim() };
+    if (next) body.next = next;
+    if (S.outcome === 'connected' && $('co-stage').value) body.stageId = Number($('co-stage').value);
+    if (S.outcome === 'refused') body.reason = $('co-reason').value.trim();
+    var btn = $('co-save'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+    try {
+      var r = await fetch('/api/tasks/' + S.task.id + '/outcome', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) { setError(d.message || 'Saqlanmadi'); return; }
+      var parts = [S.outcome === 'reschedule' ? 'Eslatma ko\'chirildi' : 'Natija yozildi'];
+      if (d.nextTask && d.nextTask.dueDate) parts.push('keyingi aloqa ' + fmtUz(new Date(d.nextTask.dueDate)));
+      if (d.stageMoved && d.deal) parts.push('sdelka bosqichi yangilandi');
+      toast(parts.join(' · '), 'success');
+      if (d.warning) toast(d.warning, 'warning');
+      closeCallbackOutcome();
+      if (typeof S.onDone === 'function') S.onDone(d);
+    } catch (e) { setError('Tarmoq xatosi — qayta urinib ko\'ring'); }
+    finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-check"></i> Saqlash'; }
+  };
+})();
+</script>

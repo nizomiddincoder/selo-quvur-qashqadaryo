@@ -1,0 +1,772 @@
+<%- include('../layouts/header', {
+  title: 'Mijozlar',
+  activePage: 'clients',
+  user: user}) %>
+
+<div class="page-header">
+  <div>
+    <h1>Mijozlar</h1>
+    <p>Kim nima olgan, kim qarzdor, kim qaytmagan. Qatorni bossangiz, mijoz kartochkasi ochiladi.</p>
+  </div>
+  <div class="page-header-actions">
+    <button data-perm="clients.create" class="btn btn-secondary" onclick="openImportModal()">
+      <i class="fas fa-file-excel" style="color:#10B981;"></i> Excel'dan yuklash
+    </button>
+    <button data-perm="clients.create" class="btn btn-primary" onclick="openAddModal()">
+      <i class="fas fa-plus"></i> Yangi qo'shish
+    </button>
+  </div>
+</div>
+
+<!-- EXCEL IMPORT MODAL -->
+<div class="modal-overlay hidden" id="importModal">
+  <div class="modal-box" style="max-width:460px">
+    <div class="modal-header">
+      <h2><i class="fas fa-file-excel" style="color:#10B981; margin-right:8px;"></i>Mijozlarni Excel'dan yuklash</h2>
+      <button class="modal-close" onclick="closeImportModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; color:var(--text-secondary); line-height:1.6; margin-bottom:14px;">
+        Avvalgi tizimingizdagi mijozlar ro'yxatini bir martada yuklang. Avval namuna faylni yuklab oling, o'sha formatda to'ldiring, so'ng shu yerga qayta yuklang.
+      </p>
+      <%# Shablon yuklash serverda faqat admin/manager uchun (GET /api/clients/import-template → requireRole) %>
+      
+      <a data-perm="clients.create" href="/api/clients/import-template" class="btn btn-secondary" style="width:100%; margin-bottom:16px; justify-content:center;">
+        <i class="fas fa-download"></i> Namuna faylni yuklab olish
+      </a>
+      
+      <div class="form-group">
+        <label class="form-label">Excel fayl (.xlsx yoki .xls)</label>
+        <input type="file" id="importFileInput" class="form-control" accept=".xlsx,.xls">
+      </div>
+      <div id="importResultBox" style="display:none; margin-top:14px; padding:12px 14px; border-radius:10px; font-size:13px; line-height:1.6;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeImportModal()">Yopish</button>
+      <button class="btn btn-primary" id="importSubmitBtn" onclick="submitImport()"><i class="fas fa-upload"></i> Yuklash</button>
+    </div>
+  </div>
+</div>
+
+<style>
+/* ═══ Mijozlar bazasi — segmentlar, ko'rsatkichlar, jadval ═══ */
+.cl-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px;}
+.cl-tile{padding:14px 16px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border);min-width:0;}
+.cl-tile-l{font-size:12px;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;gap:7px;}
+.cl-tile-l i{font-size:12px;color:var(--c,var(--brand));width:14px;text-align:center;}
+.cl-tile-v{font-size:22px;font-weight:800;color:var(--text-primary);margin-top:4px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-tile-v small{font-size:13px;font-weight:700;color:var(--text-tertiary);margin-left:3px;}
+.cl-tile-s{font-size:12px;color:var(--text-tertiary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.cl-tile-s b{font-weight:700;color:var(--text-secondary);}
+.cl-tile-s .bad{color:#DC2626;font-weight:700;}
+[data-theme="dark"] .cl-tile-s .bad{color:#F87171;}
+
+/* Segmentlar: guruhlar ingichka chiziq bilan ajratilgan — xarid, to'lov, sotuv jarayoni */
+.cl-segbar{background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;margin-bottom:14px;}
+.cl-segs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 10px;}
+.cl-seg-sep{width:1px;height:22px;background:var(--border);flex:none;margin:0 4px;}
+.cl-seg{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none;}
+.cl-seg:hover{background:var(--bg-secondary);color:var(--text-primary);}
+.cl-seg .n{font-size:11.5px;font-weight:700;color:var(--text-tertiary);font-variant-numeric:tabular-nums;}
+.cl-seg .dot{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;}
+.cl-seg.on{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 30%,transparent);color:var(--brand);}
+.cl-seg.on .n{color:var(--brand);}
+.cl-seg.empty{opacity:.55;}
+.cl-seg:focus-visible{outline:2px solid var(--brand);outline-offset:1px;}
+.cl-seg-hint{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-tertiary);}
+.cl-seg-hint b{color:var(--text-primary);font-weight:700;}
+
+.cl-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+.cl-tools .cl-search{flex:1 1 220px;position:relative;min-width:180px;}
+.cl-tools .cl-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text-tertiary);}
+.cl-tools input,.cl-tools select{height:36px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-primary);padding:0 10px;font-size:13px;max-width:200px;}
+.cl-tools .cl-search input{width:100%;max-width:none;padding-left:32px;}
+.cl-tools select.set{border-color:var(--brand);color:var(--brand);font-weight:600;}
+.cl-tool-btn{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-surface);color:var(--text-secondary);font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.cl-tool-btn:hover{color:var(--brand);border-color:var(--brand);}
+.cl-tool-btn[hidden]{display:none;}
+
+.cl-tbl-wrap{background:var(--bg-surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+.cl-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+.cl-tbl th{padding:10px 14px;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text-tertiary);text-align:left;background:var(--bg-secondary);border-bottom:1px solid var(--border);white-space:nowrap;}
+.cl-tbl td{padding:10px 14px;font-size:13px;color:var(--text-primary);border-bottom:1px solid var(--border);vertical-align:middle;}
+.cl-tbl tbody tr{cursor:pointer;}
+.cl-tbl tbody tr:hover td{background:color-mix(in srgb,var(--brand) 4%,transparent);}
+.cl-tbl tbody tr:last-child td{border-bottom:0;}
+.cl-tbl .n{text-align:right;white-space:nowrap;}
+.cl-sub{font-size:11.5px;color:var(--text-tertiary);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;}
+.cl-z{color:var(--text-tertiary);}
+.cl-who{display:flex;align-items:center;gap:10px;min-width:0;}
+.cl-ava{width:32px;height:32px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;color:#fff;}
+.cl-name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;}
+.cl-phone{color:var(--text-secondary);text-decoration:none;font-size:12px;}
+.cl-phone:hover{color:var(--brand);}
+.cl-debt{font-weight:700;color:#B45309;}
+[data-theme="dark"] .cl-debt{color:#FBBF24;}
+.cl-debt.late{color:#DC2626;}
+[data-theme="dark"] .cl-debt.late{color:#F87171;}
+.cl-sub.late{color:#DC2626;font-weight:600;}
+[data-theme="dark"] .cl-sub.late{color:#F87171;}
+.cl-badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text-secondary);white-space:nowrap;}
+.cl-badge i{width:7px;height:7px;border-radius:50%;background:var(--c);flex:none;}
+.cl-acts{display:flex;justify-content:flex-end;gap:2px;opacity:.55;}
+.cl-tbl tbody tr:hover .cl-acts{opacity:1;}
+.cl-state{padding:40px 16px !important;text-align:center;color:var(--text-tertiary);cursor:default;}
+.cl-state b{display:block;color:var(--text-primary);font-size:14px;margin-bottom:4px;}
+.cl-more{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-tertiary);}
+.cl-more[hidden]{display:none;}
+.cl-tbl .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+@media (max-width:1100px){
+  .cl-tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .cl-tbl .c-city,.cl-tbl .c-owner{display:none;}
+}
+/* Telefon: har mijoz — kartochka (ism + holat, ostida xarid va qarz) */
+@media (max-width:760px){
+  .cl-tiles{gap:8px;}
+  .cl-tile{padding:11px 12px;}
+  .cl-tile-v{font-size:18px;}
+  .cl-tools .cl-search{flex-basis:100%;}
+  .cl-tools select{flex:1 1 calc(50% - 4px);min-width:0;max-width:none;}
+  .cl-tools .cl-tool-btn{flex:1 1 calc(50% - 4px);justify-content:center;}
+  .cl-segs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
+  .cl-segs::-webkit-scrollbar{display:none;}
+  .cl-tbl thead{display:none;}
+  .cl-tbl,.cl-tbl tbody{display:block;}
+  .cl-tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;border-bottom:1px solid var(--border);}
+  .cl-tbl tbody tr:last-child{border-bottom:0;}
+  .cl-tbl td{padding:0;border:0 !important;background:none !important;min-width:0;}
+  .cl-tbl td.c-who{grid-column:1 / 3;grid-row:1;}
+  .cl-tbl td.c-status{grid-column:3;grid-row:1;justify-self:end;align-self:start;}
+  .cl-tbl td.c-buys{grid-column:1 / -1;grid-row:3;}
+  .cl-tbl td.c-buys > div{display:inline;}
+  .cl-tbl td.c-buys .cl-sub{max-width:none;margin-left:6px;}
+  .cl-tbl td.c-city,.cl-tbl td.c-owner,.cl-tbl td.c-acts{display:none;}
+  .cl-tbl td.n{text-align:left;}
+  .cl-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:600;color:var(--text-tertiary);margin-bottom:1px;}
+  .cl-tbl td.cl-state{grid-column:1 / -1;}
+}
+</style>
+
+<!-- KO'RSATKICHLAR — tanlangan guruh va filtr bo'yicha -->
+<div class="cl-tiles" id="clTiles" aria-live="polite"></div>
+
+<!-- SEGMENTLAR -->
+<div class="cl-segbar">
+  <div class="cl-segs" id="clSegs" role="tablist" aria-label="Mijozlar guruhlari"></div>
+  <div class="cl-seg-hint" id="clSegHint"></div>
+</div>
+
+<!-- QIDIRUV VA FILTRLAR -->
+<div class="cl-tools">
+  <div class="cl-search">
+    <i class="fas fa-search"></i>
+    <input type="search" id="clientSearch" placeholder="Ism, telefon yoki shahar" oninput="debouncedLoadContacts()" aria-label="Qidirish">
+  </div>
+  <select id="clProduct" onchange="clApply()" aria-label="Mahsulot bo'yicha"><option value="">Har qanday mahsulot</option></select>
+  <select id="clCity" onchange="clApply()" aria-label="Shahar bo'yicha"><option value="">Barcha shaharlar</option></select>
+  <select id="clientOwnerFilter" onchange="loadContacts()" aria-label="Mas'ul bo'yicha"><option value="">Barcha mas'ullar</option></select>
+  <select id="clSort" onchange="clState.sortTouched=true; clApply()" aria-label="Saralash">
+    <option value="new">Avval yangilari</option>
+    <option value="spent">Ko'p xarid qilgan</option>
+    <option value="lastbuy">Yaqinda xarid qilgan</option>
+    <option value="oldbuy">Uzoq qaytmagan</option>
+    <option value="debt">Qarzi ko'p</option>
+    <option value="name">Ism bo'yicha</option>
+  </select>
+  <button type="button" class="cl-tool-btn" id="clReset" onclick="clearContactsFilters()" hidden><i class="fas fa-times"></i> Tozalash</button>
+  <% if (user && user.role === 'admin') { %>
+  <button type="button" class="cl-tool-btn" onclick="clExport()" title="Ko'rinib turgan ro'yxatni Excel'da ochiladigan CSV faylga yuklab olish"><i class="fas fa-download"></i> Yuklab olish</button>
+  <% } %>
+</div>
+
+<div class="cl-tbl-wrap">
+  <table class="cl-tbl" id="clientsTable">
+    <thead>
+      <tr>
+        <th scope="col">Mijoz</th>
+        <th scope="col" class="c-city">Shahar</th>
+        <th scope="col">Xaridlar</th>
+        <th scope="col" class="n">Jami xarid</th>
+        <th scope="col" class="n">To'lanmagan</th>
+        <th scope="col">Oxirgi xarid</th>
+        <th scope="col">Holat</th>
+        <th scope="col" class="c-owner">Mas'ul</th>
+        <th scope="col" class="c-acts"><span class="sr-only">Amallar</span></th>
+      </tr>
+    </thead>
+    <tbody id="clientGrid">
+      <tr><td colspan="9" class="cl-state"><i class="fas fa-spinner fa-spin"></i> Yuklanmoqda…</td></tr>
+    </tbody>
+  </table>
+  <div class="cl-more" id="clMore" hidden></div>
+</div>
+
+<!-- CONTACT MODAL -->
+<div class="modal-overlay hidden" id="clientModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="clientModalTitle">Yangi mijoz</h2>
+      <button class="modal-close" onclick="closeClientModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="clientId">
+      <div class="form-grid form-grid-2">
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Ism-familiya *</label>
+          <input type="text" id="c-name" class="form-control" placeholder="Ism va familiya">
+        </div>
+        <div class="form-group">
+          <label class="form-label">1-chi Telefon</label>
+          <input type="text" id="c-phone" class="form-control" placeholder="+998 90 000 00 00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">2-chi Telefon</label>
+          <input type="text" id="c-phone2" class="form-control" placeholder="+998 90 000 00 00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Shahar / Hudud</label>
+          <input type="text" id="c-city" class="form-control" placeholder="Shahar nomi">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" id="c-email" class="form-control" placeholder="email@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ish joyi / tashkilot <span style="font-weight:400; color:var(--text-tertiary)">(ixtiyoriy)</span></label>
+          <input type="text" id="c-companyText" class="form-control" maxlength="200" placeholder="Masalan: «Baraka» do'koni">
+        </div>
+
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Izoh</label>
+          <textarea id="c-notes" class="form-control" rows="2" placeholder="Qo'shimcha ma'lumot..."></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeClientModal()">Bekor qilish</button>
+      <button class="btn btn-primary" id="clientSaveBtn" onclick="saveContact()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+const IS_ADMIN = <%= (user && user.role === 'admin') ? 'true' : 'false' %>;
+let allContacts = [];
+let allManagers = [];
+
+function openAddModal() {
+  openContactModal();
+}
+
+// ── EXCEL IMPORT ─────────────────────────────────────────────
+function openImportModal() {
+  document.getElementById('importFileInput').value = '';
+  document.getElementById('importResultBox').style.display = 'none';
+  document.getElementById('importModal').classList.remove('hidden');
+}
+function closeImportModal() {
+  document.getElementById('importModal').classList.add('hidden');
+}
+async function submitImport() {
+  const fileInput = document.getElementById('importFileInput');
+  const file = fileInput.files[0];
+  if (!file) { showToast('Fayl tanlang', 'error'); return; }
+
+  const btn = document.getElementById('importSubmitBtn');
+  const resultBox = document.getElementById('importResultBox');
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Yuklanmoqda...';
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const r = await fetch('/api/clients/import-excel', { method: 'POST', body: formData });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || 'Xato yuz berdi');
+
+    resultBox.style.display = 'block';
+    const hasErrors = data.errors && data.errors.length;
+    resultBox.style.background = hasErrors ? 'rgba(255,149,0,0.08)' : 'rgba(16,185,129,0.08)';
+    resultBox.style.color = hasErrors ? '#B45309' : '#047857';
+    let html = `<strong>${data.imported}</strong> ta mijoz qo'shildi`;
+    if (data.skipped) html += `, <strong>${data.skipped}</strong> ta takroriy (telefon raqami bo'yicha) o'tkazib yuborildi`;
+    if (hasErrors) {
+      html += `<br><br><strong>${data.errors.length} ta qatorda xato:</strong><br>` +
+        data.errors.slice(0, 8).map(e => `#${e.row}-qator: ${escHtmlClient(e.reason)}`).join('<br>');
+    }
+    resultBox.innerHTML = html;
+
+    if (data.imported > 0) {
+      showToast(`${data.imported} ta mijoz muvaffaqiyatli qo'shildi`, 'success');
+      loadContacts();
+    }
+  } catch (e) {
+    showToast(e.message || "Import qilishda xato", 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+function escHtmlClient(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ── MIJOZLAR BAZASI: segmentlar, filtrlar, jadval ─────────────
+// Server har mijoz uchun xaridlar xulosasini beradi (src/services/clientSegments.js):
+// nechta xarid, summa (valyuta bo'yicha), to'lanmagan qoldiq, kechikish, oxirgi xarid,
+// olingan mahsulotlar va segmentlar ro'yxati. Guruh/mahsulot/shahar/saralash —
+// brauzerda (ro'yxat bir marta yuklanadi, almashtirish darhol).
+const CL_PAGE = 100;
+// Guruhlar tartibi va rangi; null — ajratuvchi chiziq
+const CL_SEG_UI = [
+  { key: 'all', label: 'Barchasi', hint: 'Bazadagi barcha mijozlar' },
+  null,
+  { key: 'buyer', c: '#10B981', sort: 'spent' },
+  { key: 'repeat', c: '#059669', sort: 'spent' },
+  { key: 'once', c: '#34D399', sort: 'lastbuy' },
+  { key: 'sleeping', c: '#64748B', sort: 'oldbuy' },
+  null,
+  { key: 'debt', c: '#F59E0B', sort: 'debt' },
+  { key: 'overdue', c: '#EF4444', sort: 'debt' },
+  null,
+  { key: 'inprogress', c: '#3B82F6', sort: 'new' },
+  { key: 'lost', c: '#F43F5E', sort: 'new' },
+  { key: 'nodeal', c: '#94A3B8', sort: 'new' },
+  { key: 'new', c: '#8B5CF6', sort: 'new' }
+];
+const CL_OYQ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek'];
+const clState = { seg: 'all', shown: CL_PAGE, sortTouched: false, segDefs: {}, sleepDays: 90, canDebt: false, view: [] };
+
+function clNum(v) {
+  const n = Math.round(Number(v) || 0);
+  return (n < 0 ? '−' : '') + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+function clSym(ccy) { return window.fxSym ? fxSym(ccy) : (ccy === 'UZS' ? "so'm" : ccy); }
+function clShort(v) {
+  const n = Math.abs(Number(v) || 0);
+  const f = (x) => (Math.round(x * 10) / 10).toString().replace(/\.0$/, '');
+  if (n >= 1e9) return f(v / 1e9) + ' mlrd';
+  if (n >= 1e6) return f(v / 1e6) + ' mln';
+  if (n >= 1e4) return f(v / 1e3) + ' ming';
+  return clNum(v);
+}
+// Valyutalar alohida: "9 000 000 so'm + 300 $"
+function clMoney(totals, field) {
+  const parts = (totals || []).filter(t => t[field] > 0.5).map(t => clNum(t[field]) + ' ' + clSym(t.currency));
+  return parts.join(' + ');
+}
+function clUzs(c, field) {
+  const t = (c.summary.totals || []).find(x => x.currency === 'UZS');
+  return t ? t[field] : 0;
+}
+function clDebt(c) {
+  return clUzs(c, 'remaining') + (c.summary.manualDebt || 0);
+}
+function clDate(d) {
+  if (!d) return '';
+  const x = new Date(d);
+  const y = x.getFullYear() !== new Date().getFullYear() ? ' ' + x.getFullYear() : '';
+  return x.getDate() + '‑' + CL_OYQ[x.getMonth()] + y;
+}
+function clAgo(days) {
+  if (days === null || days === undefined) return '';
+  if (days <= 0) return 'bugun';
+  if (days === 1) return 'kecha';
+  if (days < 60) return days + ' kun oldin';
+  if (days < 730) return Math.floor(days / 30) + ' oy oldin';
+  return Math.floor(days / 365) + ' yil oldin';
+}
+
+async function loadContacts() {
+  const q = document.getElementById('clientSearch').value.trim();
+  const owner = document.getElementById('clientOwnerFilter').value;
+  const params = new URLSearchParams({ with: 'summary' });
+  if (q) params.set('q', q);
+  if (owner) params.set('ownerId', owner);
+  try {
+    const r = await fetch('/api/clients?' + params.toString());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    allContacts = Array.isArray(data.clients) ? data.clients : [];
+    clState.segDefs = Object.fromEntries((data.segments || []).map(s => [s.key, s]));
+    clState.sleepDays = data.sleepDays || 90;
+    clState.canDebt = !!data.canDebt;
+    clFillOptions();
+    clApply();
+  } catch (e) {
+    console.error(e);
+    document.getElementById('clientGrid').innerHTML = `<tr><td colspan="9" class="cl-state"><b>Mijozlar yuklanmadi</b>Internet aloqasini tekshirib, sahifani yangilang.</td></tr>`;
+    showToast("Mijozlarni yuklashda xatolik", 'error');
+  }
+}
+
+const debouncedLoadContacts = (function () {
+  let timer;
+  return function () { clearTimeout(timer); timer = setTimeout(loadContacts, 400); };
+})();
+
+// Mahsulot va shahar ro'yxati — yuklangan mijozlardan (tanlangan qiymat saqlanadi)
+function clFillOptions() {
+  const fill = (id, values, first) => {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${first}</option>` + values.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+    sel.value = values.includes(cur) ? cur : '';
+  };
+  const prod = new Map();
+  const city = new Map();
+  allContacts.forEach(c => {
+    (c.summary.products || []).forEach(p => prod.set(p.name, (prod.get(p.name) || 0) + 1));
+    const ct = (c.city || '').trim();
+    if (ct) city.set(ct, (city.get(ct) || 0) + 1);
+  });
+  const byCount = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+  fill('clProduct', byCount(prod), 'Har qanday mahsulot');
+  fill('clCity', byCount(city), 'Barcha shaharlar');
+}
+
+// Guruhdan tashqari filtrlar (qidiruv va mas'ul serverda)
+function clBaseList() {
+  const prod = document.getElementById('clProduct').value;
+  const city = document.getElementById('clCity').value;
+  return allContacts.filter(c =>
+    (!prod || (c.summary.products || []).some(p => p.name === prod)) &&
+    (!city || (c.city || '').trim() === city));
+}
+
+const CL_SORTS = {
+  new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+  spent: (a, b) => clUzs(b, 'bought') - clUzs(a, 'bought') || b.summary.won - a.summary.won,
+  lastbuy: (a, b) => new Date(b.summary.lastBuyAt || 0) - new Date(a.summary.lastBuyAt || 0),
+  oldbuy: (a, b) => (a.summary.lastBuyAt ? new Date(a.summary.lastBuyAt) : Infinity) - (b.summary.lastBuyAt ? new Date(b.summary.lastBuyAt) : Infinity),
+  debt: (a, b) => clDebt(b) - clDebt(a),
+  name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'uz')
+};
+
+function clApply(resetPage) {
+  if (resetPage !== false) clState.shown = CL_PAGE;
+  const base = clBaseList();
+  const counts = { all: base.length };
+  base.forEach(c => (c.summary.segments || []).forEach(k => { counts[k] = (counts[k] || 0) + 1; }));
+  const seg = clState.seg;
+  const list = seg === 'all' ? base.slice() : base.filter(c => (c.summary.segments || []).includes(seg));
+  list.sort(CL_SORTS[document.getElementById('clSort').value] || CL_SORTS.new);
+  clState.view = list;
+  clRenderSegs(counts);
+  clRenderTiles(list);
+  renderContacts();
+  // Filtr qo'yilganini ko'rsatish va "Tozalash"
+  const sets = ['clProduct', 'clCity', 'clientOwnerFilter'].map(id => document.getElementById(id));
+  sets.forEach(s => s.classList.toggle('set', !!s.value));
+  document.getElementById('clReset').hidden = !(sets.some(s => s.value) || document.getElementById('clientSearch').value || seg !== 'all');
+  const url = new URL(location.href);
+  if (seg === 'all') url.searchParams.delete('seg'); else url.searchParams.set('seg', seg);
+  history.replaceState(null, '', url.pathname + url.search);
+}
+
+function clSetSeg(key) {
+  clState.seg = key;
+  const ui = CL_SEG_UI.find(s => s && s.key === key);
+  // Har guruhning o'ziga mos saralashi (foydalanuvchi o'zi tanlamagan bo'lsa)
+  if (!clState.sortTouched) document.getElementById('clSort').value = (ui && ui.sort) || 'new';
+  clApply();
+}
+
+function clRenderSegs(counts) {
+  const box = document.getElementById('clSegs');
+  box.innerHTML = CL_SEG_UI.map(s => {
+    if (!s) return '<span class="cl-seg-sep" aria-hidden="true"></span>';
+    const def = clState.segDefs[s.key] || {};
+    const label = s.label || def.label || s.key;
+    const n = counts[s.key] || 0;
+    const on = clState.seg === s.key;
+    return `<button type="button" role="tab" aria-selected="${on}" class="cl-seg${on ? ' on' : ''}${n ? '' : ' empty'}" style="${s.c ? '--c:' + s.c : ''}" title="${escHtml(def.hint || s.hint || '')}" onclick="clSetSeg('${s.key}')">${s.c ? '<span class="dot"></span>' : ''}${escHtml(label)}<span class="n">${n}</span></button>`;
+  }).join('');
+  const cur = CL_SEG_UI.find(s => s && s.key === clState.seg) || CL_SEG_UI[0];
+  const def = clState.segDefs[cur.key] || {};
+  document.getElementById('clSegHint').innerHTML =
+    `<span><b>${escHtml(cur.label || def.label || '')}</b>: ${escHtml(def.hint || cur.hint || '')}</span>`;
+}
+
+function clRenderTiles(list) {
+  const buyers = list.filter(c => c.summary.won > 0);
+  const repeat = buyers.filter(c => c.summary.won >= 2).length;
+  const bought = list.reduce((s, c) => s + clUzs(c, 'bought'), 0);
+  const debtors = list.filter(c => clDebt(c) > 0.5);
+  const debt = debtors.reduce((s, c) => s + clDebt(c), 0);
+  const overdue = list.reduce((s, c) => s + clUzs(c, 'overdue'), 0);
+  const lateN = list.filter(c => clUzs(c, 'overdue') > 0.5).length;
+  const pct = (a, b) => b ? Math.round(a * 100 / b) : 0;
+  const sym = clSym('UZS');
+  const tile = (icon, c, label, value, sub) =>
+    `<div class="cl-tile" style="--c:${c}"><div class="cl-tile-l"><i class="fas ${icon}"></i>${label}</div><div class="cl-tile-v">${value}</div><div class="cl-tile-s">${sub}</div></div>`;
+  document.getElementById('clTiles').innerHTML = [
+    tile('fa-users', 'var(--brand)', 'Mijozlar', clNum(list.length),
+      list.length ? `<b>${buyers.length}</b> xaridor, ${pct(buyers.length, list.length)}%` : 'Ro\'yxat bo\'sh'),
+    tile('fa-bag-shopping', '#10B981', 'Jami xarid', `${clShort(bought)}<small>${sym}</small>`,
+      buyers.length ? `O'rtacha: <b>${clShort(bought / buyers.length)}</b> bir mijozga` : 'Hali xarid yo\'q'),
+    tile('fa-rotate', '#059669', 'Qayta xarid', `${pct(repeat, buyers.length)}<small>%</small>`,
+      buyers.length ? `<b>${repeat}</b> mijoz 2+ marta olgan` : '—'),
+    tile('fa-hand-holding-dollar', '#F59E0B', "To'lanmagan qoldiq", `${clShort(debt)}<small>${sym}</small>`,
+      debtors.length ? `<b>${debtors.length}</b> mijozda` + (overdue > 0.5 ? `, <span class="bad">${lateN} tasi kechikkan</span>` : '') : 'Qarz yo\'q')
+  ].join('');
+}
+
+function avatarColors(name) {
+  const colors = ['#6366F1', '#10B981', '#F59E0B', '#EF4444', '#A855F7', '#14B8A6', '#EC4899', '#3B82F6'];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return colors[Math.abs(hash) % colors.length];
+}
+
+// Bitta holat — mijoz hayot sikli (qarz alohida ustunda)
+function clStatus(s) {
+  const has = (k) => (s.segments || []).includes(k);
+  if (has('sleeping')) return ['Uzoq qaytmagan', '#64748B'];
+  if (has('repeat')) return ['Doimiy', '#059669'];
+  if (has('buyer')) return ['Xaridor', '#10B981'];
+  if (has('inprogress')) return ['Jarayonda', '#3B82F6'];
+  if (has('lost')) return ['Rad etgan', '#F43F5E'];
+  return ['Sdelkasiz', '#94A3B8'];
+}
+
+function renderContacts() {
+  const grid = document.getElementById('clientGrid');
+  const more = document.getElementById('clMore');
+  const list = clState.view || [];
+  if (!list.length) {
+    const filtered = clState.seg !== 'all' || document.getElementById('clientSearch').value || document.getElementById('clProduct').value || document.getElementById('clCity').value || document.getElementById('clientOwnerFilter').value;
+    grid.innerHTML = filtered
+      ? `<tr><td colspan="9" class="cl-state"><b>Bu shartlarga mos mijoz yo'q</b>Boshqa guruhni tanlang yoki filtrlarni tozalang.</td></tr>`
+      : `<tr><td colspan="9" class="cl-state"><b>Bazada hali mijoz yo'q</b>Yangi mijoz qo'shing yoki ro'yxatni Excel'dan yuklang.</td></tr>`;
+    more.hidden = true;
+    return;
+  }
+  const page = list.slice(0, clState.shown);
+  grid.innerHTML = page.map(c => {
+    const s = c.summary;
+    const name = c.name || "Noma'lum";
+    const initials = name.split(' ').filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const color = avatarColors(name);
+    const [stLabel, stColor] = clStatus(s);
+    const prods = s.products || [];
+    const prodTxt = prods.length ? prods[0].name + (prods.length > 1 ? ` +${prods.length - 1}` : '') : '';
+    const bought = clMoney(s.totals, 'bought');
+    const debtTxt = [clMoney(s.totals, 'remaining'), s.manualDebt > 0.5 ? clNum(s.manualDebt) + ' ' + clSym('UZS') : ''].filter(Boolean).join(' + ');
+    const late = (s.totals || []).some(t => t.overdue > 0.5);
+    const phone = c.phone ? `<a class="cl-phone" href="tel:${escHtml(c.phone.replace(/[^\d+]/g, ''))}" onclick="event.stopPropagation()">${escHtml(c.phone)}</a>` : '<span class="cl-sub">Telefon yo\'q</span>';
+    const owner = c.owner ? (c.owner.fullName || c.owner.email) : '';
+    return `
+      <tr tabindex="0" onclick="if(!event.target.closest('button,a')) openClientCard(${Number(c.id)})" onkeydown="if(event.key==='Enter' && event.target===this) openClientCard(${Number(c.id)})">
+        <td class="c-who">
+          <div class="cl-who">
+            <div class="cl-ava" style="background:${color}" aria-hidden="true">${escHtml(initials)}</div>
+            <div style="min-width:0;">
+              <div class="cl-name" title="${escHtml(name)}">${escHtml(name)}</div>
+              ${phone}
+            </div>
+          </div>
+        </td>
+        <td class="c-city">${c.city ? escHtml(c.city) : '<span class="cl-z">—</span>'}</td>
+        <td class="c-buys" data-l="Xaridlar">${s.won ? `<div>${s.won} ta</div><div class="cl-sub" title="${escHtml(prods.map(p => p.name + (p.count > 1 ? ' ×' + p.count : '')).join(', '))}">${escHtml(prodTxt)}</div>` : `<span class="cl-z">${s.open ? s.open + ' ta ochiq sdelka' : '—'}</span>`}</td>
+        <td class="n" data-l="Jami xarid">${bought ? `<b>${bought}</b>` : '<span class="cl-z">—</span>'}</td>
+        <td class="n" data-l="To'lanmagan">${debtTxt ? `<div class="cl-debt${late ? ' late' : ''}">${debtTxt}</div>${late ? `<div class="cl-sub late">${s.overdueDays} kun kechikkan</div>` : ''}` : '<span class="cl-z">—</span>'}</td>
+        <td data-l="Oxirgi xarid">${s.lastBuyAt ? `<div>${clDate(s.lastBuyAt)}</div><div class="cl-sub">${clAgo(s.daysSinceBuy)}</div>` : '<span class="cl-z">—</span>'}</td>
+        <td class="c-status"><span class="cl-badge" style="--c:${stColor}"><i></i>${stLabel}</span></td>
+        <td class="c-owner">${owner ? `<span class="cl-sub" style="max-width:140px;display:block;">${escHtml(owner)}</span>` : '<span class="cl-z">—</span>'}</td>
+        <td class="c-acts">
+          <div class="cl-acts">
+            <button data-perm="clients.edit" class="btn btn-ghost btn-sm btn-icon" onclick="openContactModal(${Number(c.id)})" title="Tahrirlash" aria-label="Tahrirlash"><i class="fas fa-pen"></i></button>
+            <button data-perm="clients.delete" class="btn btn-ghost btn-sm btn-icon text-danger" onclick="deleteContact(${Number(c.id)})" title="O'chirish" aria-label="O'chirish"><i class="fas fa-trash"></i></button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+  const rest = list.length - page.length;
+  more.hidden = rest <= 0;
+  if (rest > 0) more.innerHTML = `<span>${page.length} / ${list.length} ko'rsatilmoqda</span><button type="button" class="cl-tool-btn" onclick="clState.shown += ${CL_PAGE}; renderContacts();">Yana ${Math.min(CL_PAGE, rest)} ta</button>`;
+}
+
+function clearContactsFilters() {
+  document.getElementById('clientSearch').value = '';
+  document.getElementById('clProduct').value = '';
+  document.getElementById('clCity').value = '';
+  document.getElementById('clientOwnerFilter').value = '';
+  clState.seg = 'all';
+  clState.sortTouched = false;
+  document.getElementById('clSort').value = 'new';
+  loadContacts();
+}
+
+// Ko'rinib turgan ro'yxat — CSV (Excel to'g'ri ochishi uchun BOM va ';')
+function clExport() {
+  const list = clState.view || [];
+  if (!list.length) { showToast("Yuklab olish uchun mijoz yo'q", 'error'); return; }
+  const head = ['Ism', 'Telefon', 'Telefon 2', 'Shahar', 'Holat', 'Xaridlar soni', 'Jami xarid', "To'lanmagan", 'Kechikkan', 'Oxirgi xarid', 'Mahsulotlar', "Mas'ul", 'Qo\'shilgan'];
+  const cell = (v) => {
+    let s = String(v == null ? '' : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;          // formula in'ektsiyasidan himoya
+    return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const plain = (txt) => String(txt || '').replace(/ /g, ' ');
+  const rows = list.map(c => {
+    const s = c.summary;
+    return [c.name, c.phone, c.phone2, c.city, clStatus(s)[0], s.won,
+      plain(clMoney(s.totals, 'bought')), plain(clMoney(s.totals, 'remaining')), plain(clMoney(s.totals, 'overdue')),
+      s.lastBuyAt ? new Date(s.lastBuyAt).toLocaleDateString('ru-RU') : '',
+      (s.products || []).map(p => p.name + (p.count > 1 ? ' x' + p.count : '')).join(', '),
+      c.owner ? (c.owner.fullName || c.owner.email) : '', new Date(c.createdAt).toLocaleDateString('ru-RU')].map(cell).join(';');
+  });
+  const blob = new Blob(['﻿' + [head.join(';'), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const def = clState.segDefs[clState.seg];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mijozlar-${clState.seg === 'all' ? 'barchasi' : clState.seg}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast(`${list.length} ta mijoz yuklab olindi${def ? ' (' + def.label + ')' : ''}`, 'success');
+}
+
+async function openContactModal(id) {
+  document.getElementById('clientId').value = id || '';
+  document.getElementById('c-name').value = '';
+  document.getElementById('c-phone').value = '';
+  document.getElementById('c-phone2').value = '';
+  document.getElementById('c-city').value = '';
+  document.getElementById('c-email').value = '';
+  if (document.getElementById('c-companyText')) document.getElementById('c-companyText').value = '';
+  document.getElementById('c-notes').value = '';
+  document.getElementById('clientModalTitle').textContent = id ? 'Mijozni tahrirlash' : 'Yangi mijoz';
+
+  if (id) {
+    try {
+      const c = await fetch('/api/clients/' + id).then(r => r.json());
+      const fullName = c.name || `${c.firstName || ''} ${c.lastName || ''}`.trim();
+      document.getElementById('c-name').value = fullName;
+      document.getElementById('c-phone').value = c.phone || '';
+      document.getElementById('c-phone2').value = c.phone2 || '';
+      document.getElementById('c-city').value = c.city || '';
+      document.getElementById('c-email').value = c.email || '';
+      if (document.getElementById('c-companyText')) document.getElementById('c-companyText').value = c.company || '';
+      document.getElementById('c-notes').value = c.notes || '';
+    } catch(e) {
+      console.error(e);
+    }
+  }
+  document.getElementById('clientModal').classList.remove('hidden');
+}
+
+function closeClientModal() {
+  document.getElementById('clientModal').classList.add('hidden');
+}
+
+async function saveContact() {
+  const id = document.getElementById('clientId').value;
+  const name = document.getElementById('c-name').value.trim();
+  if (!name) { showToast('Ism majburiy', 'error'); return; }
+
+  const saveBtn = document.getElementById('clientSaveBtn');
+  saveBtn.disabled = true;
+
+  try {
+    const body = {
+      name,
+      phone: document.getElementById('c-phone').value || null,
+      phone2: document.getElementById('c-phone2').value || null,
+      city: document.getElementById('c-city').value || null,
+      email: document.getElementById('c-email').value || null,
+      company: (document.getElementById('c-companyText') || {}).value ? document.getElementById('c-companyText').value.trim() : null,
+      notes: document.getElementById('c-notes').value || null
+    };
+
+    const url = id ? '/api/clients/' + id : '/api/clients';
+    const r = await fetch(url, {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!r.ok) {
+      const err = await r.json();
+      throw new Error(err.message || 'Saqlashda xato');
+    }
+
+    showToast(id ? 'Mijoz yangilandi' : 'Mijoz qo\'shildi', 'success');
+    closeClientModal();
+    await loadContacts();
+  } catch(e) {
+    showToast(e.message || 'Xato', 'error');
+  } finally {
+    saveBtn.disabled = false;
+  }
+}
+
+async function deleteContact(id) {
+  if (!confirm("Mijozni o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    const r = await fetch('/api/clients/' + id, { method: 'DELETE' });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast("Mijoz o'chirildi", 'success');
+    await loadContacts();
+  } catch(e) {
+    showToast(e.message || 'Xato', 'error');
+  }
+}
+
+async function loadManagers() {
+  try {
+    const r = await fetch('/api/settings/users');
+    const data = await r.json();
+    const userList = Array.isArray(data) ? data : [];
+    allManagers = userList.filter(m => m.role !== 'admin');
+    const select = document.getElementById('clientOwnerFilter');
+    select.innerHTML = '<option value="">Barcha mas\'ullar</option>';
+    allManagers.forEach(m => {
+      select.innerHTML += `<option value="${m.id}">${escHtml(m.fullName || m.email)}</option>`;
+    });
+  } catch(e) {
+    console.error("Menejerlarni yuklashda xato:", e);
+  }
+}
+
+// Escaping helper
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// Initialization
+async function init() {
+  await loadManagers();
+  const seg = new URLSearchParams(location.search).get('seg');
+  if (seg && CL_SEG_UI.some(x => x && x.key === seg)) {
+    clState.seg = seg;
+    const ui = CL_SEG_UI.find(x => x && x.key === seg);
+    document.getElementById('clSort').value = ui.sort || 'new';
+  }
+  loadContacts();
+  // Tahlil → Sozlash → "Excel'dan yuklash"dan to'g'ridan-to'g'ri import oynasi
+  if (new URLSearchParams(location.search).get('import') === '1' && typeof openImportModal === 'function') {
+    openImportModal();
+    history.replaceState(null, '', location.pathname);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+<%- include('_card') %>
+<%- include('../layouts/footer') %>

@@ -1,0 +1,1481 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SELO CRM — TELEFON KO'RINISHI
+   ═══════════════════════════════════════════════════════════════════
+
+   BU FAYL NEGA ALOHIDA:
+
+   Mobil qoidalar ilgari custom.css, premium.css va brand.css orasiga
+   tarqalgan edi. Uchalasi ham kompyuter ko'rinishini boshqaradi,
+   ya'ni telefon uchun qilingan har bir tuzatish desktop'ni buzish
+   xavfini tug'dirardi. Ustiga-ustak ular bir-biri bilan urishardi:
+   brand.css eng oxirida yuklanadi va 109 ta global !important qoida
+   saqlaydi, shuning uchun custom.css dagi mobil qoidalar jimgina
+   bekor bo'lardi.
+
+   ENDI: barcha mobil ish faqat shu faylda va u ENG OXIRIDA yuklanadi.
+
+   QAT'IY QOIDA — bu faylga qo'shiladigan HAR BIR qoida @media
+   (max-width: ...) ichida bo'lishi SHART. Global qoida yozilmaydi.
+   Shu sababli kompyuter ko'rinishiga bu fayldan bitta ham piksel
+   yetib bora olmaydi — bu texnik kafolat, ehtiyotkorlik emas.
+
+   Tekshirish: fayl tashqarisida "{" belgisi faqat @media qatoridan
+   keyin kelishi kerak.
+   ═══════════════════════════════════════════════════════════════════ */
+
+
+/* ════════════════════ YON MENYU (≤900px) ════════════════════
+   Menyu chegarasi 900px — premium.css dagi drawer qoidalari ham
+   aynan shu chegarada, ikkisi bir xil nuqtada ishlashi shart. */
+@media (max-width: 900px) {
+
+  /* ── MENYU BOSILMASDI — ASL SABAB ─────────────────────────────
+     Haqiqiy telefonda menyu ochilardi, lekin bo'limga bosilsa hech
+     narsa bo'lmasdi (aniqrog'i menyu yopilardi) va uni siljitib
+     ham bo'lmasdi.
+
+     premium.css da `.app-wrapper { position: relative; z-index: 1 }`
+     turadi. Bu alohida qatlam (stacking context) yaratadi: menyuning
+     `z-index: 1100` i faqat SHU qatlam ichida amal qiladi. Sahifa
+     darajasida esa butun .app-wrapper — menyu bilan birga — z=1 da
+     qoladi, ya'ni:
+         qorayish qatlami  (body ichida, z=1050)   ← barmoq SHU YERGA
+         pastki panel      (body ichida, z=1000)
+         .app-wrapper → menyu (z=1 ichida 1100)    ← ko'rinadi, lekin ostida
+     Qorayish qatlami shaffof bo'lgani uchun menyu ko'rinib turardi,
+     ammo har bir teginish qatlamga tushardi: u `onclick` bilan
+     menyuni yopadi va `touch-action: none` bilan siljishni to'xtatadi.
+     Tekshiruv: ochiq menyuda document.elementFromPoint() har bir band
+     ustida #mobileOverlay ni qaytarardi.
+
+     Yechim: telefonda .app-wrapper qatlam yaratmaydi. Shunda menyu
+     (1100) > qorayish (1050) > pastki panel (1000) — to'g'ri tartib.
+     Bu hech narsani PASTGA tushirmaydi: ilgari .app-wrapper ichidagi
+     hamma narsa baribir z=1 da edi, endi o'z z-index'i bilan chiqadi. */
+  .app-wrapper {
+    z-index: auto !important;
+  }
+
+  /* ── Menyuning siljishi ───────────────────────────────────────
+     MUAMMO (haqiqiy iPhone'da): menyuni ochganda faqat 4 ta bo'lim
+     ko'rinardi, qolganiga umuman yetib bo'lmasdi.
+
+     SABABI ikkita, birgalikda:
+       1) `.sidebar { height: 100vh }` — iOS'da 100vh manzil qatori
+          va pastki panel YASHIRINGAN holatdagi balandlik. Ya'ni
+          menyu qutisi ekranda ko'rinadigan joydan ~80px baland
+          bo'lib, pastki qismi doim ekran ostida qolardi.
+       2) Siljiydigan element menyuning O'ZI emas, ichidagi
+          `.sidebar-nav` edi — tashqi qutida siljish umuman yo'q
+          (scrollHeight = clientHeight). Ichma-ich joylashgan
+          siljish iOS'da ishonchsiz: barmoq harakati ko'pincha
+          tashqi qutiga o'tib ketadi va hech narsa siljimaydi.
+
+     YECHIM: bitta siljish qutisi — menyuning o'zi, balandligi esa
+     `100dvh` (dynamic viewport) — u brauzer panellarini hisobga
+     oladi. `dvh` ni bilmaydigan eski brauzer bu qatorni e'tiborsiz
+     qoldiradi va oldingi `100vh` amal qiladi, ya'ni orqaga
+     moslik buzilmaydi. */
+  .sidebar {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
+    touch-action: pan-y !important;
+  }
+  /* Ichki siljish olib tashlanadi va ro'yxat siqilmaydi:
+     `flex-shrink: 1` tufayli u 1212px dan 642px ga qisilardi. */
+  .sidebar-nav {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+    min-height: 0 !important;
+  }
+  .sidebar-logo,
+  .sidebar-bottom {
+    flex: 0 0 auto !important;
+  }
+  /* Oxirgi bo'lim iPhone'ning pastki "home" chizig'i ostida
+     qolib ketmasin. */
+  .sidebar-bottom {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px) !important;
+  }
+}
+
+
+/* ════════════════════ TELEFON (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+
+  /* ── Statistika kartochkalari ────────────────────────────────────
+     premium.css telefonda ularni BITTA ustunga tushiradi
+     (.stats-grid { grid-template-columns: 1fr !important }).
+     Natijada bitta raqam uchun 112px balandlikdagi kartochka chiqib,
+     uchtasi 336px vertikal joy egallardi va asosiy kontent ekrandan
+     pastga tushib ketardi. Ikkitadan yonma-yon qo'yilganda o'sha
+     ma'lumot 135px da sig'adi.
+     Bu fayl premium.css dan KEYIN yuklangani uchun ustun keladi. */
+  /* Har bir sahifa o'z nomi bilan variant yaratgan: .exp-stats-grid
+     (Xarajatlar), .wh-stats-grid (Ombor), .telephony-stats-grid
+     (Telefoniya). Ular .stats-grid bilan bir xil vazifani bajaradi,
+     shuning uchun bir xil qoidaga bo'ysunadi — aks holda har bir
+     sahifa alohida tuzatishni talab qilardi. */
+  .stats-grid,
+  .stat-grid,
+  .dashboard-grid,
+  .stats-row,
+  .exp-stats-grid,
+  .wh-stats-grid,
+  .telephony-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  /* brand.css da global `.stat-card { padding: 18px 20px !important }`
+     va `.stat-value { font-size: 27px !important }` turadi — telefon
+     uchun juda katta. Shu yerdan qaytariladi. */
+  .stat-card,
+  .exp-stat-card,
+  .wh-stat-card,
+  .stat-card-tel {
+    padding: 12px !important;
+    border-radius: 12px !important;
+    min-height: 0 !important;
+  }
+  .stat-card .stat-value,
+  .stat-card .stat-number,
+  .stat-card h2,
+  .stat-card h3,
+  .exp-stat-card .stat-value,
+  .exp-stat-card h2,
+  .exp-stat-card h3,
+  .wh-stat-card .stat-value,
+  .wh-stat-card h2,
+  .wh-stat-card h3 {
+    font-size: 19px !important;
+    line-height: 1.15 !important;
+  }
+  .stat-card .stat-label,
+  .stat-card small {
+    font-size: 10.5px !important;
+    line-height: 1.25 !important;
+  }
+  .stat-icon,
+  .exp-stat-icon,
+  .wh-stat-icon {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 13px !important;
+  }
+  /* Sahifaga xos variantlarning o'z yorliq/qiymat sinflari bor —
+     .stat-value emas, .exp-stat-value. 167px kenglikdagi kartochkada
+     22px shrift "4,500,000 UZS" ni ikki qatorga bo'lib yuboradi. */
+  .exp-stat-value,
+  .wh-stat-value {
+    font-size: 15px !important;
+    line-height: 1.2 !important;
+  }
+  .exp-stat-label,
+  .wh-stat-label {
+    font-size: 10.5px !important;
+  }
+
+  /* ── Inline `auto-fit` gridlar ──
+     Ba'zi sahifalarda (masalan Nasiya) xulosa kartochkalari HTML ichida
+     inline uslub bilan yoziladi:
+       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr))
+     375px ekranda 240px minimum tufayli faqat BITTA ustun sig'adi va
+     har bir kartochka butun enni egallab, ~113px balandlik oladi —
+     to'rttasi 450px+ joy yeydi.
+     Inline uslubni faqat !important yenga oladi, shuning uchun
+     [style*=...] bo'yicha aniq nishonga olinadi. Selektor mo'rt
+     ko'rinadi, lekin muqobili — o'nlab sahifadagi inline uslublarni
+     qo'lda sinfga ko'chirish, ya'ni ancha kattaroq xavf. */
+  .page-content div[style*="auto-fit"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .page-content div[style*="auto-fit"] > .card {
+    padding: 10px !important;
+    gap: 8px !important;
+  }
+  .page-content div[style*="auto-fit"] > .card > div:first-child {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 13px !important;
+  }
+  /* Kartochka ichidagi asosiy raqam. 167px kenglikda 18px shrift
+     "31,250,000 UZS" ni ikki qatorga bo'lib yuboradi va kartochkani
+     143px ga cho'zadi. Matn idishi — ikkinchi ustun, raqam esa uning
+     ichidagi ikkinchi qator (birinchisi yorliq, uchinchisi izoh). */
+  .page-content div[style*="auto-fit"] > .card > div:last-child > div:nth-child(2) {
+    font-size: 14.5px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* ── Sarlavhalar, tugmalar, kartochkalar ──
+     Kompyuter o'lchamidagi 26px sarlavha telefonda uch qatorga
+     bo'linib, ekranning uchdan birini yeb qo'yardi. */
+  .page-header h1,
+  .page-title,
+  .section-title {
+    font-size: 17px !important;
+    line-height: 1.25 !important;
+  }
+  /* Sahifa tagsarlavhasi telefonda yashiriladi. Nasiya sahifasida u
+     ikki qatorga bo'linib 35px joy yeydi va sarlavhaning o'zi aytgan
+     narsani takrorlaydi ("Nasiya shartnomalari, to'lov grafiklari...").
+     Kompyuterda o'z joyida qoladi. */
+  .page-header p,
+  .page-subtitle {
+    display: none !important;
+  }
+
+  /* ── Sahifa sarlavhasidagi boshqaruv elementlari ───────────────
+     .page-header-actions ichidagi har bir element alohida qatorga
+     tushib qolardi: qidiruv, saralash, ko'rinish almashtirgich va
+     "Yangi shartnoma" tugmasi — to'rt qator, 180px. Ustiga
+     tagsarlavha qo'shilib, birinchi ekranning 248px i hali hech
+     qanday ma'lumot ko'rsatmasdan ketardi.
+     Endi: qidiruv o'z qatorida, saralash bilan almashtirgich
+     yonma-yon, asosiy tugma esa to'liq enda (barmoq uchun qulay). */
+  .page-header-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .page-header-actions > .search-box,
+  .page-header-actions > input[type="search"],
+  .page-header-actions > input[type="text"] {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .page-header-actions > select,
+  .page-header-actions > .filter-select,
+  .page-header-actions > .view-switch-btn-group {
+    flex: 1 1 calc(50% - 4px) !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .page-header-actions > .btn-primary,
+  .page-header-actions > .btn.btn-primary {
+    flex: 1 1 100% !important;
+    justify-content: center !important;
+  }
+  .page-header-actions > .view-switch-btn-group > * {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+  }
+
+  /* Nasiya sahifasidagi holat tugmalari ("Barchasi", "Faol
+     shartnomalar", "Muddati o'tganlar", "Yopilganlar") har xil
+     enda bo'lib, uch qatorga tartibsiz taqsimlanardi. Endi
+     ikkitadan, teng enda. Idish oralig'i 10px, shuning uchun
+     yarmidan 5px ayiriladi. */
+  /* Nasiyadagi "Yangi shartnoma" tugmasida ikkita plyus ko'rinadi:
+     bittasi belgi (<i class="fa-plus">), ikkinchisi matnning o'zida
+     yozilgan "+". Matnga tegilsa kompyuter ko'rinishi ham o'zgaradi,
+     shuning uchun TELEFONDA faqat belgi yashiriladi — matndagi "+"
+     qoladi. Tugma aynan o'z onclick'i bo'yicha tanlanadi, ya'ni
+     boshqa hech qaysi tugmaga tegmaydi. */
+  .page-content button[onclick="openNewNasiyaDealModal()"] > i.fa-plus {
+    display: none !important;
+  }
+
+  .page-content [id^="tabFilter"] {
+    flex: 1 1 calc(50% - 5px) !important;
+    justify-content: flex-start !important;
+    padding: 0 8px !important;
+    gap: 5px !important;
+    /* 167px kenglikda 12.5px shrift "Faol Shartnomalar (0)" ni
+       kesib qo'yardi — eng uzun yozuv 176px talab qilardi. */
+    font-size: 11px !important;
+    letter-spacing: 0 !important;
+    overflow: hidden !important;
+  }
+  .btn,
+  .btn-primary,
+  .btn-secondary {
+    /* 12px yon bo'shliq bilan "Ko'rish" tugmasi 83px talab qilib,
+       flex qatorda tekkan 78px ga sig'masdi va matni kesilardi. */
+    padding: 8px 10px !important;
+    font-size: 12.5px !important;
+  }
+  .badge {
+    font-size: 10.5px !important;
+    padding: 3px 7px !important;
+  }
+
+  /* ── Sana oralig'i maydoni ────────────────────────────────────
+     .date-input-wrap ikkita 139px maydonni saqlaydi (jami 352px),
+     `min-width: auto` tufayli siqila olmaydi va 301px kenglikdagi
+     idishdan 385px gacha chiqib ketardi — ikkinchi sanani ko'rib
+     ham, tanlab ham bo'lmasdi. */
+  .date-input-wrap {
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .date-input-wrap > input {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .card-header { padding: 12px 14px !important; }
+  .card-body   { padding: 14px !important; }
+
+  /* ── Jadvallar ──
+     custom.css dagi mobil qoida atigi to'rtta sinfni qamrab olgan edi
+     (deals-tbl, data-table, table, ai-report-table). Qolganlari o'z
+     tabiiy enida qolardi: nasiya-table 375px ekranda 908px bo'lib
+     chiqardi. Endi o'ntasi ham o'z ichida gorizontal siljiydi. */
+  table.deals-tbl,
+  table.data-table,
+  table.table,
+  table.ai-report-table,
+  table.wh-table,
+  table.task-table,
+  table.nasiya-table,
+  table.kpi-smart-tbl,
+  table.exp-table,
+  table.excel-grid-tbl {
+    display: block !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-x: contain !important;
+    white-space: nowrap !important;
+  }
+  table.deals-tbl th,      table.deals-tbl td,
+  table.data-table th,     table.data-table td,
+  table.table th,          table.table td,
+  table.wh-table th,       table.wh-table td,
+  table.task-table th,     table.task-table td,
+  table.nasiya-table th,   table.nasiya-table td,
+  table.kpi-smart-tbl th,  table.kpi-smart-tbl td,
+  table.exp-table th,      table.exp-table td,
+  table.excel-grid-tbl th, table.excel-grid-tbl td {
+    padding: 9px 10px !important;
+    font-size: 12.5px !important;
+  }
+
+  /* ── Filtrlar va formalar ──
+     Yonma-yon turgan tanlovlar telefonda siqilib, matni ko'rinmay
+     qolardi. Endi to'liq enda, ustma-ust. */
+  .filters-row,
+  .filter-bar,
+  .toolbar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .filters-row > *,
+  .filter-bar > * {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .form-control,
+  .filter-select,
+  select.form-control {
+    width: 100% !important;
+    /* iOS 16px dan kichik maydonga bosilganda sahifani avtomatik
+       zumlaydi va foydalanuvchi qo'lda orqaga qaytarishga majbur
+       bo'ladi. 16px — shuning oldini oladigan eng kichik o'lcham. */
+    font-size: 16px !important;
+  }
+
+  /* Qidiruv maydonidagi lupa belgisi matn ustiga chiqib ketardi.
+     premium.css da `.form-control { padding: 0 12px !important }` bor;
+     u sahifalardagi inline `padding-left: 36px` ni bosib ketadi, shuning
+     uchun belgi uchun ajratilgan joy yo'qoladi va "Mijozlarni qidirish..."
+     yozuvi lupaning ustiga tushadi (o'nga yaqin sahifada shunday).
+
+     Faqat KATTA chap bo'shliq so'ralgan maydonlar tiklanadi (28–38px) —
+     aynan shuncha joy yonida alohida belgi turgani uchun ajratiladi.
+     14px yoki 16px so'ragan maydonda belgi yo'q (masalan Omborda lupa
+     matnning o'zida, emoji sifatida) — ularga tegilmaydi, aks holda
+     yozuv sababsiz o'nga suriladi. Har biriga muallif yozgan qiymat
+     qaytariladi, ko'proq emas. */
+  .page-content .form-control[style*="padding-left: 28px"],
+  .page-content .form-control[style*="padding-left:28px"] {
+    padding-left: 28px !important;
+  }
+  .page-content .form-control[style*="padding-left: 30px"],
+  .page-content .form-control[style*="padding-left:30px"] {
+    padding-left: 30px !important;
+  }
+  .page-content .form-control[style*="padding-left: 36px"],
+  .page-content .form-control[style*="padding-left:36px"] {
+    padding-left: 36px !important;
+  }
+  .page-content .form-control[style*="padding-left: 38px"],
+  .page-content .form-control[style*="padding-left:38px"] {
+    padding-left: 38px !important;
+  }
+
+  /* ── Sozlamalar ───────────────────────────────────────────────
+     .settings-layout `align-items: flex-start` bilan yaratilgan.
+     Telefonda u ustunga o'tadi, lekin flex-start ustun yo'nalishida
+     bolalarni O'Z ENIGA siqadi — sahifadagi mavjud mobil qoida faqat
+     .settings-sidebar ni to'liq enga qaytargan, .settings-content esa
+     343px o'rniga 225px bo'lib qolgan edi: ism, email va parol
+     maydonlari ekranning uchdan ikkisida turardi. */
+  .settings-layout {
+    align-items: stretch !important;
+  }
+  .settings-content {
+    width: 100% !important;
+  }
+  /* Bo'lim tugmalari ikki qatorli ("Mening / profilim") 85px balandlikdagi
+     plitkalar edi, ostida esa kulrang siljitish chizig'i. Endi bitta
+     qatorli ixcham tugmalar, chiziq yashirin. */
+  .settings-sidebar {
+    padding: 6px !important;
+    gap: 4px !important;
+    scrollbar-width: none !important;
+    border-radius: 14px !important;
+  }
+  .settings-sidebar::-webkit-scrollbar {
+    display: none !important;
+  }
+  .settings-tab {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 9px 12px !important;
+    font-size: 13px !important;
+    gap: 8px !important;
+    border-radius: 10px !important;
+  }
+  /* Ruxsatlar: xodim qatori (belgi, avatar, ism, rol, "0 bo'lim · 0
+     amal") 376px ga cho'zilib, hisob yozuvi chetdan chiqardi. */
+  .perm-user-head {
+    flex-wrap: wrap !important;
+    row-gap: 6px !important;
+  }
+  .perm-user-head > div:not(.perm-avatar) {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  .perm-user-head > .perm-count {
+    flex: 1 1 100% !important;
+    padding-left: 48px !important;
+    white-space: nowrap !important;
+  }
+
+  /* ── Integratsiyalar ──────────────────────────────────────────
+     .intg-card-top — bitta qatorli flex: chapda belgi + nom + izoh,
+     o'ngda holat nishoni va ochish strelkasi. Matn idishida
+     `min-width: 0` yo'q, shuning uchun u qisqarishdan bosh tortadi va
+     nishon bilan strelkani ekrandan tashqariga (386–479px) itarib
+     yuboradi. Kartani ochish uchun butun sarlavhaga bosish mumkin,
+     ya'ni ishlamay qolmaydi, lekin "Ulangan / Ulanmagan" holati
+     telefonda umuman ko'rinmasdi. Endi nishon pastki qatorga tushadi. */
+  .intg-card-top {
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+  }
+  .intg-card-top > *,
+  .intg-title-row {
+    min-width: 0 !important;
+  }
+  .intg-title-row h3,
+  .intg-title-row p,
+  .intg-desc {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  /* Tugmalar juftligi ham siqilib ketmasin */
+  .intg-card-footer {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  /* ── Kanban/Trello: vazifa oynasi (o'ng tomondan chiquvchi panel) ──
+     Panelning o'zi telefonda to'liq enni oladi (bu allaqachon bor edi),
+     lekin ichidagi xossalar jadvali `140px 1fr` grid. `1fr` ning eng
+     kichik o'lchami tarkibga qarab hisoblanadi, shuning uchun uzun
+     variantli <select> ikkinchi ustunni 278px ga cho'zib, panel
+     chegarasidan 453px gacha chiqarib yuborardi — ustun, muhimlik va
+     muddat maydonlari qisman ko'rinmasdi.
+     Telefonda yorliq tepada, maydon ostida — bitta ustun. */
+  .drawer-props-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    row-gap: 6px !important;
+  }
+  .drawer-props-grid > * {
+    min-width: 0 !important;
+  }
+  .drawer-props-grid > .drawer-prop-label {
+    margin-top: 6px !important;
+  }
+
+  /* ── Selo.ai ──────────────────────────────────────────────────
+     .ai-header — bitta qatorli flex: belgi, sarlavha, holat nishoni
+     va o'ng chekkada "Kontekst" bilan "Chatni tozalash" tugmalari.
+     375px da tozalash tugmasi 354–454px oralig'ida qolib, telefonda
+     suhbatni tozalab bo'lmasdi. Endi qator o'raladi. */
+  .ai-header {
+    flex-wrap: wrap !important;
+    row-gap: 10px !important;
+    padding: 14px !important;
+  }
+  .ai-header > * {
+    min-width: 0 !important;
+  }
+
+  /* ── Vazifalar ro'yxati ──
+     .task-card-row — yettita ustunli grid (32px 2.5fr 1.5fr 1.3fr 1.3fr
+     1.1fr 165px). 375px ekranda u 900px bo'lib chiqardi va o'ng chekkadagi
+     amal tugmalari (bajarish, tahrirlash, sdelkaga o'tish, o'chirish)
+     828–891px oralig'ida, ya'ni ekrandan TASHQARIDA qolardi —
+     telefondan vazifani yopib ham, o'chirib ham bo'lmasdi.
+     Endi ustunlar bekor qilinib, tarkib ustma-ust joylashadi. */
+  /* Oddiy ustma-ust qo'yish yetarli emas edi: har bir vazifa ~260px
+     bo'lib, ikki qatori bo'sh "—" (sdelka/mijoz yo'q), holat tugmasi
+     esa alohida qatorda markazda turardi, mas'ul xodim nomi "Bekzod
+     Yus…" bo'lib kesilardi. Endi ixcham kartochka:
+        [✓]  ALOQA  Vazifa nomi (o'raladi)
+             mijoz / sdelka — faqat bor bo'lsa
+             📅 sana         👤 mas'ul
+             [Bajarildi] [✎] [🗑]
+     Bolalar tartibi (views/tasks/index.ejs): 1 — rangli chiziq
+     (absolute), 2 — holat tugmasi, 3 — nom, 4 — mijoz, 5 — sdelka,
+     6 — muddat, 7 — mas'ul, 8 — amallar. */
+  .task-card-row {
+    display: grid !important;
+    grid-template-columns: 28px auto minmax(0, 1fr) !important;
+    column-gap: 10px !important;
+    row-gap: 8px !important;
+    align-items: center !important;
+    padding: 12px 12px 12px 16px !important;
+  }
+  .task-card-row > div:nth-child(2) {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    align-self: start !important;
+    justify-content: flex-start !important;
+    padding-top: 1px !important;
+  }
+  .task-card-row > div:nth-child(3),
+  .task-card-row > div:nth-child(4),
+  .task-card-row > div:nth-child(5) {
+    grid-column: 2 / -1 !important;
+    min-width: 0 !important;
+  }
+  .task-card-row > div:nth-child(3) {
+    grid-row: 1 !important;
+  }
+  /* Sdelka yoki mijoz yo'q bo'lsa katakda faqat kulrang "—" turadi */
+  .task-card-row > div:has(> span:only-child[style*="text-tertiary"]) {
+    display: none !important;
+  }
+  .task-card-row > div:nth-child(6) {
+    grid-column: 2 !important;
+    white-space: nowrap !important;
+  }
+  .task-card-row > div:nth-child(7) {
+    grid-column: 3 !important;
+    min-width: 0 !important;
+    justify-self: end !important;
+  }
+  .task-card-row > div:nth-child(8) {
+    grid-column: 2 / -1 !important;
+    text-align: left !important;
+  }
+  .task-card-row > div:nth-child(8) > div {
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  /* Mas'ul nomi kompyuter uchun 80px bilan cheklangan ("Bekzod Yus…") */
+  .task-card-row > div:nth-child(7) span[style*="max-width"] {
+    max-width: none !important;
+  }
+
+  /* ── Vazifalar filtri ──
+     6 ta muddat tugmasi 3 qatorga o'ralib (27px balandlikda — barmoq
+     uchun kichik), filtr bloki 160px edi. Endi tugmalar bitta qatorda
+     yonga suriladi, balandligi 34px. */
+  .filter-bar:has(#fAll) {
+    padding: 10px !important;
+    gap: 8px !important;
+  }
+  .filter-bar:has(#fAll) > div:first-child {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 6px !important;
+    width: 100% !important;
+    padding-bottom: 2px !important;
+  }
+  .filter-bar:has(#fAll) > div:first-child::-webkit-scrollbar {
+    display: none !important;
+  }
+  .filter-bar:has(#fAll) .filter-pill {
+    flex: 0 0 auto !important;
+    height: 34px !important;
+    padding: 0 12px !important;
+    white-space: nowrap !important;
+  }
+  .filter-bar:has(#fAll) > div:nth-child(2) {
+    width: 100% !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+  .filter-bar:has(#fAll) > div:nth-child(2) > #taskSearch {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    order: -1 !important;
+  }
+  .filter-bar:has(#fAll) > div:nth-child(2) > .btn {
+    flex: 0 0 auto !important;
+    height: 40px !important;
+  }
+  .task-action-btn {
+    min-width: 38px !important;
+    min-height: 38px !important;
+    flex: 0 0 auto !important;
+  }
+  /* Ro'yxatni o'rab turgan idishda `min-width: 900px` inline yozilgan
+     (views/tasks/index.ejs:135) — desktopda ustunlar siqilmasin uchun.
+     Telefonda esa u butun tarkibni 900px ga cho'zib, tugmalarni
+     ekrandan chiqarib yuborardi. Inline uslubni faqat !important
+     yenga oladi. */
+  #taskListView > div {
+    min-width: 0 !important;
+    overflow-x: visible !important;
+  }
+
+  /* ── Bo'sh holat / ogohlantirish bannerlari ──
+     Bir qancha sahifada ular inline `display:flex; align-items:center`
+     bilan yozilgan: chapda ikonka, o'rtada matn, o'ngda tugma.
+     375px ekranda tugma o'z enini saqlagani uchun matn ustuni 91px ga
+     siqilib, har bir so'z alohida qatorga tushardi. Telefonda ustma-ust
+     joylashgani o'qilishi ham, bosilishi ham qulayroq. */
+  #noWarehouseBanner,
+  .empty-state-banner,
+  .info-banner {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    text-align: left !important;
+    gap: 10px !important;
+  }
+  #noWarehouseBanner > i,
+  .empty-state-banner > i {
+    align-self: flex-start !important;
+  }
+  #noWarehouseBanner .btn,
+  .empty-state-banner .btn {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  /* ── Oynalar ──
+     Telefonda kichik markazlashgan oyna emas, deyarli to'liq ekran
+     qulayroq. */
+  .modal-content {
+    width: calc(100% - 16px) !important;
+    max-width: none !important;
+    margin: 8px auto !important;
+    max-height: calc(100vh - 16px) !important;
+    border-radius: 14px !important;
+  }
+
+  /* ── Telefoniya: qo'ng'iroqlar tarixi ──────────────────────────
+     Qator 6 ustunli grid (446px) bo'lib, oxirgi "Harakat" ustuni
+     ekrandan chiqib ketardi va tugmalariga umuman yetib bo'lmasdi.
+     Telefonda ustun sarlavhalari yashiriladi, har bir qo'ng'iroq
+     esa ikki ustunli kartochkaga aylanadi: chapda turi belgisi,
+     o'ngda qolgan hamma ma'lumot ustma-ust. */
+  #tabContentCalls > div > div[style*="40px 1.8fr"] {
+    display: none !important;
+  }
+  .call-log-card {
+    grid-template-columns: 40px minmax(0, 1fr) !important;
+    gap: 6px 12px !important;
+    padding: 12px !important;
+  }
+  .call-log-card > * {
+    min-width: 0 !important;
+  }
+  .call-log-card > *:nth-child(n + 3) {
+    grid-column: 2 !important;
+    text-align: left !important;
+  }
+}
+
+
+/* ════════════════════ TAHLIL SAHIFASI (≤768px) ════════════════════
+   Kompyuter maketi telefonda 5498px — deyarli yetti ekran — bo'lib
+   chiqardi: har bir ko'rsatkich butun enni egallagan alohida katta
+   kartochka edi. Bu yerda ma'lumot zichroq, lekin hech bir funksiya
+   (Ko'rish, Tafsilotlar, bosqich ro'yxati) olib tashlanmaydi. */
+@media (max-width: 768px) {
+
+  /* ── Sarlavha ── */
+  .fluxen-page-header #greetingText {
+    font-size: 20px !important;
+    letter-spacing: -0.3px !important;
+    margin: 0 !important;
+  }
+  .fluxen-page-header {
+    gap: 10px !important;
+    margin-bottom: 14px !important;
+  }
+  /* Filtr + 4 ta tugma: 1-qator — davr tanlovi va "Yangilash" belgisi,
+     2-qator — uchta teng tugma. */
+  /* Teng ustunlar "Excel'dan yuklash" ni kesib qo'yardi — tugmalar
+     o'z matni enida, qolgan joy ular orasida bo'linadi. */
+  .fluxen-page-header .page-header-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .fluxen-page-header .page-header-actions > #dashFilter {
+    flex: 1 1 calc(100% - 128px) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 40px !important;
+  }
+  .fluxen-page-header .page-header-actions > #dateRangeContainer {
+    flex: 1 1 100% !important;
+  }
+  .fluxen-page-header .page-header-actions > .btn {
+    flex: 1 1 auto !important;
+    height: 40px !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+
+  /* ── Asosiy ko'rsatkichlar ──
+     6 ta kartochka bitta ustunda 894px edi. Tafsilot ro'yxati bor
+     ikkitasi (Leadlar, Zakazlar) to'liq enda, qolgan to'rttasi
+     ikkitadan. */
+  #kpiRow1.kpi-exec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin-bottom: 14px !important;
+  }
+  #kpiRow1 > .stat-card {
+    min-width: 0 !important;
+    padding: 12px !important;
+    border-radius: 14px !important;
+    /* "Sozlash" oynasi kompyuterdagi 4 ustunli to'r uchun har bir
+       kartochkaga inline `grid-column: span 2` (yoki 1/4) yozadi.
+       Telefonda 2 ustun bor, shuning uchun o'sha o'lcham bu yerda
+       ma'nosiz — hamma kartochka yarim kenglikka qaytadi. */
+    grid-column: auto !important;
+  }
+  #kpiRow1 > .stat-card:has([id$="BreakdownList"]) {
+    grid-column: 1 / -1 !important;
+  }
+  #kpiRow1 .stat-info {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  #kpiRow1 .stat-label {
+    font-size: 10.5px !important;
+    letter-spacing: 0.3px !important;
+    line-height: 1.3 !important;
+    white-space: normal !important;
+  }
+  #kpiRow1 .stat-value {
+    font-size: 17px !important;
+    line-height: 1.2 !important;
+    margin: 4px 0 2px !important;
+    flex-wrap: wrap !important;
+    row-gap: 0 !important;
+  }
+  #kpiRow1 .stat-sub {
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  /* "Ko'rish" — matnsiz, faqat belgi: yorliq bilan bir qatorda joy
+     talashmasin. Havola va uning vazifasi o'zgarmaydi. */
+  #kpiRow1 .stat-label + a.btn,
+  #kpiRow1 a.btn.btn-ghost.btn-sm {
+    font-size: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+    flex: 0 0 32px !important;
+  }
+  #kpiRow1 a.btn.btn-ghost.btn-sm i {
+    font-size: 13px !important;
+    margin: 0 !important;
+  }
+  /* Yarim kenglikdagi kartochkada belgi tepada, ma'lumot ostida —
+     aks holda 28px belgi 143px dan yana joy yeydi. */
+  #kpiRow1 > .stat-card:not(:has([id$="BreakdownList"])) {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+  /* Ustunli kartochkada `align-items: flex-start` bolalarni o'z matni
+     eniga cho'zib, "Harajatlar" izohini karta chegarasidan 445px gacha
+     chiqarardi. Endi hamma bola karta enida, uzun izoh "…" bilan. */
+  #kpiRow1 > .stat-card > *,
+  #kpiRow1 .stat-info > * {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  #kpiRow1 > .stat-card:not(:has([id$="BreakdownList"])) > .stat-icon {
+    align-self: flex-start !important;
+  }
+
+  /* ── Leadlar manbasi ── */
+  #leadSourceBreakdownSection .card-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+    padding: 12px 14px !important;
+  }
+  #leadSourceBreakdownSection .card-header p {
+    display: none !important;
+  }
+  #leadSourceBreakdownSection .card-header > div {
+    width: 100% !important;
+  }
+  #leadSourceBreakdownSection .section-title {
+    font-size: 15px !important;
+    line-height: 1.3 !important;
+  }
+  #leadSourceBreakdownSection .card-body {
+    padding: 12px !important;
+  }
+  .source-channels-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .source-channel-card {
+    padding: 12px !important;
+    min-width: 0 !important;
+    border-radius: 12px !important;
+  }
+  .source-ch-top {
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+  }
+  .source-ch-icon {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 13px !important;
+    flex: 0 0 30px !important;
+  }
+  .source-ch-name {
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  .source-ch-metric {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+  .source-ch-leads {
+    font-size: 18px !important;
+  }
+  .source-ch-won-badge {
+    font-size: 10.5px !important;
+    padding: 2px 6px !important;
+  }
+  .source-ch-meta {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 1px !important;
+    font-size: 11px !important;
+  }
+
+  /* ── Jadvalli bo'limlar ── */
+  #operatorPresenceSection .card-header {
+    padding: 12px 14px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  #operatorPresenceSection .card-body {
+    padding: 10px !important;
+  }
+}
+
+
+/* ════════════════════ SDELKALAR SAHIFASI (≤768px) ════════════════════
+   Kompyuterda bu sahifa "ilova qobig'i": sahifaning o'zi siljimaydi,
+   har bir ustun o'z ichida siljiydi (.deals-page balandligi
+   calc(100vh - 110px), .kanban-wrap overflow:hidden). Telefonda esa
+   sarlavha va filtrlar 443px ni olib, ustunga 288px qolardi — birinchi
+   sdelka kartochkasi ekranning pastida yarim ko'rinardi.
+
+   Telefonda: sahifa oddiy siljiydi (butun ekran kartochkalarga),
+   bosqich tugmalari siljiganda ham tepada yopishib turadi, ustunlar
+   esa barmoq bilan yonga suriladi va joyiga "chertib" to'xtaydi. */
+@media (max-width: 768px) {
+
+  /* ── Yuqori panel ── */
+  .deals-topbar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding-bottom: 10px !important;
+  }
+  /* Chap tomon: voronka nomi va "Jami sotilgan" — 490px, siqilmasdi */
+  .deals-topbar > div:first-child {
+    flex: 1 1 100% !important;
+    flex-shrink: 1 !important;
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+    gap: 6px 10px !important;
+  }
+  #dealsTotalsBadge {
+    max-width: 100% !important;
+    font-size: 11.5px !important;
+    white-space: normal !important;
+  }
+  .pipeline-name-btn {
+    font-size: 18px !important;
+  }
+  /* O'ng tomon: 1-qator — ko'rinish va "Yangi sdelka",
+     2-qator — ikkinchi darajali amallar (Tanlash, Sozlash, Excel).
+     Operator uchun Sozlash/Excel chiqmaydi — qator baribir to'g'ri. */
+  .deals-topbar-right {
+    margin-left: 0 !important;
+    flex: 1 1 100% !important;
+    flex-shrink: 1 !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+  }
+  .deals-topbar-right > .view-toggle {
+    order: 1 !important;
+    flex: 1 1 calc(50% - 4px) !important;
+    min-width: 0 !important;
+    height: 40px !important;
+  }
+  .deals-topbar-right > .view-toggle > .vtbtn {
+    flex: 1 1 0 !important;
+    justify-content: center !important;
+    min-width: 0 !important;
+  }
+  .deals-topbar-right > .btn-primary {
+    order: 2 !important;
+    flex: 1 1 calc(50% - 4px) !important;
+    height: 40px !important;
+    justify-content: center !important;
+    font-size: 13px !important;
+  }
+  .deals-topbar-right > .btn-ghost {
+    order: 3 !important;
+    /* matn eniga qarab — teng bo'lsa "Excel'dan yuklash" kesilardi */
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: 36px !important;
+    padding: 0 6px !important;
+    justify-content: center !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+    gap: 5px !important;
+  }
+
+  /* ── Filtrlar: qidiruv o'z qatorida, ikki tanlov + tozalash bitta qatorda ── */
+  .deals-filter {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    margin-bottom: 10px !important;
+  }
+  /* 1-qator: qidiruv + tozalash (×); 2-qator: bosqich va menejer.
+     Operatorda tanlovlar yashirin — ilgari × butun bir bo'sh qatorni
+     egallardi. */
+  .deals-filter > .filter-search-wrap {
+    flex: 1 1 calc(100% - 48px) !important;
+    min-width: 0 !important;
+    order: 0 !important;
+  }
+  .deals-filter > .filter-clear-btn {
+    order: 1 !important;
+  }
+  .deals-filter > select.filter-select {
+    order: 2 !important;
+  }
+  .deals-filter > .filter-search-wrap input {
+    width: 100% !important;
+    height: 40px !important;
+  }
+  .deals-filter > select.filter-select:not([style*="display:none"]):not([style*="display: none"]) {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    font-size: 13px !important;
+    padding: 0 26px 0 10px !important;
+    background-position: right 8px center !important;
+  }
+  .deals-filter > .filter-clear-btn {
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  /* ── Kanban: sahifa bilan siljiydi ── */
+  .deals-page {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .deals-page .kanban-wrap {
+    overflow: visible !important;
+    flex: 0 0 auto !important;
+  }
+  .kanban-mobile-tabs {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 20 !important;
+    margin: 0 -2px 10px !important;
+    padding: 8px !important;
+    border-radius: 14px !important;
+    /* Yopishgan holatda ostidan kartochkalar o'tadi — fon to'liq
+       qoplashi kerak, o'zgaruvchi esa bu sahifada shaffof edi. */
+    background: rgba(255, 255, 255, 0.94) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08) !important;
+  }
+  [data-theme="dark"] .kanban-mobile-tabs {
+    background: rgba(15, 23, 42, 0.94) !important;
+  }
+  .kanban-tab-btn {
+    padding: 8px 14px !important;
+    font-size: 12.5px !important;
+  }
+  .kb-board {
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+    gap: 10px !important;
+    align-items: flex-start !important;
+    padding-bottom: 4px !important;
+  }
+  .kb-board > .kb-col {
+    width: calc(100vw - 32px) !important;
+    max-height: none !important;
+    scroll-snap-align: start !important;
+    border-radius: 16px !important;
+  }
+  .kb-cards {
+    overflow: visible !important;
+    max-height: none !important;
+    min-height: 80px !important;
+    padding: 8px !important;
+  }
+  .kb-col-hdr {
+    padding: 10px 12px !important;
+  }
+  /* ── Sdelka oynasi: "Tarix va izohlar" ──
+     premium.css telefonda .drawer-right ga `min-height: 450px`
+     beradi, lekin ichida sarlavha, 4 ta tugma va 140px izoh maydoni
+     ham shu 450px ga siqilgan. Tarixning o'zi (.timeline-body,
+     flex: 1) 45px qolardi — bitta yozuv ham to'liq ko'rinmasdi.
+     Endi tarix o'z balandligida (ekranning 60% gacha, undan uzuni
+     o'z ichida siljiydi), bo'lim esa tarkibiga qarab o'sadi. */
+  #detailModal .drawer-right {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  #detailModal .timeline-header {
+    padding: 12px 14px !important;
+  }
+  /* Yorug' mavzuda sarlavha oq matn + och kulrang fon edi — deyarli
+     o'qib bo'lmasdi (qorong'i mavzu uchun yozilgan rang). */
+  [data-theme="light"] #detailModal .timeline-header {
+    background: #EEF2F7 !important;
+  }
+  [data-theme="light"] #detailModal .timeline-header,
+  [data-theme="light"] #detailModal .timeline-header * {
+    color: var(--text-primary, #0F172A) !important;
+  }
+  #detailModal .timeline-body {
+    flex: 0 0 auto !important;
+    min-height: 140px !important;
+    max-height: 60vh !important;
+    overflow-y: auto !important;
+    padding: 16px 14px 16px 34px !important;
+    gap: 14px !important;
+  }
+  #detailModal .timeline-body::before {
+    left: 16px !important;
+  }
+  #detailModal .timeline-footer {
+    padding: 12px 14px !important;
+  }
+  #detailModal #dealNewNoteInput {
+    min-height: 84px !important;
+    height: 84px !important;
+  }
+
+  /* Kartochkada mahsulot nomi "…" bilan kesilardi — ikki qatorgacha */
+  .dcard-name {
+    white-space: normal !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    font-size: 14.5px !important;
+  }
+}
+
+
+/* ════════════════════ NASIYA SAHIFASI (≤768px) ════════════════════
+   Telefonda sahifa kartochka ko'rinishida ochiladi (views/nasiya/
+   index.ejs). Bu yerda — kartochkaning barmoq uchun o'lchamlari. */
+@media (max-width: 768px) {
+  #nasiyaGridContainer {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  /* To'lov jadvalidagi oy tugmalari 41×23px edi — barmoq bilan
+     "3-oy" o'rniga "4-oy" ni bosib yuborish oson. */
+  .month-pill-btn {
+    min-height: 32px !important;
+    min-width: 48px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+
+
+/* ════════════════════ QARZDORLAR SAHIFASI (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+  /* Qarzdor kartochkasi boy: menejer, holat, muddat, summa, oxirgi
+     aloqa, 3 ta tugma. Ilgari u .stats-grid bilan birga 2 ustunga
+     tushirilgan edi — 167px da nishonlar bir-birining ustiga chiqib,
+     "O'zgartirish" tugmasi karta chegarasidan tashqariga (395px)
+     chiqardi. Bitta ustun. */
+  #debtorsContainer.debtor-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  /* Menejer nishoni kartaning o'ng yuqori burchagiga `absolute` bilan
+     qo'yilgan; tor ekranda u holat nishonining ("Klient qo'lida ·
+     To'lanmagan") ustiga tushardi. Telefonda oddiy oqimda, o'raladi. */
+  #debtorsContainer .badge-manager {
+    position: static !important;
+    order: -1 !important;
+  }
+  #debtorsContainer .debtor-card > div:has(> .badge-manager) {
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
+  }
+  /* Toifa tugmalari har xil uzunlikda (masalan "Mahsulot klient
+     qo'lida (6)") uch qatorga tartibsiz o'ralardi — bitta qatorda
+     yonga suriladi. */
+  .page-content div:has(> #tabCatAll) {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 8px !important;
+    margin-top: 12px !important;
+    padding-bottom: 10px !important;
+  }
+  .page-content div:has(> #tabCatAll)::-webkit-scrollbar {
+    display: none !important;
+  }
+  .page-content [id^="tabCat"] {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    height: 36px !important;
+  }
+}
+
+/* Toq sonli xulosa kartochkalarida oxirgisi yolg'iz yarim enda
+   qolmasin — butun qatorni egallaydi (Qarzdorlar, Nasiya va b.). */
+@media (max-width: 768px) {
+  .page-content div[style*="auto-fit"] > :last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+
+/* ════════════════════ OMBOR SAHIFASI (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+  /* Sarlavha, ko'rsatkichlar va qoldiq jadvali — views/warehouse/index.ejs (whv-*) o'zida */
+
+  /* ── Harakatlar tarixi jadvali (table.wh-table) ──
+     Ustunlar soni omborlar soniga bog'liq (har filial — alohida
+     ustun), shuning uchun kartochkaga aylantirib bo'lmaydi: raqamning
+     qaysi filialga tegishli ekani faqat sarlavhada yozilgan. Jadval
+     yonga siljiydi, lekin mahsulot nomi ustuni chapda YOPISHIB turadi —
+     o'ngdagi "Samarqand filiali: 0" ni ko'rayotganda qaysi mahsulot
+     ekani ko'rinib turadi. Nom ustuni 445px dan 150px ga, matn o'raladi. */
+  table.wh-table th:first-child,
+  table.wh-table td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 2 !important;
+    min-width: 150px !important;
+    max-width: 170px !important;
+    width: 160px !important;
+    white-space: normal !important;
+    padding-left: 10px !important;
+    background: var(--surface-card, #fff) !important;
+    box-shadow: 1px 0 0 var(--border) !important;
+  }
+  table.wh-table td:first-child > div {
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+  table.wh-table th:first-child {
+    z-index: 3 !important;
+    background: #F1F5F9 !important;
+  }
+  [data-theme="dark"] table.wh-table td:first-child {
+    background: #0F172A !important;
+  }
+  [data-theme="dark"] table.wh-table th:first-child {
+    background: #1E293B !important;
+  }
+  table.wh-table th:not(:first-child),
+  table.wh-table td:not(:first-child) {
+    min-width: 96px !important;
+    text-align: center !important;
+  }
+}
+
+/* Toq sonli statistik kartochkalar: oxirgisi to'liq enda */
+@media (max-width: 768px) {
+  .stats-grid:not(#clientStats) > :last-child:nth-child(odd),
+  .wh-stats-grid > :last-child:nth-child(odd),
+  .exp-stats-grid > :last-child:nth-child(odd),
+  .telephony-stats-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+
+/* ════════════════════ XARAJATLAR SAHIFASI (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+  .expenses-header {
+    gap: 10px !important;
+    margin-bottom: 14px !important;
+  }
+  .expenses-title-group h1 {
+    font-size: 20px !important;
+  }
+  .expenses-title-group p {
+    display: none !important;
+  }
+  .exp-filter-card {
+    padding: 12px !important;
+  }
+  /* "Kategoriya:" yorlig'i va 6 ta toifa tugmasi 4 qatorga o'ralardi */
+  .cat-pills-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    gap: 6px !important;
+    padding-bottom: 2px !important;
+  }
+  .cat-pills-row::-webkit-scrollbar { display: none !important; }
+  .cat-pills-row > * {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+  .cat-pill {
+    min-height: 34px !important;
+  }
+
+  /* Jadval → kartochka. Ustunlar: #, tavsif, toifa, summa, sana,
+     qo'shdi, amal. Telefonda summaning o'zi ko'rinmasdi (734px). */
+  #expensesTable {
+    display: block !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    border: 0 !important;
+  }
+  #expensesTable thead {
+    display: none !important;
+  }
+  #expensesTable tbody {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  #expensesTable tbody tr {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    column-gap: 10px !important;
+    row-gap: 6px !important;
+    align-items: center !important;
+    padding: 12px !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 14px !important;
+    background: var(--surface-card, #fff) !important;
+  }
+  #expensesTable tbody td {
+    display: block !important;
+    padding: 0 !important;
+    border: 0 !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    font-size: 13px !important;
+  }
+  #expensesTable tbody td[colspan] {
+    grid-column: 1 / -1 !important;
+    text-align: center !important;
+    padding: 24px 0 !important;
+  }
+  #expensesTable tbody td:nth-child(1):not([colspan]) { display: none !important; }
+  #expensesTable tbody td:nth-child(2) { grid-column: 1 !important; grid-row: 1 !important; font-weight: 700 !important; font-size: 14px !important; }
+  #expensesTable tbody td:nth-child(4) { grid-column: 2 !important; grid-row: 1 !important; justify-self: end !important; font-weight: 800 !important; font-size: 14px !important; white-space: nowrap !important; }
+  #expensesTable tbody td:nth-child(3) { grid-column: 1 !important; grid-row: 2 !important; }
+  #expensesTable tbody td:nth-child(5) { grid-column: 2 !important; grid-row: 2 !important; justify-self: end !important; color: var(--text-secondary) !important; }
+  #expensesTable tbody td:nth-child(6) { grid-column: 1 !important; grid-row: 3 !important; color: var(--text-secondary) !important; font-size: 12px !important; }
+  #expensesTable tbody td:nth-child(7) { grid-column: 2 !important; grid-row: 3 !important; justify-self: end !important; }
+}
+
+
+/* ════════════════════ OYLIK VA KPI SAHIFASI (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+  .kpi-title-block h1 {
+    font-size: 19px !important;
+    line-height: 1.25 !important;
+  }
+  .kpi-title-block p {
+    display: none !important;
+  }
+  .kpi-header-wrapper {
+    gap: 10px !important;
+    margin-bottom: 14px !important;
+  }
+  /* 6 ta ko'rsatkich bitta ustunda ~620px edi — ikkitadan, uch qator. */
+  .kpi-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .kpi-metrics-grid > .kpi-metric-box {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    padding: 12px !important;
+  }
+  .kpi-metrics-grid > .kpi-metric-box > *:not(:first-child) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Hisob-kitob reestri: 8 ustun, har katakda tahrirlanadigan maydon —
+     kartochkaga aylantirilmaydi (raqamni sarlavhasiz tushunib bo'lmaydi).
+     Jadval yonga siljiydi, menejer ustuni esa chapda yopishib turadi. */
+  table.kpi-smart-tbl th:first-child,
+  table.kpi-smart-tbl td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 2 !important;
+    min-width: 150px !important;
+    max-width: 170px !important;
+    white-space: normal !important;
+    background: var(--surface-card, #fff) !important;
+    box-shadow: 1px 0 0 var(--border) !important;
+  }
+  table.kpi-smart-tbl th:first-child {
+    z-index: 3 !important;
+  }
+  [data-theme="dark"] table.kpi-smart-tbl th:first-child,
+  [data-theme="dark"] table.kpi-smart-tbl td:first-child {
+    background: #0F172A !important;
+  }
+}
+
+
+/* ════════════════════ QIDIRUV + TANLOV QATORLARI (≤768px) ════════════════════
+   Ko'p sahifada filtr qatori inline yozilgan: chapda `flex:1` qidiruv
+   o'rami, yonida tanlov. Telefonda umumiy `.form-control { width:100% }`
+   qoidasi tanlovni to'liq enga cho'zadi va qidiruv o'rami 50px lik bo'sh
+   kvadratga siqilib qolardi (masalan Tezkor Hub → Audit log). Endi
+   qidiruv o'z qatorida, tanlov ostida. */
+@media (max-width: 768px) {
+  .page-content div[style*="min-width:300px"],
+  .page-content div[style*="min-width: 300px"] {
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .page-content div[style*="min-width:300px"] > select,
+  .page-content div[style*="min-width: 300px"] > select {
+    flex: 1 1 100% !important;
+  }
+  .page-content div[style*="min-width:300px"] > div[style*="flex:1"],
+  .page-content div[style*="min-width: 300px"] > div[style*="flex:1"],
+  .page-content div[style*="min-width:300px"] > div[style*="flex: 1"],
+  .page-content div[style*="min-width: 300px"] > div[style*="flex: 1"] {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+}
+
+
+/* ════════════════════ REJALAR VA TRELLO (≤768px) ════════════════════ */
+@media (max-width: 768px) {
+  .plans-page-header p {
+    display: none !important;
+  }
+  .plans-page-header h1 {
+    font-size: 20px !important;
+  }
+  /* Uch ko'rsatkich: 2 + yolg'iz bittasi o'rniga bitta qatorda */
+  .stats-row:has(> .stat-chip) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .stats-row > .stat-chip {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+    padding: 10px !important;
+    min-width: 0 !important;
+  }
+  .stats-row > .stat-chip .stat-chip-val {
+    font-size: 20px !important;
+    line-height: 1.1 !important;
+  }
+  .stats-row > .stat-chip .stat-chip-lbl {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+  /* Trello qidiruvi 231px da qolgan — to'liq enda */
+  #taskSearchInput,
+  div:has(> #taskSearchInput) {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
+}
+
+
+/* ════════════════════ KICHIK TELEFON (≤400px) ════════════════════
+   iPhone SE va shunga o'xshashlar.
+   DIQQAT: bu yerda .stats-grid BITTA ustunga tushirilmaydi — ilgari
+   custom.css da aynan shunday edi va kartochkalarni ulkan qilib
+   qo'ygan edi. Ikkitadan qoladi, faqat ichi yana ixchamroq. */
+@media (max-width: 400px) {
+  .stat-card { padding: 10px !important; }
+  .stat-card .stat-value,
+  .stat-card .stat-number,
+  .stat-card h2,
+  .stat-card h3 { font-size: 17px !important; }
+  .page-header h1,
+  .page-title { font-size: 16px !important; }
+}

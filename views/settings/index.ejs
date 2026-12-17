@@ -1,0 +1,1780 @@
+<%
+// EJS escape-chiqarish tegi allaqachon HTML-escape qiladi — bu yerda qayta
+// escape qilish ikki marta kodlashga ("&amp;amp;") olib kelardi. Shuning uchun
+// faqat satrga aylantiradi; xavfsizlikni escape-chiqarish tegi ta'minlaydi
+// (escape qilmaydigan "minus" teg bilan ISHLATMANG).
+const escHtml = s => String(s == null ? '' : s);
+const isAdmin = typeof user !== 'undefined' && user && user.role === 'admin';
+const companyName = (typeof company !== 'undefined' && company && company.companyName) ? company.companyName : 'Selo CRM';
+const companyCurrency = (typeof company !== 'undefined' && company && company.currency) ? company.currency : 'UZS';
+const usersList = (typeof users !== 'undefined' && Array.isArray(users)) ? users : [];
+const pipelinesList = (typeof pipelines !== 'undefined' && Array.isArray(pipelines)) ? pipelines : [];
+
+const colorSwatches = ['#007AFF','#34C759','#FF9500','#FF3B30','#5856D6','#00C7BE','#FF2D55','#1565C0','#2E7D32','#C62828'];
+const swatchHtml = colorSwatches.map(c =>
+  `<div style="width:22px;height:22px;border-radius:50%;background:${c};cursor:pointer;border:2px solid transparent;flex-shrink:0"
+    onclick="pickColor('${c}',this)"></div>`
+).join('');
+%>
+<%- include('../layouts/header', {
+  title: 'Sozlamalar',
+  activePage: 'settings',
+  user: user}) %>
+
+<style>
+.pipeline-card {
+  border:1px solid var(--border); border-radius:10px; margin-bottom:12px;
+  background:var(--bg-secondary); overflow:hidden;
+}
+.pipeline-card-hdr {
+  display:flex; align-items:center; gap:10px;
+  padding:12px 16px; border-bottom:1px solid var(--border);
+  cursor:pointer; user-select:none;
+}
+.pipeline-card-hdr:hover { background:var(--bg-secondary); }
+.p-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+.pipeline-card-title { font-size:14px; font-weight:600; flex:1; }
+.pipeline-card-meta { font-size:12px; color:var(--text-tertiary); }
+.pipeline-card-body { padding:12px 16px; display:none; }
+.pipeline-card-body.open { display:block; }
+.stage-row {
+  display:flex; align-items:center; gap:8px; padding:6px 0;
+  border-bottom:1px solid var(--border-light);
+}
+.stage-row:last-child { border-bottom:none; }
+.stage-color { width:8px; height:28px; border-radius:4px; flex-shrink:0; }
+.stage-name-txt { flex:1; font-size:13.5px; font-weight:500; }
+.stage-order { font-size:11px; color:var(--text-tertiary); }
+
+/* ── Settings Layout Senior Redesign ── */
+.settings-layout {
+  display: flex; gap: 28px; align-items: flex-start; height: 100%;
+}
+@media (max-width: 850px) {
+  .settings-layout { flex-direction: column; }
+  .settings-sidebar { width: 100% !important; flex-direction: row !important; overflow-x: auto; padding-bottom: 8px; }
+}
+.settings-sidebar {
+  width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px;
+  background: var(--bg-surface); border: 1px solid var(--border-subtle);
+  border-radius: 16px; padding: 10px; position: sticky; top: 16px;
+}
+.settings-tab {
+  padding: 9px 12px; font-size: 13.5px; font-weight: 600; color: var(--text-secondary);
+  border-radius: 10px; cursor: pointer; transition: background .15s, color .15s;
+  display: flex; align-items: center; gap: 11px; white-space: nowrap;
+}
+.settings-tab i { width: 18px; text-align: center; color: var(--text-tertiary); font-size: 14px; transition: color 0.2s; }
+.settings-tab:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+.settings-tab:hover i { color: var(--primary); }
+.settings-tab.active {
+  background: var(--brand-soft, rgba(37,99,235,.1)); color: var(--brand, var(--primary)); font-weight: 700;
+}
+.settings-tab.active i { color: var(--brand, var(--primary)); }
+/* Menyu guruhlari va tepadagi yo'l (Sozlamalar / bo'lim) */
+.st-group { font-size: 12px; font-weight: 700; color: var(--text-tertiary); padding: 14px 12px 4px; }
+.st-group:first-child { padding-top: 4px; }
+.st-crumb { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-tertiary); margin: 2px 0 18px; }
+.st-crumb i { font-style: normal; opacity: .6; }
+.st-crumb b { color: var(--text-primary); font-weight: 700; }
+@media (max-width: 850px) { .st-group { display: none; } .settings-sidebar { position: static; } }
+
+.settings-content {
+  flex: 1; min-width: 0;
+}
+.settings-pane {
+  display: none; animation: iosSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.settings-pane.active {
+  display: block;
+}
+
+/* User Avatar Banner Card */
+.profile-avatar-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 14px);
+  margin-bottom: 24px;
+}
+.avatar-badge-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--primary, var(--brand));
+  color: #FFF;
+  font-size: 24px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+}
+.profile-avatar-info h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+.profile-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #10B981;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* iOS Toggle Switch */
+.ios-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.ios-switch input { opacity: 0; width: 0; height: 0; }
+.ios-slider {
+  position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+  background-color: var(--border-strong);
+  transition: .3s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 34px;
+}
+.ios-slider:before {
+  position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px;
+  background-color: white;
+  transition: .3s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+.ios-switch input:checked + .ios-slider {
+  background-color: var(--primary);
+}
+.ios-switch input:checked + .ios-slider:before {
+  transform: translateX(20px);
+}
+
+/* Status indicators & badges */
+.badge-status {
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  display: inline-block;
+}
+.badge-status-active {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10B981;
+}
+.badge-status-inactive {
+  background: rgba(239, 68, 68, 0.1);
+  color: #EF4444;
+}
+.status-indicator-circle {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  transition: background-color 0.3s;
+}
+.status-indicator-circle.status-green {
+  background-color: #10B981;
+}
+.status-indicator-circle.status-red {
+  background-color: #EF4444;
+}
+</style>
+
+<div id="mustChangeBanner" style="display:none; margin-bottom:16px; padding:12px 16px; border-radius:10px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#B45309; font-weight:600;">
+  <i class="fas fa-key"></i> Administrator parolingizni tiklagan. Davom etish uchun "Profil" bo'limida yangi parol o'rnating.
+</div>
+<script>
+  if (new URLSearchParams(location.search).get('mustChange')) {
+    document.addEventListener('DOMContentLoaded', function () { var b = document.getElementById('mustChangeBanner'); if (b) b.style.display = 'block'; });
+  }
+</script>
+<div class="st-crumb" aria-label="Joylashuv">
+  <span>Sozlamalar</span><i aria-hidden="true">/</i><b id="stCrumb">Mening profilim</b>
+</div>
+
+<div class="settings-layout">
+  <!-- Sidebar -->
+  <nav class="settings-sidebar" aria-label="Sozlama bo'limlari">
+    <div class="st-group">Shaxsiy</div>
+    <div class="settings-tab active" data-tab="profile" onclick="switchTab('profile', this)"><i class="fas fa-user-gear"></i> Mening profilim</div>
+    <div class="settings-tab" data-tab="appearance" onclick="switchTab('appearance', this)"><i class="fas fa-circle-half-stroke"></i> Ko'rinish</div>
+    <div class="settings-tab" data-tab="tahlil" onclick="switchTab('tahlil', this)"><i class="fas fa-chart-pie"></i> Tahlil sahifasi</div>
+    <% if (isAdmin) { %>
+      <div class="st-group">Kompaniya</div>
+      <div class="settings-tab" data-tab="company" onclick="switchTab('company', this)"><i class="fas fa-building-user"></i> Kompaniya</div>
+      <div class="settings-tab" data-tab="pipelines" onclick="switchTab('pipelines', this)"><i class="fas fa-diagram-project"></i> Voronkalar</div>
+      <div class="settings-tab" data-tab="users" onclick="switchTab('users', this)"><i class="fas fa-users-gear"></i> Jamoa va rollar</div>
+      <div class="settings-tab" data-tab="permissions" onclick="switchTab('permissions', this)"><i class="fas fa-shield-halved"></i> Ruxsatlar</div>
+      <div class="st-group">Ulanishlar va ma'lumotlar</div>
+      <% if (typeof hasModule === 'function' && hasModule('integrations')) { %>
+      <div class="settings-tab" data-tab="integrations" onclick="switchTab('integrations', this)"><i class="fas fa-plug"></i> Integratsiyalar</div>
+      <% } %>
+      <div class="settings-tab" data-tab="data" onclick="switchTab('data', this)"><i class="fas fa-file-excel"></i> Ma'lumotlar (Excel)</div>
+      <div class="st-group">Tizim</div>
+      <div class="settings-tab" data-tab="diagnostika" onclick="switchTab('diagnostika', this)"><i class="fas fa-heart-pulse"></i> Tizim salomatligi</div>
+      <div class="settings-tab" data-tab="tariff" onclick="switchTab('tariff', this)"><i class="fas fa-gem"></i> Tarif</div>
+    <% } %>
+  </nav>
+
+  <!-- Content -->
+  <div class="settings-content">
+    
+    <!-- 1. PROFILE -->
+    <div class="settings-pane active" id="pane-profile">
+      <div class="profile-avatar-card">
+        <div class="avatar-badge-circle">
+          <%= (user.fullName || user.email || 'U').charAt(0).toUpperCase() %>
+        </div>
+        <div class="profile-avatar-info">
+          <h2><%= escHtml(user.fullName || 'Foydalanuvchi') %></h2>
+          <span class="profile-role-pill"><i class="fas fa-shield-halved"></i> <%= escHtml(user.role || 'User') %></span>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-user-pen" style="color:var(--primary)"></i>
+          <h3>Shaxsiy ma'lumotlar</h3>
+        </div>
+        <div class="settings-section-body">
+          <div class="form-grid form-grid-2">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">To'liq ismingiz</label>
+              <input type="text" id="prof-fullName" class="form-control" value="<%= escHtml(user.fullName) %>" style="border-radius:12px; padding:12px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Email manzilingiz</label>
+              <input type="email" id="prof-email" class="form-control" value="<%= escHtml(user.email) %>" style="border-radius:12px; padding:12px;">
+            </div>
+          </div>
+          <div style="height: 1px; background: var(--border-subtle); margin: 24px 0;"></div>
+          <h4 style="font-size: 14px; font-weight:700; margin-bottom: 14px; color: var(--text-primary); display:flex; align-items:center; gap:8px;">
+            <i class="fas fa-key" style="color:var(--primary)"></i> Parolni o'zgartirish
+          </h4>
+          <div class="form-grid form-grid-2">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Joriy parol</label>
+              <input type="password" id="prof-currentPassword" class="form-control" placeholder="Hozirgi parolingiz" style="border-radius:12px; padding:12px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Yangi parol</label>
+              <input type="password" id="prof-newPassword" class="form-control" placeholder="8+ belgi, katta/kichik harf, raqam, maxsus belgi" autocomplete="new-password" style="border-radius:12px; padding:12px;">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveProfile()" style="margin-top:16px; border-radius:12px; padding:10px 20px; font-weight:700;">
+            <i class="fas fa-check"></i> Saqlash
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <%# "Tizim tili" tabi olib tashlandi (audit S-05): u haqiqiy tarjima emas,
+        32 so'zlik lug'at bilan DOM matnini regex orqali almashtirar va so'z
+        ichini ham buzardi ("Yangilash" → "Новыйlash"). Haqiqiy i18n — alohida ish. %>
+
+    <!-- 2. COMPANY -->
+    <div class="settings-pane" id="pane-company">
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-building" style="color:var(--primary)"></i>
+          <h3>Kompaniya ma'lumotlari</h3>
+        </div>
+        <div class="settings-section-body">
+          <div class="form-grid form-grid-2">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Kompaniya nomi</label>
+              <input type="text" id="s-companyName" class="form-control" value="<%= escHtml(companyName) %>" style="border-radius:12px; padding:12px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Valyuta</label>
+              <% const mc = (typeof hasModule === 'function' && hasModule('multiCurrency')); %>
+              <select id="s-currency" class="form-control" style="border-radius:12px; padding:12px;" <%= mc ? '' : 'disabled' %>>
+                <option value="UZS" <%= companyCurrency==='UZS' ? 'selected' : '' %>>UZS — So'm</option>
+                <% if (mc) { %>
+                <option value="USD" <%= companyCurrency==='USD' ? 'selected' : '' %>>USD — Dollar</option>
+                <option value="EUR" <%= companyCurrency==='EUR' ? 'selected' : '' %>>EUR — Euro</option>
+                <% } %>
+              </select>
+              <% if (!mc) { %>
+              <div style="margin-top:6px; font-size:11.5px; color:var(--text-tertiary); line-height:1.5;">Bu tarifda hisobotlar so'mda yuritiladi (ko'p valyuta — yuqori tarifda).</div>
+              <% } %>
+              <% if (typeof hasModule === 'function' && hasModule('multiCurrency')) { %>
+              <div id="fxStatus" style="margin-top:8px; font-size:12px; color:var(--text-secondary); line-height:1.6;">
+                Markaziy bank kursi yuklanmoqda...
+              </div>
+              <div style="margin-top:4px; font-size:11.5px; color:var(--text-tertiary); line-height:1.5;">
+                Hisobotlar (Tahlil, KPI, Tarix) shu valyutada ko'rsatiladi. Har sdelkaning o'z valyutasi bor —
+                kartochkada tanlanadi; jamlashda o'sha kundagi Markaziy bank kursi ishlatiladi.
+                Oylik va KPI so'mda qoladi.
+              </div>
+              <% } %>
+            </div>
+          </div>
+          
+          <%# Korxona logosi — topbar, sidebar va sahifa sarlavhasida (audit S-07) %>
+          <% const logoUrl = (company && company.logoUrl) ? company.logoUrl : null; %>
+          <div class="form-group" style="margin-top:14px;">
+            <label class="form-label" style="font-weight:700;">Logotip</label>
+            <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+              <div id="logoPreviewBox" style="width:120px; height:56px; border:1px dashed var(--border); border-radius:10px; display:flex; align-items:center; justify-content:center; background:var(--bg-secondary); overflow:hidden;">
+                <% if (logoUrl) { %>
+                <img id="logoPreview" src="<%= logoUrl %>" alt="Logo" style="max-width:100%; max-height:100%; object-fit:contain;">
+                <% } else { %>
+                <span id="logoPreview" style="font-size:11px; color:var(--text-tertiary);">Logo yo'q</span>
+                <% } %>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <label class="btn btn-secondary" style="cursor:pointer; margin:0;">
+                  <i class="fas fa-upload"></i> Yuklash
+                  <input type="file" id="s-logoFile" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" style="display:none" onchange="uploadCompanyLogo(this)">
+                </label>
+                <% if (logoUrl) { %>
+                <button type="button" class="btn btn-ghost" onclick="removeCompanyLogo()"><i class="fas fa-trash"></i> Olib tashlash</button>
+                <% } %>
+              </div>
+            </div>
+            <div style="margin-top:6px; font-size:11.5px; color:var(--text-tertiary); line-height:1.5;">PNG, JPG yoki WEBP, 2 MB gacha. Yuqori panel, yon menyu va brauzer sarlavhasida ko'rinadi.</div>
+          </div>
+
+          <%# Yangi lead avtomatik taqsimlash (src/services/leadAssign.js) %>
+          <div class="form-grid form-grid-2" style="margin-top:14px;">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;" for="s-leadAssignMode">Yangi leadni kimga biriktirish</label>
+              <% const lam = (company && company.leadAssignMode) || 'none'; %>
+              <select id="s-leadAssignMode" class="form-control" style="border-radius:12px; padding:12px;">
+                <option value="none" <%= lam === 'none' ? 'selected' : '' %>>Biriktirilmasin (xodim o'zi oladi)</option>
+                <option value="round_robin" <%= lam === 'round_robin' ? 'selected' : '' %>>Navbat bilan (round-robin)</option>
+                <option value="least_open" <%= lam === 'least_open' ? 'selected' : '' %>>Eng kam ochiq sdelkasi borga</option>
+              </select>
+              <div style="margin-top:6px; font-size:11.5px; color:var(--text-tertiary); line-height:1.5;">
+                Webhook, Instagram/Telegram va telefon orqali kelgan har yangi lead shu qoida bilan faol manager/operatorga biriktiriladi va unga push bildirishnoma ketadi.
+              </div>
+            </div>
+            <%# "Ishlangan lead" ta'rifi — Tahlil → Operatorlar (audit S-11; src/routes/dashboard.js operator-leads-mode) %>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;" for="s-leadAnalyticsMode">Operator hisobotida "ishlangan lead" nima?</label>
+              <% const lamode = (company && company.leadAnalyticsMode === 'created') ? 'created' : 'activity'; %>
+              <select id="s-leadAnalyticsMode" class="form-control" style="border-radius:12px; padding:12px;">
+                <option value="activity" <%= lamode === 'activity' ? 'selected' : '' %>>Davrda harakat bo'lgan sdelka (qo'ng'iroq, xabar, bosqich)</option>
+                <option value="created" <%= lamode === 'created' ? 'selected' : '' %>>Davrda yaratilgan sdelka</option>
+              </select>
+              <div style="margin-top:6px; font-size:11.5px; color:var(--text-tertiary); line-height:1.5;">
+                Tahlil → "Operatorlar" jadvalidagi lead soni shu qoida bilan hisoblanadi.
+              </div>
+            </div>
+          </div>
+
+          <% if (typeof hasModule === 'function' && hasModule('dealSignals') && user && user.role === 'admin') { %>
+          <div class="settings-section-header" style="margin-top: 28px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
+            <i class="fas fa-stopwatch" style="color:var(--primary); font-size:18px;"></i>
+            <h3 style="font-size:15px; margin:0; font-weight:800;">Lid taymeri va «Ko'tarmadi» limiti</h3>
+          </div>
+          <div class="settings-section-body" style="padding-top: 16px; padding-bottom: 8px;">
+            <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 14px; line-height:1.5">
+              Kartochka burchagidagi taymer lid kelgandan to birinchi javobgacha (qo'ng'iroq, xabar yoki bosqich o'zgarishi) sanaydi:
+              <b style="color:#047857">yashil</b> → <b style="color:#B45309">sariq</b> → <b style="color:#B91C1C">qizil</b>.
+              «Ko'tarmadi» ketma-ket limitga yetsa operator va rahbarga bildirishnoma, kartochkada «Otkazga o'tkazish» taklifi chiqadi (avtomatik otkaz qilinmaydi).
+            </p>
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:14px;">
+              <div class="form-group"><label class="form-label" for="ds-green" style="font-weight:700;">Yashil — shu daqiqagacha</label><input type="number" id="ds-green" class="form-control" min="1" max="10080" style="border-radius:12px; padding:12px;"></div>
+              <div class="form-group"><label class="form-label" for="ds-red" style="font-weight:700;">Qizil — shu daqiqadan</label><input type="number" id="ds-red" class="form-control" min="2" max="10080" style="border-radius:12px; padding:12px;"></div>
+              <div class="form-group"><label class="form-label" for="ds-limit" style="font-weight:700;">«Ko'tarmadi» limiti (marta)</label><input type="number" id="ds-limit" class="form-control" min="1" max="50" style="border-radius:12px; padding:12px;"></div>
+            </div>
+            <button class="btn btn-secondary" onclick="saveDealSignals()" style="border-radius:12px; padding:8px 16px; font-weight:700;"><i class="fas fa-save"></i> Saqlash</button>
+          </div>
+          <% } %>
+
+          <div class="settings-section-header" style="margin-top: 28px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
+            <i class="fas fa-list-check" style="color:var(--primary); font-size:18px;"></i>
+            <h3 style="font-size:15px; margin:0; font-weight:800;">Yangi sdelka uchun majburiy maydonlar</h3>
+          </div>
+          <div class="settings-section-body" style="padding-top: 16px; padding-bottom: 20px;">
+            <% 
+              const mandatoryList = (company && company.mandatoryFields) ? company.mandatoryFields.split(',') : [];
+            %>
+            <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 14px; line-height:1.5">
+              <i class="fas fa-circle-info" style="margin-right:6px; color:var(--primary)"></i>
+              Qaysi maydonlar "Yangi sdelka" oynasida ko'rinishi <strong>Sdelkalar → Sozlash → Ma'lumot sozlash</strong>
+              orqali tanlanadi. O'sha yerda o'chirilgan maydon bu yerda yoqiq tursa ham majburiy hisoblanmaydi —
+              ko'rinmaydigan maydonni to'ldirib bo'lmaydi.
+            </p>
+            <%# Majburiy maydonlar ro'yxati serverdagi maydonlar katalogidan
+                DINAMIK yasaladi — tarifga qarab (Ombor, Rang faqat ombor
+                moduli bor tarifda). Standartda hech biri majburiy emas;
+                korxona o'zi ptichka orqali kerakligini yoqadi. %>
+            <div id="mandatoryFieldsGrid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-bottom: 20px;">
+              <div style="grid-column:1/-1; color:var(--text-tertiary); font-size:13px; padding:8px 2px;">
+                <i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i> Yuklanmoqda...
+              </div>
+            </div>
+            <script>window.__mandatoryFields = "<%= (company && company.mandatoryFields) ? company.mandatoryFields : '' %>";</script>
+          </div>
+
+          <button class="btn btn-primary" onclick="saveCompany()" style="border-radius:12px; padding:10px 20px; font-weight:700;">
+            <i class="fas fa-check"></i> Saqlash
+          </button>
+        </div>
+      </div>
+
+      <!-- OMBOR SOZLAMALARI — faqat ombor moduli bor tarifda ko'rinadi -->
+      <div class="settings-section" id="warehouseSettingsCard" style="display:none; margin-top:20px;">
+        <div class="settings-section-header">
+          <i class="fas fa-warehouse" style="color:var(--primary);"></i>
+          <h3>Ombor sozlamalari</h3>
+        </div>
+        <div class="settings-section-body">
+          <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 16px; line-height:1.5">
+            <i class="fas fa-circle-info" style="margin-right:6px; color:var(--primary)"></i>
+            Omborni o'z biznesingizga moslang (kiyim, elektronika, oziq-ovqat...). Bu faqat
+            <strong>ko'rinish</strong> — mavjud zaxira va sdelka bog'liqligiga ta'sir qilmaydi.
+          </p>
+          <div class="form-grid form-grid-2">
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">Biznes turi (tayyor shablon)</label>
+              <select id="wh-preset" class="form-control" onchange="whApplyPreset()" style="border-radius:12px; padding:12px;"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">O'lchov birligi</label>
+              <input type="text" id="wh-unit" class="form-control" list="wh-unit-list" placeholder="dona" maxlength="16" style="border-radius:12px; padding:12px;">
+              <datalist id="wh-unit-list"></datalist>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border:1px solid var(--border-subtle); border-radius:16px; background:var(--bg-app); margin:6px 0 14px;">
+            <div style="font-size:14px; font-weight:600; color:var(--text-primary);">
+              <i class="fas fa-swatchbook" style="color:var(--primary); margin-right:8px;"></i>
+              Variant (rang / o'lcham / model) ishlatilsinmi?
+            </div>
+            <label class="ios-switch">
+              <input type="checkbox" id="wh-variant-enabled" onchange="whVariantToggle()">
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="form-grid form-grid-2">
+            <div class="form-group" id="wh-variant-label-wrap">
+              <label class="form-label" style="font-weight:700;">Variant nomi</label>
+              <input type="text" id="wh-variant-label" class="form-control" placeholder="Rang / O'lcham / Model" maxlength="24" style="border-radius:12px; padding:12px;">
+            </div>
+            <div class="form-group">
+              <label class="form-label" style="font-weight:700;">"Kam qolgan" chegarasi</label>
+              <input type="number" id="wh-low" class="form-control" min="0" max="100000" placeholder="2" style="border-radius:12px; padding:12px;">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveWarehouseConfig()" style="border-radius:12px; padding:10px 20px; font-weight:700; margin-top:6px;">
+            <i class="fas fa-check"></i> Saqlash
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. PIPELINES -->
+    <div class="settings-pane" id="pane-pipelines">
+      <div class="settings-section" id="pipelinesSection">
+        <div class="settings-section-header">
+          <i class="fas fa-filter" style="color:var(--accent)"></i>
+          <h3>Voronkalar (Pipeline)</h3>
+          <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openPipelineModal()">
+            <i class="fas fa-plus"></i> Yangi voronka
+          </button>
+        </div>
+        <div class="settings-section-body" id="pipelineList">
+          <% if ((pipelinesList || []).length) { %>
+            <% (pipelinesList || []).forEach(p => { %>
+            <div class="pipeline-card" id="pc-<%= p.id %>">
+              <div class="pipeline-card-hdr" data-id="<%= p.id %>" onclick="togglePipeline(this.dataset.id)">
+                <div class="p-dot" style="background-color:<%= p.color %>;"></div>
+                <div class="pipeline-card-title"><%= escHtml(p.name) %> <%- p.isDefault?'<span class="badge badge-blue" style="font-size:9px;padding:1px 6px">Default</span>':'' %> <%- p.kind === 'delivery' ? '<span class="badge badge-gray" style="font-size:9px;padding:1px 6px">Yetkazib berish</span>' : p.kind === 'nasiya' ? '<span class="badge badge-purple" style="font-size:9px;padding:1px 6px">Nasiya</span>' : '' %></div>
+                <div class="pipeline-card-meta"><%= (p.stages||[]).length %> bosqich</div>
+                <div style="display:flex;gap:4px">
+                  <button class="btn btn-ghost btn-icon btn-sm" data-id="<%= p.id %>" onclick="event.stopPropagation();openPipelineModal(this.dataset.id)" title="Tahrirlash"><i class="fas fa-edit"></i></button>
+                  <button class="btn btn-ghost btn-icon btn-sm text-danger" data-id="<%= p.id %>" onclick="event.stopPropagation();deletePipeline(this.dataset.id)" title="O'chirish"><i class="fas fa-trash"></i></button>
+                </div>
+                <i class="fas fa-chevron-down" id="pch-<%= p.id %>" style="font-size:11px;color:var(--text-tertiary);transition:transform 0.2s"></i>
+              </div>
+              <div class="pipeline-card-body" id="pb-<%= p.id %>">
+                <% if ((p.stages||[]).length) { %>
+                  <% p.stages.forEach(s => { %>
+                  <div class="stage-row" id="sr-<%= s.id %>" draggable="true" data-sid="<%= s.id %>" data-pid="<%= p.id %>" ondragstart="onStageDragStartFromEl(event, this)" ondragover="onStageDragOver(event)" ondrop="onStageDropFromEl(event, this)" ondragend="this.style.opacity='1'" style="cursor: move; display:flex; align-items:center; padding:8px 12px; border:1px solid var(--border); border-radius:6px; margin-bottom:6px; background:var(--bg-secondary);">
+                    <div class="stage-color" style="background-color:<%= s.color %>; width:12px; height:12px; border-radius:50%; margin-right:12px;"></div>
+                    <div class="stage-name-txt" style="flex-grow:1; font-weight:600; color:var(--text-primary);"><%= escHtml(s.name) %> <span style="font-size:11px; color:var(--text-tertiary); font-weight:normal;">(<%= s.statusType === 'won' ? "Yutilgan" : s.statusType === 'lost' ? "Yo'qotilgan" : "Oddiy" %>)</span></div>
+                    <div class="stage-order" style="font-size:12px; color:var(--text-tertiary); margin-right:12px;">#<%= s.order %></div>
+                    <div style="display:flex;gap:3px">
+                      <button class="btn btn-ghost btn-icon btn-sm" data-pid="<%= p.id %>" data-sid="<%= s.id %>" data-name="<%= escHtml(s.name) %>" data-color="<%= s.color %>" data-statustype="<%= s.statusType %>" onclick="openStageModalFromBtn(this)" title="Tahrirlash"><i class="fas fa-edit"></i></button>
+                      <button class="btn btn-ghost btn-icon btn-sm text-danger" data-pid="<%= p.id %>" data-sid="<%= s.id %>" onclick="deleteStageFromBtn(this)" title="O'chirish"><i class="fas fa-trash"></i></button>
+                    </div>
+                  </div>
+                  <% }) %>
+                <% } else { %>
+                  <div style="color:var(--text-tertiary);font-size:13px;padding:8px 0">Hech qanday bosqich topilmadi</div>
+                <% } %>
+                <button class="btn btn-ghost btn-sm" style="margin-top:8px" data-pid="<%= p.id %>" onclick="openStageModal(this.dataset.pid)">
+                  <i class="fas fa-plus"></i> Bosqich qo'shish
+                </button>
+              </div>
+            </div>
+            <% }) %>
+          <% } else { %>
+            <div class="empty-state" style="padding:40px"><div class="empty-state-icon"><i class="fas fa-filter"></i></div><h3>Hech qanday voronka topilmadi</h3><p>Yangi voronka yarating</p></div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- Kartochka ko'rinishi -->
+      <div class="settings-section" id="cardCfgSection">
+        <div class="settings-section-header">
+          <i class="fas fa-id-card" style="color:var(--accent)"></i>
+          <h3>Kartochka ko'rinishi</h3>
+        </div>
+        <div class="settings-section-body">
+          <%# Sozlash oynasi Sdelkalar sahifasida: u yerda kartaning jonli ko'rinishi bor (views/deals/index.ejs → dealFormModal) %>
+          <p style="font-size:13px;color:var(--text-tertiary);margin:0 0 14px">Voronkadagi kartada va sdelka ichida qaysi ma'lumotlar ko'rinishini tanlang, o'z maydonlaringizni qo'shing. Kartaning ko'rinishi sozlash paytida darhol ko'rinib turadi.</p>
+          <a class="btn btn-primary btn-sm" href="/deals#kartochka"><i class="fas fa-id-card"></i> Kartochkani sozlash</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. USERS -->
+    <% if (isAdmin) { %>
+    <div class="settings-pane" id="pane-users">
+
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-users" style="color:var(--accent)"></i>
+          <h3>Foydalanuvchilar</h3>
+          <button class="btn btn-primary btn-sm" style="margin-left:auto" onclick="openUserModal()"><i class="fas fa-plus"></i> Qo'shish</button>
+        </div>
+        <div class="settings-section-body">
+          <div class="table-responsive" style="overflow-x:auto;">
+            <table class="table" style="width:100%; border-collapse:collapse; background:var(--bg-secondary); border-radius:10px; overflow:hidden;">
+              <thead style="background:var(--bg-primary); border-bottom:1px solid var(--border);">
+                <tr>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Ism</th>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Email</th>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Telefon</th>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Rol</th>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Status</th>
+                  <th style="padding:12px 16px; text-align:left; font-weight:600; font-size:13px; color:var(--text-secondary);">Qo'shilgan</th>
+                  <th style="padding:12px 16px; text-align:right; font-weight:600; font-size:13px; color:var(--text-secondary);"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if ((usersList || []).length) { %>
+                  <% (usersList || []).forEach(u => { %>
+                  <tr style="border-bottom:1px solid var(--border); transition:background 0.2s;" onmouseover="this.style.background='var(--bg-tertiary)'" onmouseout="this.style.background='transparent'">
+                    <td style="padding:12px 16px; font-size:14px; color:var(--text-primary); font-weight:500;"><%= escHtml(u.fullName||'—') %></td>
+                    <td style="padding:12px 16px; font-size:13px; color:var(--text-primary);"><%= escHtml(u.email) %></td>
+                    <td style="padding:12px 16px; font-size:13px; color:var(--text-secondary);"><%= escHtml(u.phone||'—') %></td>
+                    <td style="padding:12px 16px; font-size:13px;"><span class="badge <%= u.role==='admin'?'badge-purple':u.role==='operator'?'badge-gray':'badge-blue' %>" style="font-weight:600;"><%= u.role==='admin'?'Admin':u.role==='operator'?'Operator':'Manager' %></span></td>
+                    <td style="padding:12px 16px; font-size:13px;"><span class="badge-status <%= u.isActive ? 'badge-status-active' : 'badge-status-inactive' %>"><%= u.isActive?'Faol':'Bloklangan' %></span></td>
+                    <td style="padding:12px 16px; font-size:13px; color:var(--text-secondary);"><%= new Date(u.createdAt).toLocaleDateString('uz-UZ') %></td>
+                    <td style="padding:12px 16px; text-align:right;">
+                      <button class="btn btn-ghost btn-icon btn-sm text-primary" data-id="<%= u.id %>" data-fullname="<%= escHtml(u.fullName||'') %>" data-email="<%= escHtml(u.email) %>" data-phone="<%= escHtml(u.phone||'') %>" data-role="<%= u.role %>" data-isactive="<%= u.isActive %>" onclick="openUserModalFromBtn(this)" title="Tahrirlash"><i class="fas fa-edit"></i></button>
+                      <button class="btn btn-ghost btn-icon btn-sm text-danger" data-id="<%= u.id %>" onclick="deleteUser(this.dataset.id)" title="O'chirish"><i class="fas fa-trash"></i></button>
+                    </td>
+                  </tr>
+                  <% }) %>
+                <% } else { %>
+                  <tr><td colspan="7" style="border:none;"><div class="empty-state" style="padding:24px"><h3>Foydalanuvchilar yo'q</h3></div></td></tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4.5 PERMISSIONS (per-operator section access) -->
+    <%# ═══ TIZIM SALOMATLIGI ═══
+        "Hisob noto'g'ri chiqyapti" degan shikoyat kelganda birinchi shu
+        yerga qaraladi: raqamlar bazaga mos keladimi, ma'lumotda buzilish
+        bormi, oxirgi kunda qanday xatolar bo'lgan. %>
+    <!-- TARIF — tenant tarifi, sinov muddati, modullar (src/config/edition.js planInfo) -->
+    <% const _t = (typeof tariff !== 'undefined' && tariff) ? tariff : null; %>
+    <% if (isAdmin && _t) { %>
+    <div class="settings-pane" id="pane-tariff">
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-gem" style="color:var(--primary)"></i>
+          <h3>Joriy tarif</h3>
+        </div>
+        <div class="settings-section-body">
+          <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:stretch; margin-bottom:16px;">
+            <div style="flex:1 1 220px; padding:16px 18px; border:1px solid var(--border); border-radius:12px; background:var(--bg-secondary);">
+              <div style="font-size:11.5px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.4px;">Tarif</div>
+              <div style="font-size:22px; font-weight:800; margin-top:4px;"><%= _t.label %></div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;"><%= _t.isDemo ? "Demo korxona (o'zi ro'yxatdan o'tgan)" : "Faol korxona" %></div>
+            </div>
+            <div style="flex:1 1 220px; padding:16px 18px; border:1px solid var(--border); border-radius:12px; background:var(--bg-secondary);">
+              <div style="font-size:11.5px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; letter-spacing:.4px;">Sinov muddati</div>
+              <% if (!_t.trialEndsAt) { %>
+                <div style="font-size:16px; font-weight:700; margin-top:6px; color:var(--success, #16A34A);"><i class="fas fa-circle-check"></i> Muddatsiz</div>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Tarif to'liq faol</div>
+              <% } else if (_t.trialExpired) { %>
+                <div style="font-size:16px; font-weight:700; margin-top:6px; color:#E5484D;"><i class="fas fa-lock"></i> Tugagan</div>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Tugagan sana: <%= new Date(_t.trialEndsAt).toLocaleDateString('uz-UZ') %>. Tizim faqat o'qish rejimida: ma'lumot ko'rinadi, lekin o'zgartirib bo'lmaydi.</div>
+              <% } else { %>
+                <div style="font-size:16px; font-weight:700; margin-top:6px;"><i class="fas fa-hourglass-half" style="color:var(--primary)"></i> <%= _t.daysLeft %> kun qoldi</div>
+                <div style="font-size:12px; color:var(--text-secondary); margin-top:2px;">Tugash sanasi: <%= new Date(_t.trialEndsAt).toLocaleDateString('uz-UZ') %></div>
+              <% } %>
+            </div>
+          </div>
+          <div style="padding:12px 14px; border-radius:10px; background:rgba(37,99,235,0.06); border:1px solid rgba(37,99,235,0.18); font-size:13px; line-height:1.55;">
+            <i class="fas fa-circle-info" style="color:var(--primary); margin-right:6px;"></i>
+            Tarifni o'zgartirish yoki sinovdan keyin davom etish uchun Selo jamoasiga murojaat qiling:
+            <a href="mailto:<%= supportEmail %>">Email</a> ·
+            <a href="<%= supportTelegram %>" target="_blank" rel="noopener noreferrer">Telegram</a>.
+            Tarif faollashtirilgach barcha ma'lumotlaringiz o'z joyida qoladi.
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-layer-group" style="color:var(--primary)"></i>
+          <h3>Modullar</h3>
+        </div>
+        <div class="settings-section-body">
+          <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px;">
+            <% _t.modules.forEach(m => { %>
+              <div style="display:flex; align-items:center; gap:10px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-secondary); <%= m.enabled ? '' : 'opacity:.55;' %>">
+                <i class="fas <%= m.enabled ? 'fa-circle-check' : 'fa-circle-xmark' %>" style="color:<%= m.enabled ? 'var(--success, #16A34A)' : 'var(--text-tertiary)' %>; font-size:14px;"></i>
+                <span style="font-size:13px; font-weight:600;"><%= m.label %></span>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="settings-pane" id="pane-diagnostika">
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-heart-pulse" style="color:var(--accent)"></i>
+          <h3>Tizim salomatligi</h3>
+        </div>
+        <div class="settings-section-body">
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px; line-height:1.6;">
+            Tahlil bo'limidagi raqamlar bazadagi ma'lumotga mos keladimi —
+            tizim buni <strong>mustaqil qayta hisoblab</strong> tekshiradi.
+            Agar biror joyda farq bo'lsa, aynan qaysi ko'rsatkichda va qancha
+            ekani shu yerda ko'rinadi.
+          </p>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
+            <button class="btn btn-primary" id="diagRunBtn" onclick="loadDiagnostika()">
+              <i class="fas fa-stethoscope"></i> Tekshirish
+            </button>
+            <button class="btn btn-secondary" id="diagFixBtn" onclick="diagTuzat()">
+              <i class="fas fa-wrench"></i> Avtomatik tuzatish
+            </button>
+            <a class="btn btn-ghost" href="/api/diagnostika/zaxira" download>
+              <i class="fas fa-download"></i> Zaxira nusxa (JSON)
+            </a>
+          </div>
+
+          <div id="diagNatija"><div class="empty-state" style="padding:24px">
+            <h3>Hali tekshirilmadi</h3>
+            <p style="font-size:13px; color:var(--text-secondary);">«Tekshirish» tugmasini bosing.</p>
+          </div></div>
+        </div>
+      </div>
+
+      <% if (user && user.isPlatformOwner) { %>
+      <%# To'liq baza zaxirasi — faqat platforma egasi (src/routes/backups.js); ilgari API bor edi, UI yo'q edi %>
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-database" style="color:var(--accent)"></i>
+          <h3>Baza zaxira nusxalari (pg_dump)</h3>
+        </div>
+        <div class="settings-section-body">
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:14px; line-height:1.6;">
+            Butun bazaning to'liq nusxasi (barcha kompaniyalar). Har kuni avtomatik olinadi; bu yerda qo'lda ham olish va yuklab olish mumkin.
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <button class="btn btn-primary" id="backupCreateBtn" onclick="createBackup()"><i class="fas fa-plus"></i> Hozir zaxira olish</button>
+            <button class="btn btn-secondary" onclick="loadBackups()"><i class="fas fa-rotate"></i> Yangilash</button>
+          </div>
+          <div id="backupsList" style="font-size:13px; color:var(--text-secondary);">Yuklanmoqda...</div>
+        </div>
+      </div>
+      <script>
+        async function loadBackups() {
+          const box = document.getElementById('backupsList');
+          try {
+            const r = await fetch('/api/settings/backups');
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.message || d.error || 'Xato');
+            const rows = d.backups || [];
+            if (!rows.length) { box.innerHTML = '<div class="empty-state" style="padding:16px"><p>Hali zaxira yo\'q</p></div>'; return; }
+            box.innerHTML = '<table class="table" style="width:100%"><thead><tr><th>Fayl</th><th>Hajmi</th><th>Vaqti</th><th></th></tr></thead><tbody>' +
+              rows.map(b => '<tr><td style="font-family:monospace; font-size:12px">' + escapeHtmlJs(b.filename) + '</td><td>' + (b.sizeBytes / 1024 / 1024).toFixed(2) + ' MB</td><td>' + new Date(b.createdAt).toLocaleString('uz-UZ') + '</td><td><a class="btn btn-ghost btn-sm" href="/api/settings/backups/download/' + encodeURIComponent(b.filename) + '"><i class="fas fa-download"></i></a></td></tr>').join('') +
+              '</tbody></table>';
+          } catch (e) { box.innerHTML = '<span style="color:var(--danger)">' + escapeHtmlJs(e.message) + '</span>'; }
+        }
+        async function createBackup() {
+          const btn = document.getElementById('backupCreateBtn'); btn.disabled = true;
+          try {
+            const r = await fetch('/api/settings/backups/create', { method: 'POST' });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.error || d.message || 'Xato');
+            showToast(d.message || 'Zaxira olindi', 'success');
+            loadBackups();
+          } catch (e) { showToast(e.message || 'Xato', 'error'); }
+          finally { btn.disabled = false; }
+        }
+        function escapeHtmlJs(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        document.addEventListener('DOMContentLoaded', loadBackups);
+      </script>
+      <% } %>
+
+      <style>
+        .diag-umumiy { display:flex; align-items:center; gap:14px; padding:16px 18px; border-radius:12px; margin-bottom:18px; }
+        .diag-umumiy.ok { background:rgba(16,185,129,.08); border:1px solid rgba(16,185,129,.3); }
+        .diag-umumiy.ogohlantirish { background:rgba(245,158,11,.08); border:1px solid rgba(245,158,11,.3); }
+        .diag-umumiy.xato { background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.3); }
+        .diag-umumiy i { font-size:26px; }
+        .diag-umumiy.ok i { color:#10B981; } .diag-umumiy.ogohlantirish i { color:#F59E0B; } .diag-umumiy.xato i { color:#EF4444; }
+        .diag-umumiy-matn { font-size:15px; font-weight:800; color:var(--text-primary); }
+        .diag-umumiy-izoh { font-size:12.5px; color:var(--text-secondary); margin-top:2px; }
+        .diag-guruh { margin-bottom:20px; }
+        .diag-guruh-nom { font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.8px;
+          color:var(--text-tertiary); margin-bottom:8px; }
+        .diag-qator { display:flex; align-items:flex-start; gap:11px; padding:10px 12px; border-radius:9px;
+          border:1px solid var(--border); margin-bottom:6px; background:var(--bg-secondary); }
+        .diag-qator .belgi { width:18px; text-align:center; flex-shrink:0; margin-top:1px; }
+        .diag-qator.ok .belgi { color:#10B981; } .diag-qator.ogohlantirish .belgi { color:#F59E0B; }
+        .diag-qator.xato .belgi { color:#EF4444; }
+        .diag-qator.xato { border-color:rgba(239,68,68,.35); background:rgba(239,68,68,.05); }
+        .diag-qator.ogohlantirish { border-color:rgba(245,158,11,.3); background:rgba(245,158,11,.04); }
+        .diag-sarlavha { font-size:13px; font-weight:700; color:var(--text-primary); }
+        .diag-izoh { font-size:12px; color:var(--text-secondary); margin-top:2px; line-height:1.5; }
+        .diag-kartalar { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:18px; }
+        .diag-karta { border:1px solid var(--border); border-radius:10px; padding:12px 14px; background:var(--bg-secondary); }
+        .diag-karta-nom { font-size:11px; color:var(--text-tertiary); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+        .diag-karta-qiymat { font-size:17px; font-weight:800; color:var(--text-primary); margin-top:3px; }
+      </style>
+    </div>
+
+    <div class="settings-pane" id="pane-permissions">
+      <div class="settings-section">
+        <div class="settings-section-header">
+          <i class="fas fa-shield-halved" style="color:var(--accent)"></i>
+          <h3>Xodimlar ruxsatlari</h3>
+        </div>
+        <div class="settings-section-body">
+          <p style="font-size:13px; color:var(--text-secondary); margin-bottom:6px; line-height:1.6;">
+            Har bir xodim uchun <strong>qaysi bo'limga kirishi</strong> va o'sha bo'lim
+            ichida <strong>qanday amallarni bajara olishi</strong>ni belgilang —
+            masalan sdelkani ko'rsin-u, o'chira olmasin.
+          </p>
+          <p style="font-size:12.5px; color:var(--text-tertiary); margin-bottom:18px; line-height:1.6;">
+            <i class="fas fa-info-circle"></i>
+            Administrator har doim to'liq huquqqa ega va bu ro'yxatda ko'rinmaydi.
+            Ro'yxatdagi bo'limlar sizning <strong id="permEditionLabel">tarifingiz</strong>ga
+            kiradiganlari bilan cheklangan.
+          </p>
+
+          <div id="permAccordion"></div>
+
+          <div id="permActions" style="margin-top:18px; display:none; justify-content:flex-end; gap:10px;">
+            <button class="btn btn-primary" id="permSaveBtn" onclick="savePermissions()">
+              <i class="fas fa-save"></i> Ruxsatlarni saqlash
+            </button>
+          </div>
+
+          <style>
+            .perm-user { border:1px solid var(--border); border-radius:12px; margin-bottom:12px; overflow:hidden; background:var(--bg-secondary); }
+            .perm-user-head { display:flex; align-items:center; gap:12px; padding:14px 16px; cursor:pointer; user-select:none; }
+            .perm-user-head:hover { background:var(--surface-hover); }
+            .perm-avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#2563EB,#38BDF8); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; flex-shrink:0; }
+            .perm-user-name { font-size:13.5px; font-weight:700; color:var(--text-primary); }
+            .perm-user-meta { font-size:11.5px; color:var(--text-tertiary); }
+            .perm-role { font-size:10.5px; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase; letter-spacing:.4px; }
+            .perm-role.manager { background:rgba(37,99,235,.12); color:#2563EB; }
+            .perm-role.operator { background:rgba(139,92,246,.12); color:#8B5CF6; }
+            .perm-count { margin-left:auto; font-size:12px; color:var(--text-secondary); font-weight:600; }
+            .perm-body { display:none; padding:4px 16px 16px; border-top:1px solid var(--border); }
+            .perm-user.open .perm-body { display:block; }
+            .perm-user.open .perm-caret { transform:rotate(90deg); }
+            .perm-caret { transition:transform .18s ease; color:var(--text-tertiary); font-size:12px; }
+            .perm-mod { border:1px solid var(--border); border-radius:10px; margin-top:12px; }
+            .perm-mod-head { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--bg-primary); border-radius:10px 10px 0 0; }
+            .perm-mod-title { font-size:13px; font-weight:700; color:var(--text-primary); }
+            .perm-mod-actions { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:8px; padding:12px; }
+            .perm-act { display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--text-secondary); cursor:pointer; }
+            .perm-act input:disabled + span { opacity:.45; }
+            .perm-switch { margin-left:auto; display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; color:var(--text-secondary); cursor:pointer; }
+            .perm-hint { font-size:11.5px; color:var(--text-tertiary); padding:0 12px 10px; }
+          </style>
+        </div>
+      </div>
+    </div>
+
+    <% } %>
+
+    <%# Yangi bo'limlar (umumiy uslub: _kit.ejs) %>
+    <%- include('_kit') %>
+    <%- include('_appearance') %>
+    <%- include('_tahlil') %>
+    <% if (isAdmin) { %>
+      <%- include('_data') %>
+      <% if (typeof hasModule === 'function' && hasModule('integrations')) { %>
+        <%- include('_integrations') %>
+      <% } %>
+    <% } %>
+
+  </div>
+</div>
+
+<!-- PIPELINE MODAL -->
+<div class="modal-overlay hidden" id="pipelineModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2 id="pipelineModalTitle">Yangi voronka</h2>
+      <button class="modal-close" onclick="closePipelineModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="pipelineId">
+      <div class="form-group">
+        <label class="form-label">Voronka nomi *</label>
+        <input type="text" id="p-name" class="form-control" placeholder="Masalan: Asosiy voronka">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rang</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="color" id="p-color" value="#007AFF"
+            style="width:44px;height:36px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;padding:2px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><%- swatchHtml.replace(/pickColor/g,'pickPipelineColor') %></div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tavsif</label>
+        <input type="text" id="p-desc" class="form-control" placeholder="Ixtiyoriy">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="p-kind">Voronka turi</label>
+        <select id="p-kind" class="form-control">
+          <option value="sales">Sotuv — hisobotlarga kiradi (standart)</option>
+          <option value="delivery">Yetkazib berish holati — sotuv hisobotidan chiqariladi</option>
+          <option value="nasiya">Nasiya shartnomalari — nasiya bosqichiga o'tgan sdelka shu yerga keladi</option>
+        </select>
+        <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:6px; line-height:1.5;">Tahlil va Oy yopish voronkani NOMI bo'yicha emas, shu tur bo'yicha ajratadi.</div>
+      </div>
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px">
+          <input type="checkbox" id="p-isDefault"> Default voronka sifatida belgilash
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closePipelineModal()">Bekor qilish</button>
+      <button class="btn btn-primary" id="pipelineSaveBtn" onclick="savePipeline()"><i class="fas fa-save"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- STAGE MODAL -->
+<div class="modal-overlay hidden" id="stageModal">
+  <div class="modal-box" style="max-width:420px">
+    <div class="modal-header">
+      <h2 id="stageModalTitle">Yangi bosqich</h2>
+      <button class="modal-close" onclick="closeStageModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="stageId">
+      <input type="hidden" id="stagePipelineId">
+      <div class="form-group">
+        <label class="form-label">Bosqich nomi *</label>
+        <input type="text" id="st-name" class="form-control" placeholder="Masalan: Muzokaralar">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Bosqich turi (Status Type) *</label>
+        <select id="st-statusType" class="form-control">
+          <option value="open">Standard (Muzokaralar/Kelishuv)</option>
+          <option value="won">Yutilgan (Won)</option>
+          <option value="lost">Yo'qotilgan (Lost)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rang</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="color" id="st-color" value="#007AFF"
+            style="width:44px;height:36px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;padding:2px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><%- swatchHtml %></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeStageModal()">Bekor qilish</button>
+      <button class="btn btn-primary" id="stageSaveBtn" onclick="saveStage()"><i class="fas fa-save"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- USER MODAL -->
+<div class="modal-overlay hidden" id="userModal">
+  <div class="modal-box" style="max-width:400px">
+    <div class="modal-header">
+      <h2>Yangi foydalanuvchi</h2>
+      <button class="modal-close" onclick="closeUserModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="u-id">
+      <div class="form-group"><label class="form-label">Ism-familiya</label><input type="text" id="u-fullName" class="form-control" placeholder="To'liq ism"></div>
+      <div class="form-group"><label class="form-label">Email <span style="color:var(--text-secondary); font-weight:normal;">(ixtiyoriy)</span></label><input type="email" id="u-email" class="form-control" placeholder="email@example.com"></div>
+      <div class="form-group"><label class="form-label">Telefon raqami <span style="color:var(--text-secondary); font-weight:normal;">(ixtiyoriy)</span></label><input type="tel" id="u-phone" class="form-control" placeholder="+998 90 123 45 67"></div>
+      <div class="form-group">
+        <label class="form-label">Parol <span id="u-password-hint" style="color:var(--text-secondary);font-size:11px;font-weight:normal">(bo'sh qoldirsangiz avtomatik yaratiladi)</span></label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="u-password" class="form-control" placeholder="Kamida 8 belgi" style="flex:1;">
+          <button type="button" class="btn btn-secondary" style="white-space:nowrap;" onclick="generateUserPassword()" title="Kuchli parolni avtomatik yaratish"><i class="fas fa-dice"></i> Yarat</button>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label">Rol</label>
+        <select id="u-role" class="form-control">
+          <option value="admin">Administrator</option>
+          <option value="manager">Menejer</option>
+          <option value="operator">Operator</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Status</label>
+        <select id="u-isActive" class="form-control">
+          <option value="true">Faol</option>
+          <option value="false">Bloklangan</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeUserModal()">Bekor qilish</button>
+      <button class="btn btn-primary" id="userSaveBtn" onclick="saveUser()"><i class="fas fa-save"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Settings Tab Switching ──
+function switchTab(tabId, el) {
+  // Update tabs
+  document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+  if(el) el.classList.add('active');
+  
+  // Update panes
+  document.querySelectorAll('.settings-pane').forEach(p => p.classList.remove('active'));
+  const targetPane = document.getElementById('pane-' + tabId);
+  if(targetPane) targetPane.classList.add('active');
+  // Tepadagi yo'l: "Sozlamalar / <bo'lim>"
+  const crumb = document.getElementById('stCrumb');
+  if (crumb && el) crumb.textContent = el.textContent.trim();
+  // Yangi bo'limlar ma'lumotini birinchi ochilganda yuklaydi
+  if (tabId === 'tahlil' && typeof dwsInit === 'function') dwsInit();
+  if (tabId === 'integrations' && typeof stiInit === 'function') stiInit();
+  if (tabId === 'data' && typeof stdInit === 'function') stdInit();
+  if (tabId === 'appearance' && typeof staRender === 'function') staRender();
+  // Tab URL'da qolsin (yangilash/ulashish uchun)
+  try { history.replaceState(null, '', '#' + tabId); } catch (e) {}
+}
+
+// ── Profile Saving ──
+async function saveProfile() {
+  const fullName = document.getElementById('prof-fullName').value.trim();
+  const email = document.getElementById('prof-email').value.trim();
+  const currentPassword = document.getElementById('prof-currentPassword').value.trim();
+  const newPassword = document.getElementById('prof-newPassword').value.trim();
+
+  const body = {};
+  if (fullName) body.fullName = fullName;
+  if (email) body.email = email;
+  // Joriy parol: parol YOKI email o'zgartirilganda server talab qiladi
+  if (currentPassword) body.currentPassword = currentPassword;
+  if (newPassword) {
+    if (!currentPassword) { showToast('Joriy parolni kiritish majburiy', 'error'); return; }
+    body.newPassword = newPassword;
+  }
+
+  if (Object.keys(body).length === 0) return;
+
+  try {
+    const r = await fetch('/api/settings/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message || 'Xato yuz berdi');
+    
+    showToast('Profil muvaffaqiyatli yangilandi', 'success');
+    document.getElementById('prof-currentPassword').value = '';
+    document.getElementById('prof-newPassword').value = '';
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function pickColor(c, el) {
+  document.getElementById('st-color').value = c;
+  el.closest('div').querySelectorAll('div').forEach(d => d.style.borderColor = 'transparent');
+  el.style.borderColor = 'var(--text-primary)';
+}
+function pickPipelineColor(c, el) {
+  document.getElementById('p-color').value = c;
+  el.closest('div').querySelectorAll('div').forEach(d => d.style.borderColor = 'transparent');
+  el.style.borderColor = 'var(--text-primary)';
+}
+
+// ── Pipeline accordion toggle ──
+function togglePipeline(id) {
+  const body = document.getElementById('pb-' + id);
+  const icon = document.getElementById('pch-' + id);
+  if (!body) return;
+  const isOpen = body.classList.toggle('open');
+  if (icon) icon.style.transform = isOpen ? 'rotate(180deg)' : '';
+}
+
+// ── PIPELINE CRUD ──
+function openPipelineModal(id) {
+  document.getElementById('pipelineId').value = id || '';
+  document.getElementById('p-name').value = '';
+  document.getElementById('p-color').value = '#007AFF';
+  document.getElementById('p-desc').value = '';
+  document.getElementById('p-kind').value = 'sales';
+  document.getElementById('p-isDefault').checked = false;
+  document.getElementById('pipelineModalTitle').textContent = id ? 'Voronkani tahrirlash' : 'Yangi voronka';
+
+  if (id) {
+    fetch('/api/pipelines/' + id).then(r => r.json()).then(p => {
+      if (!p.message) {
+        document.getElementById('p-name').value  = p.name || '';
+        document.getElementById('p-color').value = p.color || '#007AFF';
+        document.getElementById('p-desc').value  = p.description || '';
+        document.getElementById('p-kind').value  = p.kind || 'sales';
+        document.getElementById('p-isDefault').checked = !!p.isDefault;
+      }
+    }).catch(() => {});
+  }
+  document.getElementById('pipelineModal').classList.remove('hidden');
+}
+function closePipelineModal() { document.getElementById('pipelineModal').classList.add('hidden'); }
+
+async function savePipeline() {
+  const id   = document.getElementById('pipelineId').value;
+  const name = document.getElementById('p-name').value.trim();
+  if (!name) { showToast('Voronka nomi majburiy', 'error'); return; }
+  const btn = document.getElementById('pipelineSaveBtn');
+  btn.disabled = true;
+  try {
+    const body = {
+      name,
+      color: document.getElementById('p-color').value,
+      description: document.getElementById('p-desc').value.trim() || null,
+      kind: document.getElementById('p-kind').value || 'sales',
+      isDefault: document.getElementById('p-isDefault').checked
+    };
+    const r = await fetch(id ? '/api/pipelines/' + id : '/api/pipelines', {
+      method: id ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error((await r.json()).message || 'Xato');
+    showToast(id ? 'Voronka yangilandi' : "Voronka qo'shildi", 'success');
+    closePipelineModal();
+    setTimeout(() => location.reload(), 600);
+  } catch(e) { showToast(e.message || 'Xato', 'error'); }
+  finally { btn.disabled = false; }
+}
+
+async function deletePipeline(id) {
+  if (!confirm("Voronkani o'chirishni tasdiqlaysizmi? Ichidagi sdelkalar boshqa voronkaga o'tkaziladi.")) return;
+  try {
+    const r = await fetch('/api/pipelines/' + id, { method: 'DELETE' });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message);
+    showToast("Voronka o'chirildi", 'success');
+    setTimeout(() => location.reload(), 600);
+  } catch(e) { showToast(e.message || "O'chirishda xato", 'error'); }
+}
+
+// ── STAGE CRUD ──
+function openStageModalFromBtn(btn) {
+  openStageModal(btn.dataset.pid, btn.dataset.sid, btn.dataset.name, btn.dataset.color, btn.dataset.statustype);
+}
+
+function deleteStageFromBtn(btn) {
+  deleteStage(btn.dataset.pid, btn.dataset.sid);
+}
+
+function onStageDragStartFromEl(e, el) {
+  onStageDragStart(e, Number(el.dataset.sid));
+}
+
+function onStageDropFromEl(e, el) {
+  onStageDrop(e, Number(el.dataset.sid), Number(el.dataset.pid));
+}
+
+function openUserModalFromBtn(btn) {
+  openUserModal(btn.dataset.id, btn.dataset.fullname, btn.dataset.email, btn.dataset.phone, btn.dataset.role, btn.dataset.isactive === 'true');
+}
+
+function openStageModal(pipelineId, stageId, name, color, statusType) {
+  document.getElementById('stagePipelineId').value = pipelineId || '';
+  document.getElementById('stageId').value = stageId || '';
+  document.getElementById('st-name').value = name || '';
+  document.getElementById('st-color').value = color || '#007AFF';
+  // Server 'open' saqlaydi ('new' → 'open'); eski 'new' ham shu optionga tushsin
+  document.getElementById('st-statusType').value = (statusType === 'won' || statusType === 'lost') ? statusType : 'open';
+  document.getElementById('stageModalTitle').textContent = stageId ? 'Bosqichni tahrirlash' : 'Yangi bosqich';
+  document.getElementById('stageModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('st-name').focus(), 60);
+}
+function closeStageModal() { document.getElementById('stageModal').classList.add('hidden'); }
+
+async function saveStage() {
+  const pid  = document.getElementById('stagePipelineId').value;
+  const sid  = document.getElementById('stageId').value;
+  const name = document.getElementById('st-name').value.trim();
+  const color = document.getElementById('st-color').value;
+  const statusType = document.getElementById('st-statusType').value;
+  if (!name) { showToast('Nom majburiy', 'error'); return; }
+  if (!pid)  { showToast('Pipeline aniqlanmadi', 'error'); return; }
+  const btn = document.getElementById('stageSaveBtn');
+  btn.disabled = true;
+  try {
+    const url = sid
+      ? '/api/pipelines/' + pid + '/stages/' + sid
+      : '/api/pipelines/' + pid + '/stages';
+    const r = await fetch(url, {
+      method: sid ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, color, statusType })
+    });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast(sid ? 'Bosqich yangilandi' : "Bosqich qo'shildi", 'success');
+    closeStageModal();
+    setTimeout(() => location.reload(), 600);
+  } catch(e) { showToast(e.message || 'Xato', 'error'); }
+  finally { btn.disabled = false; }
+}
+
+async function deleteStage(pipelineId, stageId) {
+  if (!confirm("Bosqichni o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    const r = await fetch('/api/pipelines/' + pipelineId + '/stages/' + stageId, { method: 'DELETE' });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.message);
+    showToast("Bosqich o'chirildi", 'success');
+    setTimeout(() => location.reload(), 600);
+  } catch(e) { showToast(e.message || "O'chirishda xato", 'error'); }
+}
+
+// ── Drag & Drop Stage Sorting ──
+let _draggedStageId = null;
+
+function onStageDragStart(e, stageId) {
+  _draggedStageId = stageId;
+  e.dataTransfer.setData('text/plain', stageId);
+  e.target.style.opacity = '0.5';
+}
+
+function onStageDragOver(e) {
+  e.preventDefault();
+}
+
+async function onStageDrop(e, targetStageId, pipelineId) {
+  e.preventDefault();
+  const sourceStageId = _draggedStageId || Number(e.dataTransfer.getData('text/plain'));
+  if (!sourceStageId || sourceStageId === targetStageId) {
+    const rowEl = document.getElementById('sr-' + targetStageId);
+    if (rowEl) rowEl.style.opacity = '1';
+    return;
+  }
+
+  const container = document.querySelector(`#pb-${pipelineId}`);
+  if (!container) return;
+
+  const stageRows = Array.from(container.querySelectorAll('.stage-row'));
+  const ids = stageRows.map(row => Number(row.id.replace('sr-', '')));
+
+  const sourceIndex = ids.indexOf(sourceStageId);
+  const targetIndex = ids.indexOf(targetStageId);
+
+  if (sourceIndex > -1 && targetIndex > -1) {
+    ids.splice(sourceIndex, 1);
+    ids.splice(targetIndex, 0, sourceStageId);
+  }
+
+  try {
+    const r = await fetch(`/api/pipelines/${pipelineId}/stages/reorder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast("Bosqichlar tartibi yangilandi", "success");
+    setTimeout(() => location.reload(), 600);
+  } catch(err) {
+    showToast(err.message || "Xatolik yuz berdi", "error");
+    setTimeout(() => location.reload(), 800);
+  }
+}
+
+// ── MAJBURIY MAYDONLAR (dinamik) ──
+// Ro'yxat serverdagi maydonlar katalogidan yasaladi, shunda ombor moduli
+// yo'q tarifda "Ombor"/"Rang" umuman chiqmaydi va ro'yxat forma bilan
+// hech qachon ayri tushmaydi.
+async function renderMandatoryToggles() {
+  const grid = document.getElementById('mandatoryFieldsGrid');
+  if (!grid) return;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const current = new Set(String(window.__mandatoryFields || '').split(',').map(s => s.trim()).filter(Boolean));
+  const SKIP = new Set(['stageId', 'createdAt']); // avtomatik to'ladigan maydonlar
+  try {
+    const data = await fetch('/api/settings/deal-form').then(r => r.json());
+    const cat = (data && data.catalog) || [];
+    let html = '';
+    for (const g of cat) {
+      for (const f of g.fields) {
+        if (SKIP.has(f.key)) continue;
+        html += `<div style="display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border:1px solid var(--border-subtle); border-radius:16px; background:var(--bg-app);">
+          <div style="font-size:14px; font-weight:600; color:var(--text-primary);">
+            <i class="fas ${esc(f.icon || 'fa-circle')}" style="color:var(--primary); margin-right:8px;"></i> ${esc(f.label)}
+          </div>
+          <label class="ios-switch">
+            <input type="checkbox" data-mf value="${esc(f.key)}" ${current.has(f.key) ? 'checked' : ''}>
+            <span class="ios-slider"></span>
+          </label>
+        </div>`;
+      }
+    }
+    grid.innerHTML = html || '<div style="grid-column:1/-1; color:var(--text-tertiary); font-size:13px;">Maydon topilmadi</div>';
+  } catch (e) {
+    grid.innerHTML = '<div style="grid-column:1/-1; color:var(--danger); font-size:13px;">Maydonlarni yuklab bo\'lmadi</div>';
+  }
+}
+document.addEventListener('DOMContentLoaded', renderMandatoryToggles);
+
+// ── OMBOR SOZLAMALARI ──
+// Faqat ombor moduli bor tarifda ko'rinadi. Config bo'sh bo'lsa standart
+// (Rang / dona / ≤2). Bu faqat ko'rinish — zaxira mantig'iga tegmaydi.
+let _whPresets = {};
+async function loadWarehouseSettings() {
+  const card = document.getElementById('warehouseSettingsCard');
+  if (!card) return;
+  if (window.seloHasModule && !window.seloHasModule('warehouse')) return; // tarifda ombor yo'q
+  try {
+    const d = await fetch('/api/settings/warehouse-config').then(r => r.json());
+    _whPresets = (d && d.presets) || {};
+    const cfg = (d && d.config) || {};
+    const units = (d && d.units) || [];
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const presetSel = document.getElementById('wh-preset');
+    if (presetSel) presetSel.innerHTML = '<option value="">— Qo\'lda sozlash —</option>' +
+      Object.keys(_whPresets).map(k => `<option value="${esc(k)}" ${cfg.preset === k ? 'selected' : ''}>${esc(_whPresets[k].label)}</option>`).join('');
+    const dl = document.getElementById('wh-unit-list');
+    if (dl) dl.innerHTML = units.map(u => `<option value="${esc(u)}"></option>`).join('');
+
+    document.getElementById('wh-unit').value = cfg.unit || 'dona';
+    document.getElementById('wh-variant-enabled').checked = cfg.variantEnabled !== false;
+    document.getElementById('wh-variant-label').value = cfg.variantLabel || 'Rang';
+    document.getElementById('wh-low').value = (cfg.lowStockThreshold != null ? cfg.lowStockThreshold : 2);
+    whVariantToggle();
+    card.style.display = '';
+  } catch (e) { /* jim — ombor sozlamasi ko'rinmaydi */ }
+}
+document.addEventListener('DOMContentLoaded', loadWarehouseSettings);
+
+// Preset tanlansa — variant/nomi/birlikni shu shablonning standartiga qo'yamiz.
+function whApplyPreset() {
+  const key = document.getElementById('wh-preset').value;
+  const p = _whPresets[key];
+  if (!p) return;
+  document.getElementById('wh-variant-enabled').checked = p.variantEnabled !== false;
+  document.getElementById('wh-variant-label').value = p.variantLabel || 'Rang';
+  document.getElementById('wh-unit').value = p.unit || 'dona';
+  whVariantToggle();
+}
+
+function whVariantToggle() {
+  const on = document.getElementById('wh-variant-enabled').checked;
+  const wrap = document.getElementById('wh-variant-label-wrap');
+  if (wrap) wrap.style.opacity = on ? '1' : '0.4';
+  const inp = document.getElementById('wh-variant-label');
+  if (inp) inp.disabled = !on;
+}
+
+async function saveWarehouseConfig() {
+  const body = {
+    preset: document.getElementById('wh-preset').value || undefined,
+    variantEnabled: document.getElementById('wh-variant-enabled').checked,
+    variantLabel: document.getElementById('wh-variant-label').value.trim() || 'Rang',
+    unit: document.getElementById('wh-unit').value.trim() || 'dona',
+    lowStockThreshold: Number(document.getElementById('wh-low').value) || 0,
+  };
+  try {
+    const r = await fetch('/api/settings/warehouse-config', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error();
+    showToast('Ombor sozlamasi saqlandi', 'success');
+  } catch (e) { showToast('Xato', 'error'); }
+}
+
+// ── VALYUTA KURSI (Markaziy bank) ──
+async function loadFxStatus() {
+  const box = document.getElementById('fxStatus');
+  if (!box) return;
+  try {
+    const d = await fetch('/api/settings/currency').then(r => r.json());
+    const parts = Object.entries(d.rates || {}).map(([c, r]) =>
+      '<b>1 ' + escHtml(c) + ' = ' + Number(r.rate).toLocaleString('uz-UZ', { maximumFractionDigits: 2 }) + " so'm</b> <span style=\"color:var(--text-tertiary)\">(" + escHtml(r.date.split('-').reverse().join('.')) + ')</span>');
+    box.innerHTML = '<i class="fas fa-landmark" style="color:var(--brand); margin-right:6px;"></i>Markaziy bank: ' +
+      (parts.length ? parts.join(' · ') : "kurs hali yuklanmagan") +
+      (d.lastError ? ' <span style="color:#EF4444;">— oxirgi urinish muvaffaqiyatsiz, oxirgi ma\'lum kurs ishlatilmoqda</span>' : '') +
+      ' <button type="button" class="btn btn-secondary btn-sm" style="margin-left:6px; padding:2px 10px; font-size:11.5px;" onclick="refreshFx(this)"><i class="fas fa-sync-alt"></i> Yangilash</button>';
+  } catch (e) {
+    box.textContent = "Kursni yuklab bo'lmadi";
+  }
+}
+async function refreshFx(btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/currency/refresh', { method: 'POST' });
+    const d = await r.json().catch(() => ({}));
+    showToast(d.message || (r.ok ? 'Kurs yangilandi' : 'Xato'), r.ok ? 'success' : 'error');
+  } catch (e) { showToast('Xato', 'error'); }
+  loadFxStatus();
+}
+document.addEventListener('DOMContentLoaded', loadFxStatus);
+
+// ── LID SIGNALLARI (taymer chegaralari, Ko'tarmadi limiti) ──
+async function loadDealSignals() {
+  if (!document.getElementById('ds-green')) return;
+  try {
+    const d = await fetch('/api/settings/deal-signals').then(r => r.json());
+    if (!d.config) return;
+    document.getElementById('ds-green').value = d.config.timer.greenMin;
+    document.getElementById('ds-red').value = d.config.timer.redMin;
+    document.getElementById('ds-limit').value = d.config.noAnswer.limit;
+  } catch (e) {}
+}
+async function saveDealSignals() {
+  const config = {
+    timer: { greenMin: Number(document.getElementById('ds-green').value), redMin: Number(document.getElementById('ds-red').value) },
+    noAnswer: { limit: Number(document.getElementById('ds-limit').value) }
+  };
+  try {
+    const r = await fetch('/api/settings/deal-signals', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Xato');
+    showToast('Saqlandi', 'success');
+  } catch (e) { showToast(e.message || 'Xato', 'error'); }
+}
+document.addEventListener('DOMContentLoaded', loadDealSignals);
+
+// ── COMPANY ──
+async function saveCompany() {
+  const companyName = document.getElementById('s-companyName').value.trim();
+  const currency = document.getElementById('s-currency').value;
+  
+  // Majburiy maydonlar — dinamik ro'yxatdagi yoqilgan ptichkalar.
+  const checkedKeys = Array.from(document.querySelectorAll('#mandatoryFieldsGrid input[data-mf]'))
+    .filter(el => el.checked)
+    .map(el => el.value);
+  const mandatoryFields = checkedKeys.join(',');
+
+  try {
+    const r = await fetch('/api/settings/company', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ companyName, currency, mandatoryFields, leadAssignMode: document.getElementById('s-leadAssignMode')?.value || 'none' })
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.message || 'Xato');
+    }
+    // "Ishlangan lead" rejimi — alohida endpoint (Tahlil bo'limiga tegishli)
+    const lamSel = document.getElementById('s-leadAnalyticsMode');
+    if (lamSel) {
+      const r2 = await fetch('/api/dashboard/operator-leads-mode', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: lamSel.value })
+      });
+      if (!r2.ok) { const d = await r2.json().catch(() => ({})); throw new Error(d.message || 'Lead rejimi saqlanmadi'); }
+    }
+    showToast('Saqlandi', 'success');
+    setTimeout(() => location.reload(), 600);
+  } catch(e) { showToast(e.message || 'Xato', 'error'); }
+}
+
+// ── KORXONA LOGOSI ──
+function uploadCompanyLogo(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { showToast('Logo 2 MB dan katta', 'error'); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const r = await fetch('/api/settings/company/logo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileName: file.name, fileData: reader.result })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || 'Yuklanmadi');
+      showToast('Logo saqlandi', 'success');
+      setTimeout(() => location.reload(), 500);
+    } catch (e) { showToast(e.message || 'Xato', 'error'); input.value = ''; }
+  };
+  reader.readAsDataURL(file);
+}
+async function removeCompanyLogo() {
+  if (!confirm('Logotip olib tashlansinmi?')) return;
+  try {
+    const r = await fetch('/api/settings/company/logo', { method: 'DELETE' });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Xato');
+    showToast('Logo olib tashlandi', 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch (e) { showToast(e.message || 'Xato', 'error'); }
+}
+
+// ── USERS ──
+function openUserModal(id, fullName, email, phone, role, isActive) {
+  document.getElementById('u-id').value = id || '';
+  document.getElementById('u-fullName').value = fullName || '';
+  document.getElementById('u-email').value = email || '';
+  document.getElementById('u-phone').value = phone || '';
+  document.getElementById('u-password').value = '';
+  document.getElementById('u-role').value = role || 'manager';
+  document.getElementById('u-isActive').value = (isActive === false) ? 'false' : 'true';
+  
+  const pwHint = document.getElementById('u-password-hint');
+  if (id) {
+    document.querySelector('#userModal h2').textContent = 'Foydalanuvchini tahrirlash';
+    pwHint.textContent = '(faqat o\'zgartirish uchun kiriting)';
+  } else {
+    document.querySelector('#userModal h2').textContent = 'Yangi foydalanuvchi';
+    pwHint.textContent = '(bo\'sh qoldirsangiz avtomatik yaratiladi)';
+  }
+  document.getElementById('userModal').classList.remove('hidden');
+}
+function closeUserModal() { document.getElementById('userModal').classList.add('hidden'); }
+
+// Admin har safar kuchli parol o'ylab topmasin deb — bir tugma bosilganda
+// talablarga (katta harf, raqam, maxsus belgi, 8+ belgi) mos parol yaratiladi.
+function generateUserPassword() {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const special = '!@#$%';
+  const all = upper + lower + digits;
+  const pick = (chars) => chars[Math.floor(Math.random() * chars.length)];
+  let pwd = pick(upper) + pick(digits) + pick(special);
+  for (let i = 0; i < 7; i++) pwd += pick(all);
+  pwd = pwd.split('').sort(() => Math.random() - 0.5).join('');
+  document.getElementById('u-password').value = pwd;
+}
+
+async function saveUser() {
+  const id = document.getElementById('u-id').value;
+  const fullName = document.getElementById('u-fullName').value.trim();
+  const email    = document.getElementById('u-email').value.trim();
+  const phone    = document.getElementById('u-phone').value.trim();
+  const password = document.getElementById('u-password').value;
+  const role     = document.getElementById('u-role').value;
+  const isActive = document.getElementById('u-isActive').value === 'true';
+
+  if (password && password.length < 8) { showToast("Parol kamida 8 belgi bo'lishi kerak", 'error'); return; }
+
+  const body = { fullName, email, phone, role, isActive };
+  if (password) body.password = password;
+
+  const btn = document.getElementById('userSaveBtn');
+  btn.disabled = true;
+  try {
+    const url = id ? '/api/settings/users/' + id : '/api/settings/users';
+    const method = id ? 'PATCH' : 'POST';
+    const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast(id ? "Yangilandi" : "Foydalanuvchi qo'shildi", 'success');
+    closeUserModal();
+    setTimeout(() => location.reload(), 800);
+  } catch(e) { showToast(e.message || 'Xato', 'error'); }
+  finally { btn.disabled = false; }
+}
+async function deleteUser(id) {
+  if (!confirm("Foydalanuvchini o'chirishni tasdiqlaysizmi?")) return;
+  try {
+    const r = await fetch('/api/settings/users/' + id, { method: 'DELETE' });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast("O'chirildi", 'success');
+    setTimeout(() => location.reload(), 800);
+  } catch(e) { showToast(e.message || "O'chirishda xato", 'error'); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TIZIM SALOMATLIGI
+// ═══════════════════════════════════════════════════════════════
+async function loadDiagnostika() {
+  const wrap = document.getElementById('diagNatija');
+  const btn = document.getElementById('diagRunBtn');
+  if (!wrap) return;
+  btn.disabled = true;
+  const asl = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tekshirilmoqda...';
+  wrap.innerHTML = '<div style="padding:20px; color:var(--text-secondary); font-size:13px;">Ma\'lumot bazadan qayta hisoblanmoqda...</div>';
+  try {
+    const d = await (await fetch('/api/diagnostika')).json();
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const belgi = h => h === 'ok' ? 'fa-circle-check' : h === 'xato' ? 'fa-circle-xmark' : 'fa-triangle-exclamation';
+
+    const umumiyMatn = d.umumiy === 'ok' ? 'Hammasi joyida'
+      : d.umumiy === 'xato' ? d.hisob.xato + ' ta muammo topildi'
+      : d.hisob.ogohlantirish + ' ta eslatma bor';
+    const umumiyIzoh = d.umumiy === 'ok'
+      ? 'Tahlil raqamlari bazaga to\'liq mos, ma\'lumotda buzilish yo\'q'
+      : 'Quyida qaysi ko\'rsatkichda muammo borligi ko\'rsatilgan';
+
+    const qator = x => '<div class="diag-qator ' + x.holat + '">' +
+      '<div class="belgi"><i class="fas ' + belgi(x.holat) + '"></i></div><div>' +
+      '<div class="diag-sarlavha">' + esc(x.sarlavha) + '</div>' +
+      (x.izoh ? '<div class="diag-izoh">' + esc(x.izoh) + '</div>' : '') +
+      (Array.isArray(x.tafsilot) && x.tafsilot.length
+        ? '<div class="diag-izoh" style="opacity:.8;">' + esc(x.tafsilot.join(', ')) + '</div>' : '') +
+      '</div></div>';
+
+    wrap.innerHTML =
+      '<div class="diag-umumiy ' + d.umumiy + '"><i class="fas ' + belgi(d.umumiy) + '"></i>' +
+        '<div><div class="diag-umumiy-matn">' + umumiyMatn + '</div>' +
+        '<div class="diag-umumiy-izoh">' + umumiyIzoh + ' · ' + d.tekshiruvVaqti + ' ms</div></div></div>' +
+
+      '<div class="diag-kartalar">' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Tarif</div><div class="diag-karta-qiymat">' + esc(d.tarif) + '</div></div>' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Baza</div><div class="diag-karta-qiymat" style="color:' +
+          (d.baza.ulangan ? '#10B981' : '#EF4444') + '">' + (d.baza.ulangan ? d.baza.javobVaqti + ' ms' : 'ulanmagan') + '</div></div>' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Sdelka</div><div class="diag-karta-qiymat">' + d.hajm.sdelka + '</div></div>' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Mijoz</div><div class="diag-karta-qiymat">' + d.hajm.mijoz + '</div></div>' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Xato (24 soat)</div><div class="diag-karta-qiymat" style="color:' +
+          (d.xatolar.kun ? '#EF4444' : '#10B981') + '">' + d.xatolar.kun + '</div></div>' +
+        '<div class="diag-karta"><div class="diag-karta-nom">Ishlash vaqti</div><div class="diag-karta-qiymat">' +
+          Math.floor(d.tizim.ishlashVaqti / 60) + ' daq</div></div>' +
+      '</div>' +
+
+      '<div class="diag-guruh"><div class="diag-guruh-nom">Moliyaviy hisob</div>' + d.moliya.map(qator).join('') + '</div>' +
+      '<div class="diag-guruh"><div class="diag-guruh-nom">Ma\'lumot yaxlitligi</div>' + d.malumot.map(qator).join('') + '</div>' +
+
+      (d.xatolar.engKopUchraydigan && d.xatolar.engKopUchraydigan.length
+        ? '<div class="diag-guruh"><div class="diag-guruh-nom">Oxirgi 7 kunda eng ko\'p xato bergan yo\'llar</div>' +
+          d.xatolar.engKopUchraydigan.map(x =>
+            '<div class="diag-qator ogohlantirish"><div class="belgi"><i class="fas fa-bug"></i></div><div>' +
+            '<div class="diag-sarlavha">' + esc(x.path) + '</div>' +
+            '<div class="diag-izoh">' + x.soni + ' marta</div></div></div>').join('') + '</div>'
+        : '');
+  } catch (e) {
+    wrap.innerHTML = '<div class="empty-state" style="padding:24px"><h3>Tekshirib bo\'lmadi</h3>' +
+      '<p style="font-size:13px; color:var(--text-secondary);">' + escHtml(e.message || '') + '</p></div>';
+  } finally { btn.disabled = false; btn.innerHTML = asl; }
+}
+
+async function diagTuzat() {
+  if (!confirm('Avtomatik tuzatish ishga tushsinmi?\n\nFaqat aniq va xavfsiz amallar bajariladi: bosqich belgilarini tiklash, manfiy qarzni nolga tenglashtirish, ortiqcha to\'lovni summaga moslashtirish. Ma\'lumot o\'chirilmaydi.')) return;
+  const btn = document.getElementById('diagFixBtn');
+  btn.disabled = true;
+  const asl = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tuzatilmoqda...';
+  try {
+    const r = await fetch('/api/diagnostika/tuzat', { method: 'POST' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.message || 'Xato');
+    showToast(j.message, 'success');
+    if (j.bajarildi && j.bajarildi.length) {
+      showToast(j.bajarildi.join('; '), 'info', 8000);
+    }
+    await loadDiagnostika();
+  } catch (e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; btn.innerHTML = asl; }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RUXSATLAR PANELI
+// Katalog serverdan olinadi — u TARIFga qarab filtrlanadi, shuning uchun
+// bu yerda modullar ro'yxati qattiq yozilmaydi.
+// ═══════════════════════════════════════════════════════════════
+let _permKatalog = null, _permXodimlar = [];
+
+async function loadPermissions() {
+  const wrap = document.getElementById('permAccordion');
+  if (!wrap) return;
+  try {
+    const [kat, xod] = await Promise.all([
+      fetch('/api/settings/permissions-catalog').then(r => r.json()),
+      fetch('/api/settings/permissions').then(r => r.json())
+    ]);
+    _permKatalog = kat; _permXodimlar = Array.isArray(xod) ? xod : [];
+    const lbl = document.getElementById('permEditionLabel');
+    if (lbl && window.SELO_EDITION_LABEL) lbl.textContent = window.SELO_EDITION_LABEL + ' tarifi';
+    renderPermissions();
+  } catch (e) {
+    wrap.innerHTML = '<div class="empty-state" style="padding:24px"><h3>Ruxsatlarni yuklab bo\'lmadi</h3></div>';
+  }
+}
+
+function renderPermissions() {
+  const wrap = document.getElementById('permAccordion');
+  const actions = document.getElementById('permActions');
+  if (!_permXodimlar.length) {
+    wrap.innerHTML = '<div class="empty-state" style="padding:24px"><h3>Xodim yo\'q</h3>' +
+      '<p style="font-size:13px; color:var(--text-secondary);">Ruxsatlarni sozlash uchun avval "Jamoa va rollar" bo\'limida Manager yoki Operator rolida xodim qo\'shing.</p></div>';
+    actions.style.display = 'none';
+    return;
+  }
+  actions.style.display = 'flex';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+  wrap.innerHTML = _permXodimlar.map(u => {
+    const nom = u.fullName || u.email || ('#' + u.id);
+    const sec = new Set(u.sections || []);
+    const act = new Set(u.actions || []);
+    const modullar = _permKatalog.modules.map(m => {
+      // Bo'limi yopiq bo'lsa, ichidagi amallar ham o'chirilgan ko'rinadi.
+      const bolimYoq = m.grantableSection && !sec.has(m.module);
+      const amallar = m.actions.map(a => `
+        <label class="perm-act">
+          <input type="checkbox" class="perm-action" data-user="${esc(u.id)}" data-key="${esc(a.key)}"
+                 ${act.has(a.key) ? 'checked' : ''} ${bolimYoq ? 'disabled' : ''}>
+          <span>${esc(a.label)}</span>
+        </label>`).join('');
+      const kalit = m.grantableSection ? `
+        <label class="perm-switch" title="Bo'limning o'ziga kirish">
+          <input type="checkbox" class="perm-section" data-user="${esc(u.id)}" data-module="${esc(m.module)}" ${sec.has(m.module) ? 'checked' : ''}>
+          <span>Bo'limga kirish</span>
+        </label>` : '<span class="perm-count" style="font-size:11.5px;">Doim ochiq</span>';
+      return `
+        <div class="perm-mod" data-module="${esc(m.module)}">
+          <div class="perm-mod-head">
+            <i class="fa${m.icon.startsWith('fa-i') || m.module === 'instagram' || m.module === 'telegram' || m.module === 'trello' ? 'b' : 's'} ${esc(m.icon)}" style="color:var(--accent); width:16px;"></i>
+            <span class="perm-mod-title">${esc(m.label)}</span>
+            ${kalit}
+          </div>
+          <div class="perm-mod-actions">${amallar}</div>
+          ${bolimYoq ? '<div class="perm-hint"><i class="fas fa-lock"></i> Bo\'limga kirish yopiq — ichidagi amallar ham ishlamaydi.</div>' : ''}
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="perm-user" data-user-id="${u.id}">
+        <div class="perm-user-head" onclick="this.parentElement.classList.toggle('open')">
+          <i class="fas fa-chevron-right perm-caret"></i>
+          <div class="perm-avatar">${esc(nom.charAt(0).toUpperCase())}</div>
+          <div>
+            <div class="perm-user-name">${esc(nom)}</div>
+            <div class="perm-user-meta">${esc(u.email || '')}</div>
+          </div>
+          <span class="perm-role ${esc(u.role)}">${u.role === 'manager' ? 'Manager' : 'Operator'}</span>
+          <span class="perm-count" data-count-for="${u.id}"></span>
+        </div>
+        <div class="perm-body">
+          ${u.cheklanmagan ? '<div class="perm-hint" style="padding:10px 0 0; color:var(--warning,#F59E0B);"><i class="fas fa-exclamation-triangle"></i> Bu xodimga hali cheklov qo\'yilmagan — hozircha to\'liq huquqqa ega. Saqlaganingizdan keyin faqat belgilanganlari qoladi.</div>' : ''}
+          ${modullar}
+        </div>
+      </div>`;
+  }).join('');
+
+  // Bo'lim kaliti o'chirilganda ichidagi amallarni ham bloklaymiz
+  wrap.querySelectorAll('.perm-section').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const mod = cb.closest('.perm-mod');
+      mod.querySelectorAll('.perm-action').forEach(a => {
+        a.disabled = !cb.checked;
+        if (!cb.checked) a.checked = false;
+      });
+      const hint = mod.querySelector('.perm-hint');
+      if (hint) hint.style.display = cb.checked ? 'none' : '';
+      yangilaSanoq();
+    });
+  });
+  wrap.querySelectorAll('.perm-action').forEach(cb => cb.addEventListener('change', yangilaSanoq));
+  yangilaSanoq();
+}
+
+function yangilaSanoq() {
+  document.querySelectorAll('.perm-user').forEach(row => {
+    const id = row.dataset.userId;
+    const n = row.querySelectorAll('.perm-action:checked').length;
+    const b = row.querySelectorAll('.perm-section:checked').length;
+    const el = row.querySelector('[data-count-for="' + id + '"]');
+    if (el) el.textContent = b + ' bo\'lim · ' + n + ' amal';
+  });
+}
+
+async function savePermissions() {
+  const users = {};
+  document.querySelectorAll('.perm-user').forEach(row => {
+    const id = row.dataset.userId;
+    users[id] = {
+      sections: Array.from(row.querySelectorAll('.perm-section:checked')).map(b => b.dataset.module),
+      // O'chirilgan (disabled) belgilar hisobga olinmaydi — bo'limi yopiq
+      // modulning amallari saqlanmasligi kerak.
+      actions: Array.from(row.querySelectorAll('.perm-action:checked:not(:disabled)')).map(b => b.dataset.key)
+    };
+  });
+
+  const btn = document.getElementById('permSaveBtn');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/permissions', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users })
+    });
+    if (!r.ok) throw new Error((await r.json()).message);
+    showToast('Ruxsatlar saqlandi', 'success');
+    await loadPermissions();
+  } catch (e) {
+    showToast(e.message || 'Xato', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', loadPermissions);
+
+// ── URL hash → tab (onboarding havolalari: /settings#company, /settings#users) ──
+document.addEventListener('DOMContentLoaded', () => {
+  try { localStorage.removeItem('crm-lang'); } catch (e) {}
+  const hash = (location.hash || '').replace('#', '');
+  if (hash) {
+    const tab = document.querySelector('.settings-tab[data-tab="' + hash + '"]');
+    if (tab) switchTab(hash, tab);
+  }
+});
+// Sahifa ichidagi havola faqat hash'ni o'zgartirsa ham (masalan, Tahlildan /settings#data) bo'lim almashsin
+window.addEventListener('hashchange', () => {
+  const hash = (location.hash || '').replace('#', '');
+  const tab = hash && document.querySelector('.settings-tab[data-tab="' + hash + '"]');
+  if (tab && !tab.classList.contains('active')) switchTab(hash, tab);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+</script>
+<%- include('../layouts/footer') %>

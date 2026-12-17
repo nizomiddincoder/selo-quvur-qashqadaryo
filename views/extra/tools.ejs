@@ -1,0 +1,439 @@
+<%- include('../layouts/header', { title: 'Tezkor Enterprise Hub', activePage: 'extra-tools', user: user }) %>
+
+<div class="page-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:16px;">
+  <div>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h1 class="page-title" style="font-size:24px; font-weight:800; color:var(--text-primary); margin:0;">
+        <i class="fas fa-rocket" style="color:#0052FF;"></i> Tezkor Enterprise Hub
+      </h1>
+      <span class="badge" style="background:rgba(239,68,68,0.12); color:#EF4444; border:1px solid rgba(239,68,68,0.25); font-size:11px; font-weight:700; padding:4px 8px;">
+        <i class="fas fa-lock" style="font-size:10px; margin-right:4px;"></i> FAQAT ADMINLAR UCHUN
+      </span>
+    </div>
+    <p style="font-size:13px; color:var(--text-secondary); margin-top:6px;">
+      Menejerlar harakat jurnali, leadlarni avto-bo'lish, savdo prognozi, avto-xabarlar va rollar ruxsatini boshqarish
+    </p>
+  </div>
+
+  <div style="display:flex; gap:10px;">
+    <button class="btn btn-secondary" onclick="refreshCurrentTab()" type="button" style="border-radius:8px; font-weight:600;">
+      <i class="fas fa-sync-alt"></i> Yangilash
+    </button>
+  </div>
+</div>
+
+<!-- ── SENIOR SAAS PILL TAB NAVIGATION BAR ── -->
+<div class="tools-tab-bar" style="display:flex; gap:10px; border-bottom:1px solid var(--border); margin-bottom:24px; padding-bottom:14px; overflow-x:auto;">
+  <button class="tools-tab-btn active" onclick="switchToolsTab('audit')" id="tab-btn-audit">
+    <i class="fas fa-history" style="color:#6366F1;"></i> Audit Log Jurnali
+  </button>
+  <button class="tools-tab-btn" onclick="switchToolsTab('roundrobin')" id="tab-btn-roundrobin">
+    <i class="fas fa-random" style="color:#10B981;"></i> Lead Avto-Bo'lish
+  </button>
+  <button class="tools-tab-btn" onclick="switchToolsTab('forecast')" id="tab-btn-forecast">
+    <i class="fas fa-chart-pie" style="color:#F59E0B;"></i> Savdo Prognozi & Conversion
+  </button>
+  <button class="tools-tab-btn" onclick="switchToolsTab('cleanup')" id="tab-btn-cleanup">
+    <i class="fas fa-trash-alt" style="color:#EF4444;"></i> Bazani Tozalash
+  </button>
+</div>
+
+<!-- ── TAB 1: AUDIT LOG VIEWER ── -->
+<div class="tools-tab-content active" id="tab-content-audit">
+  <div class="card" style="padding:24px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border); box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+      <div style="display:flex; gap:12px; flex:1; min-width:300px;">
+        <div style="position:relative; flex:1;">
+          <i class="fas fa-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-tertiary); font-size:13px;"></i>
+          <input type="text" id="auditSearchInput" class="form-control" placeholder="Xodim ismi, harakat yoki ID bo'yicha qidiruv..." onkeyup="loadAuditLogs(1)" style="padding-left:36px; border-radius:8px;">
+        </div>
+        <select id="auditUserFilter" class="form-control" onchange="loadAuditLogs(1)" style="width:200px; border-radius:8px;">
+          <option value="">Barcha xodimlar</option>
+        </select>
+      </div>
+      <div style="font-size:12.5px; color:var(--text-secondary); font-weight:600;" id="auditTotalText">Jami: 0 ta yozuv</div>
+    </div>
+
+    <div class="table-responsive" style="border-radius:8px; border:1px solid var(--border); overflow:hidden;">
+      <table class="table" style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr style="background:var(--bg-surface-hover);">
+            <th style="padding:12px 16px; font-size:12px; font-weight:700; color:var(--text-secondary);">Vaqt</th>
+            <th style="padding:12px 16px; font-size:12px; font-weight:700; color:var(--text-secondary);">Xodim</th>
+            <th style="padding:12px 16px; font-size:12px; font-weight:700; color:var(--text-secondary);">Amal / Hodisa</th>
+            <th style="padding:12px 16px; font-size:12px; font-weight:700; color:var(--text-secondary);">Tafsilotlar</th>
+            <th style="padding:12px 16px; font-size:12px; font-weight:700; color:var(--text-secondary);">Sdelka</th>
+          </tr>
+        </thead>
+        <tbody id="auditLogsTbody">
+          <tr><td colspan="5" style="text-align:center; padding:40px; color:var(--text-tertiary);">Yuklanmoqda...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── TAB 2: ROUND ROBIN LEAD AUTO-DISTRIBUTION ── -->
+<div class="tools-tab-content" id="tab-content-roundrobin">
+  <div class="card" style="padding:28px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border); max-width:850px; box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:20px;">
+      <div>
+        <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">🎯 Leadlarni Avtomatik Menejerlarga Teng Bo'lish</h3>
+        <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">Yangi kelgan leadlarni (Instagram, Telegram, Target) navbati bilan sotuv menejerlariga avto-biriktiradi</p>
+      </div>
+      <label class="switch-container" style="display:flex; align-items:center; gap:10px; cursor:pointer; background:var(--bg-surface-hover); padding:8px 14px; border-radius:30px; border:1px solid var(--border);">
+        <input type="checkbox" id="rrToggleSwitch" onchange="saveRoundRobinConfig()" style="width:20px; height:20px; cursor:pointer;">
+        <span style="font-weight:800; font-size:13px; color:#10B981;" id="rrStatusText">FAOL</span>
+      </label>
+    </div>
+
+    <h4 style="font-size:14px; font-weight:700; margin-bottom:6px; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+      <i class="fas fa-users" style="color:#0052FF;"></i> Navbatdagi xodimlar:
+    </h4>
+    <p style="font-size:12.5px; color:var(--text-tertiary); margin:0 0 14px 0;">Barcha faol menejer va operatorlar navbatda qatnashadi. Xodimni navbatdan chiqarish — Sozlamalar → Xodimlar → "Nofaol". Bu sozlama Sozlamalar → Kompaniya → "Lead taqsimlash" bilan bir xil (round_robin).</p>
+    <div id="rrManagersList" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; margin-bottom:28px;">
+      <!-- Filled dynamically -->
+    </div>
+
+    <button class="btn btn-primary" onclick="saveRoundRobinConfig()" type="button" style="padding:12px 24px; font-weight:700; border-radius:8px;">
+      <i class="fas fa-save" style="margin-right:6px;"></i> Sozlamalarni Saqlash
+    </button>
+  </div>
+</div>
+
+<!-- ── TAB 3: SALES FORECASTING & CONVERSION ── -->
+<div class="tools-tab-content" id="tab-content-forecast">
+  <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:18px; margin-bottom:24px;">
+    <div class="card" style="padding:22px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border); border-top:4px solid #10B981; box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+      <div style="font-size:12px; color:var(--text-tertiary); font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">UMUMIY CONVERSION RATE</div>
+      <div style="font-size:36px; font-weight:800; color:#10B981; margin-top:8px;" id="metricConversionRate">0%</div>
+      <div style="font-size:12.5px; color:var(--text-secondary); margin-top:6px;">Yutib olingan sdelkalar ulushi</div>
+    </div>
+    <div class="card" style="padding:22px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border); border-top:4px solid #0052FF; box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+      <div style="font-size:12px; color:var(--text-tertiary); font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">30 KUNLIK SAVDO PROGNOZI</div>
+      <div style="font-size:32px; font-weight:800; color:#0052FF; margin-top:8px;" id="metricForecast30">0 UZS</div>
+      <div style="font-size:12.5px; color:var(--text-secondary); margin-top:6px;">Nasiya to'lovlar + jarayondagi sdelkalar</div>
+    </div>
+    <div class="card" style="padding:22px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border); border-top:4px solid #F59E0B; box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+      <div style="font-size:12px; color:var(--text-tertiary); font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">KUTILAYOTGAN NASIYA TUSHUMI</div>
+      <div style="font-size:32px; font-weight:800; color:#F59E0B; margin-top:8px;" id="metricPendingNasiya">0 UZS</div>
+      <div style="font-size:12.5px; color:var(--text-secondary); margin-top:6px;">Kutib turgan nasiya grafiklari</div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:28px; background:var(--bg-surface); border-radius:12px; border:1px solid var(--border); box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+    <h3 style="font-size:18px; font-weight:800; margin-bottom:20px; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+      <i class="fas fa-filter" style="color:#0052FF;"></i> Voronka Bosqichlari Bo'yicha Conversion Funnel (Drop-off %)
+    </h3>
+    <div id="funnelStagesList" style="display:flex; flex-direction:column; gap:16px;">
+      <!-- Filled dynamically -->
+    </div>
+  </div>
+</div>
+
+<!-- ── TAB 6: DATABASE CLEANUP ── -->
+<div class="tools-tab-content" id="tab-content-cleanup">
+  <div class="card" style="padding:28px; border-radius:12px; background:var(--bg-surface); border:1px solid var(--border); max-width:850px; box-shadow:0 2px 12px rgba(0,0,0,0.04);">
+    <div style="margin-bottom:24px; border-bottom:1px solid var(--border); padding-bottom:20px;">
+      <h3 style="font-size:18px; font-weight:800; color:var(--text-primary); margin:0;">🗑️ Tizim Ma'lumotlarini Tozalash (Arxivlash)</h3>
+      <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">Eski yopilgan (yutilgan/yutqazilgan) sdelkalar va faol bo'lmagan mijozlarni o'chirib, CRM ishlashini tezlashtirish</p>
+    </div>
+
+    <div style="background:rgba(239,68,68,0.06); border:1px solid rgba(239,68,68,0.15); border-radius:8px; padding:16px; margin-bottom:24px; color:#EF4444; font-size:13px; font-weight:600; display:flex; gap:12px; align-items:center;">
+      <i class="fas fa-exclamation-triangle" style="font-size:24px; flex-shrink:0;"></i>
+      <div>
+        <strong>DIQQAT:</strong> Tizimni tozalashdan avval <strong>Eksport (Hisobot)</strong> qismidan barcha sdelkalar va mijozlar arxivini yuklab olishingiz tavsiya etiladi. Ushbu amal faqat belgilangan sanadan oldingi <strong>yopilgan</strong> sdelkalarni (Yutildi / Yo'qotildi) va <strong>faol bo'lmagan</strong> (hech qanday sdelkasi va qarzi yo'q) mijozlarni o'chiradi. Hozirgi jarayondagi faol sdelkalar va qarzi bor mijozlar bazada to'liq saqlanib qolinadi!
+      </div>
+    </div>
+
+    <div style="display:flex; align-items:flex-end; gap:16px; margin-bottom:28px; flex-wrap:wrap;">
+      <div class="form-group" style="margin-bottom:0; flex:1; min-width:200px;">
+        <label class="form-label" style="font-weight:700;">Chegara Sanasi (Shu sanadan oldingilar o'chadi)</label>
+        <input type="date" id="cleanupThresholdDate" class="form-control" style="border-radius:8px;">
+      </div>
+      <button class="btn btn-secondary" onclick="checkCleanupStats()" type="button" style="border-radius:8px; font-weight:700; height:38px;">
+        <i class="fas fa-calculator"></i> Hisoblash & Ko'rish
+      </button>
+    </div>
+
+    <!-- Stats Cards -->
+    <div id="cleanupStatsContainer" style="display:none; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:28px;">
+      <div style="background:var(--bg-surface-hover); padding:20px; border-radius:10px; border:1px solid var(--border); text-align:center;">
+        <div style="font-size:12px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">O'chiriladigan Sdelkalar</div>
+        <div style="font-size:32px; font-weight:800; color:#EF4444; margin-top:8px;" id="cleanupDealsCount">0</div>
+        <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:6px;" id="cleanupDealsTotal">Jami sdelkalardan</div>
+      </div>
+      <div style="background:var(--bg-surface-hover); padding:20px; border-radius:10px; border:1px solid var(--border); text-align:center;">
+        <div style="font-size:12px; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">O'chiriladigan Mijozlar</div>
+        <div style="font-size:32px; font-weight:800; color:#EF4444; margin-top:8px;" id="cleanupClientsCount">0</div>
+        <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:6px;" id="cleanupClientsTotal">Jami kontaktlardan</div>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end;">
+      <button class="btn btn-danger" id="btnExecuteCleanup" onclick="executeDatabaseCleanup()" disabled type="button" style="border-radius:8px; font-weight:700; background:#EF4444; border-color:#EF4444;">
+        <i class="fas fa-trash-alt"></i> Tanlangan Ma'lumotlarni Butunlay O'chirish
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+.tools-tab-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  padding: 10px 18px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+.tools-tab-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-tertiary);
+  transform: translateY(-1px);
+}
+.tools-tab-btn.active {
+  background: #0052FF;
+  color: #ffffff;
+  border-color: #0052FF;
+  box-shadow: 0 4px 12px rgba(0,82,255,0.3);
+}
+.tools-tab-btn.active i {
+  color: #ffffff !important;
+}
+.tools-tab-content {
+  display: none;
+}
+.tools-tab-content.active {
+  display: block;
+}
+</style>
+
+<script>
+let currentActiveTab = 'audit';
+
+function switchToolsTab(tabName) {
+  currentActiveTab = tabName;
+  document.querySelectorAll('.tools-tab-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tools-tab-content').forEach(content => content.classList.remove('active'));
+
+  document.getElementById('tab-btn-' + tabName)?.classList.add('active');
+  document.getElementById('tab-content-' + tabName)?.classList.add('active');
+
+  refreshCurrentTab();
+}
+
+function refreshCurrentTab() {
+  if (currentActiveTab === 'audit') loadAuditLogs(1);
+  if (currentActiveTab === 'roundrobin') loadRoundRobinConfig();
+  if (currentActiveTab === 'forecast') loadSalesForecast();
+  if (currentActiveTab === 'cleanup') initCleanupTab();
+}
+
+async function loadAuditLogs(page = 1) {
+  try {
+    const q = document.getElementById('auditSearchInput')?.value || '';
+    const userId = document.getElementById('auditUserFilter')?.value || '';
+    const res = await fetch(`/api/tools/audit-logs?page=${page}&q=${encodeURIComponent(q)}&userId=${userId}`);
+    const data = await res.json();
+
+    const tbody = document.getElementById('auditLogsTbody');
+    const totalText = document.getElementById('auditTotalText');
+    if (totalText && data.pagination) {
+      totalText.textContent = `Jami: ${data.pagination.total} ta yozuv`;
+    }
+
+    if (!data.logs || data.logs.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:40px; color:var(--text-tertiary);">Audit yozuvlari topilmadi</td></tr>`;
+      return;
+    }
+
+    const userSelect = document.getElementById('auditUserFilter');
+    if (userSelect && userSelect.options.length <= 1 && data.users) {
+      data.users.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = u.fullName || u.email;
+        userSelect.appendChild(opt);
+      });
+    }
+
+    tbody.innerHTML = data.logs.map(log => {
+      const timeStr = new Date(log.createdAt).toLocaleString('uz-UZ');
+      const userName = log.user ? log.user.fullName : 'Tizim';
+      
+      let badgeStyle = 'background:rgba(0,82,255,0.12); color:#0052FF; border:1px solid rgba(0,82,255,0.25);';
+      if (log.action.includes('LOGIN') || log.action.includes('REGISTER')) {
+        badgeStyle = 'background:rgba(16,185,129,0.12); color:#10B981; border:1px solid rgba(16,185,129,0.25);';
+      } else if (log.action.includes('DELETE') || log.action.includes('BLOCKED')) {
+        badgeStyle = 'background:rgba(239,68,68,0.12); color:#EF4444; border:1px solid rgba(239,68,68,0.25);';
+      }
+
+      return `
+        <tr style="border-bottom:1px solid var(--border);">
+          <td style="font-size:12px; color:var(--text-tertiary); font-weight:500; padding:12px 16px;">${timeStr}</td>
+          <td style="font-weight:700; color:var(--text-primary); padding:12px 16px;">${escHtml(userName)}</td>
+          <td style="padding:12px 16px;"><span class="badge" style="${badgeStyle}">${escHtml(log.action)}</span></td>
+          <td style="font-size:12.5px; padding:12px 16px;">${escHtml(log.details || '')}</td>
+          <td style="padding:12px 16px;">${log.deal ? `<a href="/deals?dealId=${Number(log.deal.id)}" style="color:#0052FF; font-weight:600; text-decoration:none;">#${Number(log.deal.id)} - ${escHtml(log.deal.productName)}</a>` : '-'}</td>
+        </tr>
+      `;
+    }).join('');
+  } catch(e) {
+    console.error('Audit log error:', e);
+  }
+}
+
+async function loadRoundRobinConfig() {
+  try {
+    const res = await fetch('/api/tools/round-robin');
+    const data = await res.json();
+
+    document.getElementById('rrToggleSwitch').checked = data.config.enabled;
+    const statusText = document.getElementById('rrStatusText');
+    statusText.textContent = data.config.enabled ? 'FAOL' : 'O\'CHIQ';
+    statusText.style.color = data.config.enabled ? '#10B981' : '#EF4444';
+
+    const container = document.getElementById('rrManagersList');
+    container.innerHTML = data.managers.length ? data.managers.map(m => `
+        <div style="display:flex; align-items:center; gap:12px; padding:14px; background:var(--bg-surface-hover); border:1px solid var(--border); border-radius:10px;">
+          <i class="fas fa-user-check" style="color:#10B981;"></i>
+          <div>
+            <div style="font-size:13.5px; font-weight:700; color:var(--text-primary);">${escHtml(m.fullName || m.email)}</div>
+            <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:2px;">${m.role === 'operator' ? 'Operator' : m.role === 'admin' ? 'Administrator' : 'Menejer'}</div>
+          </div>
+        </div>`).join('')
+      : '<div style="color:var(--text-tertiary); font-size:13px;">Faol menejer yoki operator yo\'q — lead avtomatik biriktirilmaydi.</div>';
+  } catch(e) {}
+}
+
+async function saveRoundRobinConfig() {
+  try {
+    const enabled = document.getElementById('rrToggleSwitch').checked;
+    const statusText = document.getElementById('rrStatusText');
+    statusText.textContent = enabled ? 'FAOL' : 'O\'CHIQ';
+    statusText.style.color = enabled ? '#10B981' : '#EF4444';
+
+    const res = await fetch('/api/tools/round-robin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { if (window.showToast) showToast(data.message || 'Saqlanmadi', 'error'); return; }
+    if (window.showToast) showToast(enabled ? 'Leadlar navbat bilan avtomatik biriktiriladi' : 'Avtomatik biriktirish o\'chirildi');
+  } catch(e) { if (window.showToast) showToast('Saqlanmadi', 'error'); }
+}
+
+async function loadSalesForecast() {
+  try {
+    const res = await fetch('/api/tools/sales-forecast');
+    const data = await res.json();
+
+    document.getElementById('metricConversionRate').textContent = data.overallConversionRate + '%';
+    document.getElementById('metricForecast30').textContent = Number(data.metrics.forecast30Days || 0).toLocaleString('uz-UZ') + ' UZS';
+    document.getElementById('metricPendingNasiya').textContent = Number(data.metrics.pendingInstallmentsAmount || 0).toLocaleString('uz-UZ') + ' UZS';
+
+    const container = document.getElementById('funnelStagesList');
+    container.innerHTML = data.stageFunnel.map(st => `
+      <div style="background:var(--bg-surface-hover); padding:14px; border-radius:10px; border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; font-size:13.5px; font-weight:700; margin-bottom:8px;">
+          <span><span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:${safeColor(st.color)}; margin-right:8px;"></span> ${escHtml(st.name)}</span>
+          <span style="color:#0052FF;">${Number(st.count) || 0} ta sdelka (${Number(st.percentage) || 0}%)</span>
+        </div>
+        <div style="width:100%; height:12px; background:var(--bg-primary); border-radius:6px; overflow:hidden; border:1px solid var(--border);">
+          <div style="width:${Number(st.percentage) || 0}%; height:100%; background:${safeColor(st.color)}; border-radius:6px; transition:width 0.5s ease;"></div>
+        </div>
+      </div>
+    `).join('');
+  } catch(e) {}
+}
+
+async function checkCleanupStats() {
+  const dateVal = document.getElementById('cleanupThresholdDate').value;
+  if (!dateVal) {
+    alert("Iltimos, chegara sanasini tanlang!");
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/tools/cleanup-stats?date=${dateVal}`);
+    const data = await res.json();
+    if (res.status >= 400) throw new Error(data.error || 'Server xatosi');
+
+    document.getElementById('cleanupDealsCount').textContent = data.deals.toDelete;
+    document.getElementById('cleanupDealsTotal').textContent = `Jami ${data.deals.totalBeforeDate} tadan (Faol: ${data.deals.activeBeforeDate} ta)`;
+    
+    document.getElementById('cleanupClientsCount').textContent = data.clients.toDelete;
+    document.getElementById('cleanupClientsTotal').textContent = `Jami ${data.clients.totalBeforeDate} tadan (Faol/Qarzdor: ${data.clients.activeOrWithDebtBeforeDate} ta)`;
+
+    document.getElementById('cleanupStatsContainer').style.display = 'grid';
+    
+    const btn = document.getElementById('btnExecuteCleanup');
+    if (btn) {
+      btn.disabled = false;
+    }
+  } catch(e) {
+    alert('Xatolik: ' + e.message);
+  }
+}
+
+async function executeDatabaseCleanup() {
+  const dateVal = document.getElementById('cleanupThresholdDate').value;
+  if (!dateVal) return;
+
+  const dealsCount = document.getElementById('cleanupDealsCount').textContent;
+  const clientsCount = document.getElementById('cleanupClientsCount').textContent;
+
+  if (Number(dealsCount) === 0 && Number(clientsCount) === 0) {
+    alert("O'chiriladigan ma'lumotlar mavjud emas!");
+    return;
+  }
+
+  const msg = `DIQQAT!\n\nTanlangan sanagacha (${dateVal}) bo'lgan:\n` +
+              `- ${dealsCount} ta yopilgan sdelka va ularning barcha vazifalari/tarixi\n` +
+              `- ${clientsCount} ta faol bo'lmagan (hech qanday sdelkasi va qarzi yo'q) mijozlar\n\n` +
+              `butunlay o'chiriladi. Ushbu amalni ortga qaytarib bo'lmaydi!\n\n` +
+              `Tasdiqlash uchun OK tugmasini bosing.`;
+
+  if (!confirm(msg)) return;
+
+  const btn = document.getElementById('btnExecuteCleanup');
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/tools/cleanup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: dateVal })
+    });
+    const data = await res.json();
+    if (res.status >= 400) throw new Error(data.error || 'Server xatosi');
+
+    if (window.showToast) {
+      showToast(data.message, 'success');
+    } else {
+      alert(data.message);
+    }
+    
+    document.getElementById('cleanupStatsContainer').style.display = 'none';
+    if (btn) btn.disabled = true;
+  } catch(e) {
+    alert('Xatolik: ' + e.message);
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadAuditLogs(1);
+});
+</script>
+
+<%- include('../layouts/footer') %>

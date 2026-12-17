@@ -1,0 +1,448 @@
+<%#
+  Sozlamalar → "Tahlil sahifasi": vidjetlar muharriri.
+  Kichik tablar: Raqamli kartalar · Bo'limlar · Lead manbalari · Lead bosqichlari.
+  Saqlash: har bir xodim O'ZI uchun (User.dashboardLayout); admin xohlasa
+  butun kompaniya standarti (CompanySettings.dashboardLayout).
+  Ro'yxat va qo'llash: views/partials/dashboardWidgets.ejs
+  Server: GET/PATCH/DELETE /api/settings/dashboard-layout (services/dashboardLayout.js)
+%>
+<%- include('../partials/dashboardWidgets') %>
+<style>
+/* Vidjet qatori */
+.dwm-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle, var(--border)); }
+.dwm-row:last-child { border-bottom: 0; }
+.dwm-row.dragging { opacity: .4; }
+.dwm-row.off .dwm-cbtn, .dwm-row.off .stk-name, .dwm-row.off .stk-ic { opacity: .45; }
+.dwm-handle { width: 24px; height: 32px; border: 0; background: transparent; color: var(--text-tertiary); cursor: grab; border-radius: 7px; flex-shrink: 0; }
+.dwm-handle:hover { color: var(--text-primary); background: var(--bg-secondary); }
+.dwm-cbtn { position: relative; width: 36px; height: 36px; border-radius: 10px; border: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; background: var(--dwc-bg, var(--brand-soft, rgba(37,99,235,.08))); color: var(--dwc, var(--brand)); cursor: pointer; }
+.dwm-cbtn::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; background: var(--dwc, var(--brand)); border: 2px solid var(--surface-card, #fff); }
+.dwm-cbtn:hover { box-shadow: 0 0 0 2px var(--dwc, var(--brand)); }
+.dwm-cbtn:disabled { cursor: default; box-shadow: none; }
+.dwm-name-in { display: block; width: 100%; height: 28px; margin-left: -7px; padding: 0 7px; border: 1px solid transparent; border-radius: 7px; font-size: 14px; font-weight: 700; text-overflow: ellipsis; }
+.dwm-name-in::placeholder { color: var(--text-primary); opacity: 1; }
+/* Saytning umumiy input uslubi (ayniqsa qorong'i rejim) bu yerda quti chizmasin */
+.stk input.dwm-name-in { background: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--text-primary) !important; }
+.stk input.dwm-name-in:hover { border-color: var(--border) !important; }
+.stk input.dwm-name-in:focus { outline: none; border-color: var(--brand) !important; background: var(--surface-input, var(--bg-secondary)) !important; box-shadow: 0 0 0 3px var(--brand-soft, rgba(37,99,235,.12)) !important; }
+.dwm-seg { display: inline-flex; background: var(--bg-secondary); border-radius: 9px; padding: 2px; flex-shrink: 0; }
+.dwm-seg button { border: 0; background: transparent; height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.dwm-seg button.on { background: var(--surface-card, #fff); color: var(--text-primary); box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+.dwm-seg button:disabled { cursor: default; opacity: .45; }
+.dwm-gsub { font-size: 12.5px; font-weight: 700; color: var(--text-tertiary); padding: 12px 0 2px; }
+/* Rang tanlash oynachasi */
+.dwm-cpop { position: fixed; z-index: 1700; display: none; background: var(--surface-card, #fff); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 40px rgba(2,6,23,.22); padding: 10px; }
+.dwm-cpop.open { display: block; }
+.dwm-cpop .sw { display: grid; grid-template-columns: repeat(4, 28px); gap: 8px; }
+.dwm-cpop .sw button { width: 28px; height: 28px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+.dwm-cpop .sw button.on { box-shadow: 0 0 0 2px var(--surface-card, #fff), 0 0 0 4px currentColor; }
+.dwm-cpop .reset { margin-top: 10px; width: 100%; border: 0; background: var(--bg-secondary); color: var(--text-secondary); height: 28px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+/* Saqlash paneli — pastga yopishgan */
+.dws-ft { position: sticky; bottom: 12px; z-index: 3; margin-top: 16px; }
+.dws-ft .stk-bar { box-shadow: 0 -6px 24px rgba(15,23,42,.06); }
+.dws-ft-l { display: flex; flex-direction: column; gap: 4px; }
+.dws-scope { display: inline-flex; background: var(--bg-secondary); border-radius: 10px; padding: 3px; }
+.dws-scope button { border: 0; background: transparent; height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.dws-scope button.on { background: var(--surface-card, #fff); color: var(--text-primary); box-shadow: 0 1px 2px rgba(15,23,42,.12); }
+.dws-where { font-size: 12px; color: var(--text-tertiary); }
+.dws-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #B45309; }
+.dws-dirty::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #F59E0B; }
+.dws-dirty[hidden] { display: none; }
+@media (max-width: 760px) {
+  .dwm-row { flex-wrap: wrap; }
+  .dwm-row .stk-name { flex-basis: calc(100% - 140px); }
+  .dwm-row .dwm-seg { margin-left: 36px; }
+  .dws-ft-l, .dws-scope { width: 100%; }
+  .dws-scope button { flex: 1; padding: 0 6px; font-size: 12px; }
+  .dws-where { display: none; }
+}
+</style>
+
+<div class="settings-pane" id="pane-tahlil">
+  <div class="stk" id="dws">
+    <div class="stk-hd">
+      <div>
+        <h2>Tahlil sahifasi</h2>
+        <p>Tahlil sahifasida nima va qaysi tartibda ko'rinishini tanlang. Saqlangach, Tahlil sahifasi shu ko'rinishda ochiladi.</p>
+      </div>
+      <a class="stk-btn" href="/"><i class="fas fa-chart-pie"></i> Tahlilni ochish</a>
+    </div>
+
+    <div class="stk-subtabs" id="dwsTabs" role="tablist" aria-label="Tahlil sahifasi bo'limlari">
+      <button type="button" role="tab" data-sub="kpi" onclick="_dwSub('kpi')">Raqamli kartalar <em id="dwnKpi"></em></button>
+      <button type="button" role="tab" data-sub="sections" onclick="_dwSub('sections')">Bo'limlar <em id="dwnSections"></em></button>
+      <button type="button" role="tab" data-sub="sources" onclick="_dwSub('sources')">Lead manbalari <em id="dwnSources"></em></button>
+      <button type="button" role="tab" data-sub="stages" onclick="_dwSub('stages')">Lead bosqichlari <em id="dwnStages"></em></button>
+    </div>
+
+    <div id="dwsLoading" class="stk-card stk-empty">Yuklanmoqda...</div>
+
+    <div class="dws-sub" data-sub="kpi" hidden>
+      <p class="stk-lead">Sahifa tepasidagi kartalar. Sudrab tartiblang, belgini bosib rangini, nomini bosib nomini o'zgartiring.</p>
+      <div class="stk-chips" data-tpl></div>
+      <div class="stk-card dwm-list" id="dwmKpiList" data-group="kpi" ondragover="_dwDragOver(event)" ondrop="event.preventDefault()"></div>
+    </div>
+    <div class="dws-sub" data-sub="sections" hidden>
+      <p class="stk-lead">Kartalar ostidagi katta bo'limlar. "Yarim" tanlangan ikki bo'lim yonma-yon turadi.</p>
+      <div class="stk-chips" data-tpl></div>
+      <div class="stk-card dwm-list" id="dwmSecList" data-group="section" ondragover="_dwDragOver(event)" ondrop="event.preventDefault()"></div>
+    </div>
+    <div class="dws-sub" data-sub="sources" hidden>
+      <p class="stk-lead">"Kelgan leadlar manbasi" bo'limida qaysi kanallar ko'rinsin. Hech bir kanalga tushmagan leadlar "Boshqa manbalar"da yig'iladi.</p>
+      <div class="stk-meta" id="dwmSrcBar"></div>
+      <div class="stk-card" id="dwmSrcList"></div>
+    </div>
+    <div class="dws-sub" data-sub="stages" hidden>
+      <p class="stk-lead">"Lead holati" bo'limida qaysi voronka bosqichlari ko'rinsin. Bosqichlarning o'zi "Voronkalar" bo'limida qo'shiladi.</p>
+      <div class="stk-meta" id="dwmStgBar"></div>
+      <div class="stk-card" id="dwmStgList"></div>
+    </div>
+
+    <div class="dws-ft" id="dwsFt" hidden>
+      <div class="stk-bar">
+        <div class="dws-ft-l">
+          <% if (user && user.role === 'admin') { %>
+          <div class="dws-scope" role="radiogroup" aria-label="Kim uchun saqlanadi">
+            <button type="button" role="radio" data-scope="personal" onclick="_dwSetScope('personal')">Faqat men uchun</button>
+            <button type="button" role="radio" data-scope="company" onclick="_dwSetScope('company')">Butun kompaniya uchun</button>
+          </div>
+          <% } %>
+          <span class="dws-where" id="dwmWhere"></span>
+        </div>
+        <button type="button" class="stk-link" id="dwmResetBtn" onclick="_dwReset()"></button>
+        <span class="sp"></span>
+        <span class="dws-dirty" id="dwsDirty" hidden>Saqlanmagan</span>
+        <button type="button" class="stk-btn" id="dwsCancel" onclick="_dwDiscard()">Bekor qilish</button>
+        <button type="button" class="stk-btn pri" id="dwmSaveBtn" onclick="_dwSave()">Saqlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="dwm-cpop" id="dwmCpop" role="dialog" aria-label="Rang tanlash"></div>
+
+<script>
+const _dw = { ready: false, loading: false, draft: null, scope: 'personal', resetPersonal: false, dirty: false, flash: '', cKey: null, sub: 'kpi', stages: [], srcCounts: {} };
+const DW_SUBS = ['kpi', 'sections', 'sources', 'stages'];
+
+function _dwStages() { return _dw.stages; }
+function _dwSrcHas() { return !!_dwReg('leadSourceBreakdownSection'); }
+function _dwStgHas() { return !!_dwReg('leadStatusSection') && _dw.stages.length > 0; }
+
+// Bo'lim ochilganda bir marta yuklanadi (settings/index.ejs switchTab chaqiradi)
+async function dwsInit() {
+  if (_dw.ready || _dw.loading) return;
+  _dw.loading = true;
+  try {
+    const needStats = !!(_dwReg('leadStatusSection') || _dwReg('leadSourceBreakdownSection'));
+    const [lay, k] = await Promise.all([
+      fetch('/api/settings/dashboard-layout').then(r => { if (!r.ok) throw new Error("Sozlamani yuklab bo'lmadi"); return r.json(); }),
+      needStats ? fetch('/api/dashboard/kpis?filter=all').then(r => r.ok ? r.json() : null).catch(() => null) : null
+    ]);
+    window.__dashLayoutMeta = lay || {};
+    window.__dashboardLayoutCfg = (lay && lay.widgets) || {};
+    _dw.stages = ((k && k.leadStatus && k.leadStatus.stages) || []).filter(s => s && s.id != null);
+    _dw.srcCounts = {};
+    Object.entries((k && k.sourceBreakdown) || {}).forEach(([key, v]) => { _dw.srcCounts[key] = Number(v && v.leads) || 0; });
+    _dw.draft = JSON.parse(JSON.stringify(_dwSaved()));
+    _dw.ready = true;
+    document.getElementById('dwsLoading').hidden = true;
+    document.getElementById('dwsFt').hidden = false;
+    _dwRender();
+    const f = new URLSearchParams(location.search).get('f');
+    const firstOn = [...document.querySelectorAll('#dwsTabs [data-sub]')].find(b => !b.hidden);
+    _dwSub(DW_SUBS.includes(f) && !document.querySelector(`#dwsTabs [data-sub="${f}"]`).hidden ? f : (firstOn ? firstOn.dataset.sub : 'kpi'));
+  } catch (e) {
+    const box = document.getElementById('dwsLoading');
+    box.innerHTML = `${_dwEsc(e.message || 'Xato')} · <button type="button" class="stk-link" onclick="dwsInit()">Qayta urinish</button>`;
+  } finally { _dw.loading = false; }
+}
+
+function _dwSub(id) {
+  _dw.sub = id;
+  document.querySelectorAll('#dwsTabs [data-sub]').forEach(b => { const on = b.dataset.sub === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('#dws .dws-sub').forEach(x => { x.hidden = x.dataset.sub !== id; });
+}
+
+window.addEventListener('beforeunload', e => { if (_dw.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+function _dwChanged(msg) { _dw.dirty = true; _dw.flash = msg || ''; _dwRender(); }
+
+// ── Chizish ──
+function _dwRender() {
+  if (!_dw.ready) return;
+  const d = _dw.draft, meta = _dwMeta();
+
+  let where;
+  if (_dw.scope === 'company') where = "Shaxsiy sozlamasi yo'q xodimlar shu ko'rinishni ko'radi.";
+  else if (_dw.resetPersonal) where = 'Saqlansa, kompaniya standartiga qaytasiz.';
+  else where = __DW_ROLE === 'admin' ? "Boshqa xodimlarga ta'sir qilmaydi." : 'Faqat siz uchun saqlanadi.';
+  document.getElementById('dwmWhere').textContent = where;
+  document.getElementById('dwsDirty').hidden = !_dw.dirty;
+
+  const tpl = `<span>Tayyor ko'rinish:</span>` +
+    DW_TEMPLATES.map(t => `<button type="button" class="stk-chip" onclick="_dwApplyTemplate('${t.id}')">${_dwEsc(t.name)}</button>`).join('') +
+    (_dw.flash ? `<div class="stk-flash" role="status">${_dwEsc(_dw.flash)}</div>` : '');
+  document.querySelectorAll('#dws [data-tpl]').forEach(el => { el.innerHTML = tpl; });
+
+  [['kpi', 'dwmKpiList', 'dwnKpi', 'kpi'], ['section', 'dwmSecList', 'dwnSections', 'sections']].forEach(([g, id, nid, sub]) => {
+    const list = _dwSorted(g, d).filter(_dwAvail);
+    const on = list.filter(w => d[w.key].visible !== false).length;
+    document.getElementById(id).innerHTML = list.map(w => _dwRowHtml(w, g)).join('');
+    document.getElementById(nid).textContent = list.length ? `${on}/${list.length}` : '';
+    document.querySelector(`#dwsTabs [data-sub="${sub}"]`).hidden = !list.length;
+  });
+
+  // Lead manbalari
+  const srcs = _dwSrcHas() ? DW_LEAD_SOURCES : [];
+  document.querySelector('#dwsTabs [data-sub="sources"]').hidden = !srcs.length;
+  if (srcs.length) {
+    const hidden = new Set(d[DLM_LEAD_SOURCES_KEY].hidden);
+    const on = srcs.filter(x => !hidden.has(x.key)).length;
+    document.getElementById('dwnSources').textContent = `${on}/${srcs.length}`;
+    document.getElementById('dwmSrcBar').innerHTML = `<span>${srcs.length} tadan ${on} tasi ko'rinadi</span><span class="sp"></span>` +
+      (on < srcs.length ? `<button type="button" class="stk-link" onclick="_dwAllSources()">Hammasini yoqish</button>` : '');
+    document.getElementById('dwmSrcList').innerHTML = srcs.map(x => {
+      const vis = !hidden.has(x.key), n = _dw.srcCounts[x.key] || 0;
+      const sub = x.key === 'boshqa' ? `Oddiy, import va boshqa kanallar · jami ${n} ta lead` : `Jami ${n} ta lead`;
+      return `<div class="dwm-row ${vis ? '' : 'off'}">
+        <span class="stk-ic" style="--ic:${_dwEsc(x.color)}"><i class="${_dwEsc(x.icon)}"></i></span>
+        <div class="stk-name"><span class="stk-title">${_dwEsc(x.name)}</span><span class="stk-sub">${_dwEsc(sub)}</span></div>
+        <label class="stk-sw"><input type="checkbox" data-src="${_dwEsc(x.key)}" ${vis ? 'checked' : ''} aria-label="${_dwEsc(x.name)} ko'rinsin" onchange="_dwToggleSource('${_dwEsc(x.key)}')"><span class="tr"><span class="th"></span></span></label>
+      </div>`;
+    }).join('');
+  }
+
+  // Lead bosqichlari (bir nechta voronka bo'lsa — voronka bo'yicha guruhlab)
+  const stages = _dwStgHas() ? _dwStages() : [];
+  document.querySelector('#dwsTabs [data-sub="stages"]').hidden = !stages.length;
+  if (stages.length) {
+    const hidden = new Set(d[DLM_LEAD_STAGES_KEY].hidden.map(Number));
+    const on = stages.filter(s => !hidden.has(Number(s.id))).length;
+    document.getElementById('dwnStages').textContent = `${on}/${stages.length}`;
+    document.getElementById('dwmStgBar').innerHTML = `<span>${stages.length} tadan ${on} tasi ko'rinadi</span><span class="sp"></span>` +
+      (on < stages.length ? `<button type="button" class="stk-link" onclick="_dwAllStages()">Hammasini yoqish</button>` : '');
+    const multi = new Set(stages.map(s => s.pipelineId)).size > 1;
+    let last = null, html = '';
+    stages.forEach(s => {
+      if (multi && s.pipelineId !== last) { last = s.pipelineId; html += `<div class="dwm-gsub">${_dwEsc(s.pipelineName || 'Voronka')}</div>`; }
+      const id = Number(s.id), vis = !hidden.has(id), c = _dwStageColor(s.color);
+      const kind = s.isWon ? 'Sotuv bosqichi' : (s.isLost ? 'Rad etilganlar' : 'Ochiq bosqich');
+      html += `<div class="dwm-row ${vis ? '' : 'off'}">
+        <span class="stk-ic" style="--ic:${_dwEsc(c)}"><i class="fas ${s.isWon ? 'fa-trophy' : (s.isLost ? 'fa-times' : 'fa-circle')}" ${!s.isWon && !s.isLost ? 'style="font-size:9px"' : ''}></i></span>
+        <div class="stk-name"><span class="stk-title">${_dwEsc(s.name)}</span><span class="stk-sub">${kind} · hozir ${Number(s.count || 0).toLocaleString('uz-UZ')} ta lead</span></div>
+        <label class="stk-sw"><input type="checkbox" data-stage="${id}" ${vis ? 'checked' : ''} aria-label="${_dwEsc(s.name)} ko'rinsin" onchange="_dwToggleStage(${id})"><span class="tr"><span class="th"></span></span></label>
+      </div>`;
+    });
+    document.getElementById('dwmStgList').innerHTML = html;
+  }
+
+  document.querySelectorAll('.dws-scope [data-scope]').forEach(b => {
+    const isOn = b.dataset.scope === _dw.scope; b.classList.toggle('on', isOn); b.setAttribute('aria-checked', isOn);
+  });
+  const hasCompany = meta.company && Object.keys(meta.company).length;
+  document.getElementById('dwmResetBtn').textContent = _dw.scope === 'company' || !hasCompany ? 'Asl holatiga qaytarish' : 'Kompaniya standartiga qaytarish';
+  document.getElementById('dwmSaveBtn').textContent = _dw.scope === 'company' ? 'Kompaniya uchun saqlash' : 'Saqlash';
+  document.getElementById('dwsCancel').hidden = !_dw.dirty;
+}
+
+function _dwRowHtml(w, g) {
+  const c = _dw.draft[w.key], vis = c.visible !== false, name = c.label || w.label;
+  const col = DW_COLORS[c.color];
+  const sizes = DW_SIZES[g].map(([v, t]) => `<button type="button" class="${(c.size || w.size) === v ? 'on' : ''}" ${vis ? '' : 'disabled'} onclick="_dwSetSize('${w.key}','${v}')">${t}</button>`).join('');
+  let sub = _dwEsc(w.desc);
+  if (w.sources && _dwSrcHas()) {
+    const h = new Set(_dw.draft[DLM_LEAD_SOURCES_KEY].hidden);
+    sub = `<button type="button" onclick="_dwSub('sources')">Manbalar: ${DW_LEAD_SOURCES.filter(x => !h.has(x.key)).length} / ${DW_LEAD_SOURCES.length} →</button>`;
+  }
+  if (w.stages && _dwStgHas()) {
+    const h = new Set(_dw.draft[DLM_LEAD_STAGES_KEY].hidden.map(Number));
+    sub = `<button type="button" onclick="_dwSub('stages')">Bosqichlar: ${_dw.stages.filter(s => !h.has(Number(s.id))).length} / ${_dw.stages.length} →</button>`;
+  }
+  if (c.label) sub = `Asl nomi: ${_dwEsc(w.label)} · <button type="button" onclick="_dwRename('${w.key}','')">qaytarish</button>`;
+
+  return `<div class="dwm-row ${vis ? '' : 'off'}" data-k="${w.key}" ondragstart="_dwDragStart(event)" ondragend="_dwDragEnd(event)">
+      <button type="button" class="dwm-handle" aria-label="${_dwEsc(name)}: tartibini ↑ ↓ bilan o'zgartirish" title="Sudrab joyini o'zgartiring"
+        onmousedown="this.parentNode.draggable=true" onkeydown="_dwHandleKey(event,'${w.key}')"><i class="fas fa-grip-vertical"></i></button>
+      <button type="button" class="dwm-cbtn" ${vis ? '' : 'disabled'} style="${col ? `--dwc:${col.fg};--dwc-bg:${col.bg}` : ''}" title="Rangini tanlash: ${col ? col.name : 'asl rang'}" aria-label="${_dwEsc(name)} rangini tanlash" onclick="_dwCpopOpen('${w.key}', this)"><i class="fas ${w.icon}"></i></button>
+      <div class="stk-name">
+        <input class="dwm-name-in" maxlength="40" value="${_dwEsc(c.label)}" placeholder="${_dwEsc(w.label)}" aria-label="Vidjet nomi" title="Nomini o'zgartirish uchun bosing"
+          onchange="_dwRename('${w.key}', this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+        <span class="stk-sub">${sub}</span>
+      </div>
+      <div class="dwm-seg" role="group" aria-label="O'lcham">${sizes}</div>
+      <label class="stk-sw" title="${vis ? 'Yashirish' : "Ko'rsatish"}"><input type="checkbox" ${vis ? 'checked' : ''} aria-label="${_dwEsc(name)} ko'rinsin" onchange="_dwToggle('${w.key}', this.checked)"><span class="tr"><span class="th"></span></span></label>
+    </div>`;
+}
+
+// ── Amallar ──
+function _dwRefocus(sel) { const el = document.querySelector(sel); if (el) el.focus(); }
+function _dwEdit() { _dw.resetPersonal = false; }
+function _dwToggle(key, on) { _dw.draft[key].visible = !!on; _dwEdit(); _dwChanged(); _dwRefocus(`.dwm-row[data-k="${key}"] .stk-sw input`); }
+function _dwSetSize(key, size) { _dw.draft[key].size = size; _dwEdit(); _dwChanged(); _dwRefocus(`.dwm-row[data-k="${key}"] .dwm-seg button.on`); }
+function _dwRename(key, val) { _dw.draft[key].label = _dwCleanLabel(val); _dwEdit(); _dwChanged(); }
+function _dwToggleSource(key) {
+  const s = new Set(_dw.draft[DLM_LEAD_SOURCES_KEY].hidden);
+  if (s.has(key)) s.delete(key); else s.add(key);
+  _dw.draft[DLM_LEAD_SOURCES_KEY].hidden = [...s];
+  _dwEdit(); _dwChanged(); _dwRefocus(`#dwmSrcList input[data-src="${key}"]`);
+}
+function _dwAllSources() { _dw.draft[DLM_LEAD_SOURCES_KEY].hidden = []; _dwEdit(); _dwChanged(); }
+function _dwToggleStage(id) {
+  const s = new Set(_dw.draft[DLM_LEAD_STAGES_KEY].hidden.map(Number));
+  if (s.has(id)) s.delete(id); else s.add(id);
+  _dw.draft[DLM_LEAD_STAGES_KEY].hidden = [...s];
+  _dwEdit(); _dwChanged(); _dwRefocus(`#dwmStgList input[data-stage="${id}"]`);
+}
+function _dwAllStages() { _dw.draft[DLM_LEAD_STAGES_KEY].hidden = []; _dwEdit(); _dwChanged(); }
+
+function _dwMove(key, dir) {
+  const g = _dwReg(key).group;
+  const list = _dwSorted(g, _dw.draft).filter(_dwAvail);
+  const i = list.findIndex(x => x.key === key), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  _dwSetOrder(g, list.map(w => w.key));
+}
+function _dwSetOrder(g, keys) {
+  const absent = _dwGroup(g).filter(w => !keys.includes(w.key)).map(w => w.key);
+  keys.concat(absent).forEach((k, i) => { _dw.draft[k].order = i; });
+  _dwEdit(); _dwChanged();
+}
+function _dwHandleKey(e, key) {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault();
+  _dwMove(key, e.key === 'ArrowUp' ? -1 : 1);
+  _dwRefocus(`.dwm-row[data-k="${key}"] .dwm-handle`);
+}
+
+// Sudrash — faqat ushlagichdan (nom maydonida matn tanlash buzilmasin)
+let _dwDragRow = null;
+function _dwDragStart(e) {
+  _dwDragRow = e.currentTarget;
+  _dwDragRow.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', _dwDragRow.dataset.k); } catch (_) {}
+}
+function _dwDragOver(e) {
+  if (!_dwDragRow) return;
+  const list = e.currentTarget;
+  if (_dwDragRow.parentNode !== list) return;
+  e.preventDefault();
+  const rows = [...list.querySelectorAll('.dwm-row:not(.dragging)')];
+  const before = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  if (before) { if (before !== _dwDragRow.nextElementSibling) list.insertBefore(_dwDragRow, before); }
+  else if (list.lastElementChild !== _dwDragRow) list.appendChild(_dwDragRow);
+}
+function _dwDragEnd(e) {
+  const row = e.currentTarget; row.draggable = false; row.classList.remove('dragging');
+  if (!_dwDragRow) return;
+  const list = _dwDragRow.parentNode; _dwDragRow = null;
+  _dwSetOrder(list.dataset.group, [...list.querySelectorAll('.dwm-row')].map(r => r.dataset.k));
+}
+document.addEventListener('mouseup', () => { document.querySelectorAll('.dwm-row[draggable="true"]').forEach(r => { if (!r.classList.contains('dragging')) r.draggable = false; }); });
+
+// ── Rang tanlash ──
+function _dwCpopOpen(key, btn) {
+  _dw.cKey = key;
+  const cur = _dw.draft[key].color;
+  const pop = document.getElementById('dwmCpop');
+  pop.innerHTML = `<div class="sw">` + Object.entries(DW_COLORS).map(([id, c]) =>
+    `<button type="button" class="${cur === id ? 'on' : ''}" style="background:${c.fg}; color:${c.fg}" title="${c.name}" aria-label="${c.name}" aria-pressed="${cur === id}" onclick="_dwSetColor('${id}')"></button>`).join('') +
+    `</div><button type="button" class="reset" onclick="_dwSetColor('')">Asl rangi</button>`;
+  const r = btn.getBoundingClientRect();
+  pop.style.top = Math.min(window.innerHeight - 130, r.bottom + 8) + 'px';
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - 170, r.left - 4)) + 'px';
+  pop.classList.add('open');
+  setTimeout(() => { const f = pop.querySelector('button.on') || pop.querySelector('button'); if (f) f.focus(); }, 20);
+}
+function _dwCpopClose() { const p = document.getElementById('dwmCpop'); if (p) p.classList.remove('open'); _dw.cKey = null; }
+function _dwSetColor(id) {
+  const key = _dw.cKey; if (!key) return;
+  _dw.draft[key].color = DW_COLORS[id] ? id : '';
+  _dwCpopClose(); _dwEdit(); _dwChanged();
+  _dwRefocus(`.dwm-row[data-k="${key}"] .dwm-cbtn`);
+}
+document.addEventListener('mousedown', e => {
+  const pop = document.getElementById('dwmCpop');
+  if (_dw.cKey && pop && !pop.contains(e.target) && !e.target.closest('.dwm-cbtn')) _dwCpopClose();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && _dw.cKey) { e.preventDefault(); _dwCpopClose(); } });
+document.addEventListener('scroll', () => { if (_dw.cKey) _dwCpopClose(); }, true);
+
+// ── Tayyor ko'rinish, qaytarish, saqlash ──
+function _dwApplyTemplate(id) {
+  const t = DW_TEMPLATES.find(x => x.id === id); if (!t) return;
+  const base = _dw.draft, cfg = _dlmDefaultCfg();
+  if (t.show) {
+    // Yonma-yon qo'yishga sherik bo'lmasa (bitta bo'lim) — yarim kenglik ma'nosiz
+    const secShown = t.show.map(_dwReg).filter(w => w && w.group === 'section' && _dwAvail(w)).length;
+    ['kpi', 'section'].forEach(g => {
+      const shown = t.show.map(_dwReg).filter(w => w && w.group === g);
+      const rest = _dwGroup(g).filter(w => !t.show.includes(w.key));
+      shown.concat(rest).forEach((w, i) => {
+        cfg[w.key].order = i;
+        cfg[w.key].visible = t.show.includes(w.key);
+        if (g === 'kpi' && t.kpiSize) cfg[w.key].size = t.kpiSize;
+        if (g === 'section' && t.secSize && secShown > 1) cfg[w.key].size = t.secSize;
+      });
+    });
+  }
+  // Nom, rang, manba va bosqichlar — foydalanuvchiniki, shablon tegmaydi
+  Object.keys(cfg).forEach(k => { if (base[k] && !DLM_LIST_KEYS.includes(k)) { cfg[k].label = base[k].label; cfg[k].color = base[k].color; } });
+  DLM_LIST_KEYS.forEach(k => { cfg[k] = base[k]; });
+  _dw.draft = cfg; _dwEdit();
+  _dwChanged(`"${t.name}" ko'rinishi tanlandi. Saqlang — Tahlil sahifasi shunday ochiladi.`);
+}
+
+function _dwReset() {
+  const meta = _dwMeta();
+  const hasCompany = meta.company && Object.keys(meta.company).length;
+  if (_dw.scope === 'company' || !hasCompany) {
+    const keep = {}; DLM_LIST_KEYS.forEach(k => { keep[k] = _dw.draft[k]; });
+    _dw.draft = Object.assign(_dlmDefaultCfg(), keep);
+    _dw.resetPersonal = _dw.scope === 'personal' && meta.source === 'personal';
+    _dwChanged("Asl holatiga qaytarildi. Saqlang — Tahlil sahifasi shunday ochiladi.");
+  } else {
+    _dw.draft = JSON.parse(JSON.stringify(_dlmMergedCfg(meta.company)));
+    _dw.resetPersonal = true;
+    _dwChanged("Kompaniya standarti yuklandi. Saqlang — Tahlil sahifasi shunday ochiladi.");
+  }
+}
+function _dwDiscard() {
+  _dw.draft = JSON.parse(JSON.stringify(_dwSaved()));
+  _dw.resetPersonal = false; _dw.dirty = false; _dw.flash = ''; _dw.scope = 'personal';
+  _dwRender();
+}
+function _dwSetScope(s) { _dw.scope = s === 'company' ? 'company' : 'personal'; _dw.resetPersonal = false; _dw.flash = ''; _dw.dirty = true; _dwRender(); }
+
+async function _dwSave() {
+  const btn = document.getElementById('dwmSaveBtn');
+  btn.disabled = true; btn.textContent = 'Saqlanmoqda...';
+  try {
+    const resetting = _dw.scope === 'personal' && _dw.resetPersonal;
+    const res = resetting
+      ? await fetch('/api/settings/dashboard-layout', { method: 'DELETE' })
+      : await fetch('/api/settings/dashboard-layout', {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ widgets: _dw.draft, scope: _dw.scope })
+        });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || "Saqlab bo'lmadi. Qayta urinib ko'ring.");
+    const meta = Object.assign({}, _dwMeta());
+    if (_dw.scope === 'company') { meta.company = data.widgets || _dw.draft; meta.source = 'company'; meta.hasPersonal = false; }
+    else if (resetting) { meta.source = meta.company && Object.keys(meta.company).length ? 'company' : 'default'; meta.hasPersonal = false; }
+    else { meta.source = 'personal'; meta.hasPersonal = true; }
+    window.__dashLayoutMeta = meta;
+    window.__dashboardLayoutCfg = resetting ? (meta.company || {}) : (data.widgets || _dw.draft);
+    const msg = _dw.scope === 'company' ? 'Kompaniya standarti saqlandi'
+      : (resetting ? 'Kompaniya standartiga qaytarildi' : 'Tahlil sahifasi sozlamasi saqlandi');
+    _dw.draft = JSON.parse(JSON.stringify(_dwSaved()));
+    _dw.dirty = false; _dw.resetPersonal = false; _dw.flash = ''; _dw.scope = 'personal';
+    if (typeof showToast === 'function') showToast(msg, 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error'); else alert(e.message);
+  } finally {
+    btn.disabled = false; _dwRender();
+  }
+}
+</script>

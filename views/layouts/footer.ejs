@@ -1,0 +1,186 @@
+    </div>
+  </div>
+</div>
+<div id="toastContainer"></div>
+
+<!-- ── MOBILE BOTTOM NAVIGATION BAR (iOS / Android SaaS Style) ── -->
+<nav class="mobile-bottom-bar">
+  <a href="/" class="mobile-nav-item <%= (typeof activePage !== 'undefined' && activePage === 'dashboard') ? 'active' : '' %>">
+    <i class="fas fa-chart-line"></i>
+    <span>Tahlil</span>
+  </a>
+  <a href="/deals" class="mobile-nav-item <%= (typeof activePage !== 'undefined' && activePage === 'deals') ? 'active' : '' %>">
+    <i class="fas fa-handshake"></i>
+    <span>Sdelkalar</span>
+  </a>
+  <%
+    // Pastki panel — telefonda asosiy navigatsiya. "Nasiya" ilgari faqat
+    // TARIF bo'yicha (data-module) yashirilardi, xodimning bo'lim ruxsati
+    // tekshirilmasdi: nasiyaga ruxsati yo'q operator shu tugmani bosib 403
+    // olardi. Mantiq middleware/auth.js dagi hasSectionAccess bilan bir xil.
+    // Ruxsat bo'lmasa o'rniga har doim ochiq "Mijozlar" chiqadi.
+    var _navU = (typeof user !== 'undefined') ? user : null;
+    var _navNasiya = true;
+    if (_navU && _navU.role !== 'admin') {
+      var _navRaw = null;
+      try { _navRaw = _navU.allowedSections ? JSON.parse(_navU.allowedSections) : null; } catch (e) {}
+      var _navSet = _navRaw !== null && _navRaw !== undefined;
+      var _navSecs = Array.isArray(_navRaw) ? _navRaw : (_navRaw && Array.isArray(_navRaw.sections) ? _navRaw.sections : []);
+      if (_navU.role === 'operator' || _navSet) _navNasiya = _navSecs.indexOf('nasiya') !== -1;
+    }
+  %>
+  <% if (_navNasiya) { %>
+  <a href="/nasiya/list?stage=desco" data-module="nasiya" class="mobile-nav-item <%= (typeof activePage !== 'undefined' && activePage && activePage.startsWith('nasiya')) ? 'active' : '' %>">
+    <i class="fas fa-wallet"></i>
+    <span>Nasiya</span>
+  </a>
+  <% } else { %>
+  <a href="/clients" class="mobile-nav-item <%= (typeof activePage !== 'undefined' && activePage === 'clients') ? 'active' : '' %>">
+    <i class="fas fa-users"></i>
+    <span>Mijozlar</span>
+  </a>
+  <% } %>
+  <a href="/tasks" class="mobile-nav-item <%= (typeof activePage !== 'undefined' && activePage === 'tasks') ? 'active' : '' %>">
+    <i class="fas fa-check-circle"></i>
+    <span>Vazifalar</span>
+  </a>
+  <button class="mobile-nav-item" onclick="toggleMobileMenu()" type="button">
+    <i class="fas fa-bars"></i>
+    <span>Menu</span>
+  </button>
+</nav>
+
+<script src="/js/main.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+<script src="/js/activityTracker.js?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>"></script>
+
+<!-- ── SMART OPERATOR PRESENCE & 10-MIN IDLE DETECTOR (amoCRM style) ── -->
+<script>
+(function() {
+  // Telefoniya moduli yo'q tarifda (Boshlang'ich) har 20 s 404 yubormaslik
+  // uchun — onlayn holat baribir /api/activity/ping orqali yuritiladi.
+  if (window.seloHasModule && !window.seloHasModule('telephony')) return;
+  var PING_URL = '/api/telephony/heartbeat';
+  var INTERVAL_MS = 20 * 1000; // Har 20 soniyada ping
+  var IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 daqiqa harakatsizlik
+  var MAX_IDLE_TIMEOUT_MS = 15 * 60 * 1000; // 15 daqiqa harakatsizlikdan so'ng ping to'xtatiladi
+  var lastUserActionTime = Date.now();
+  var _timer = null;
+
+  function markActive() {
+    var wasAway = (Date.now() - lastUserActionTime) >= MAX_IDLE_TIMEOUT_MS;
+    lastUserActionTime = Date.now();
+    if (wasAway) {
+      sendHeartbeat();
+    }
+  }
+
+  // Global user activity event listeners
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function(evt) {
+    window.addEventListener(evt, markActive, { passive: true });
+  });
+
+  function sendHeartbeat() {
+    var idleTimeMs = Date.now() - lastUserActionTime;
+    var isDocumentHidden = document.hidden;
+    var isIdle = idleTimeMs >= IDLE_TIMEOUT_MS || isDocumentHidden;
+
+    // Harakatsizlik 15 daqiqadan oshsa (kechasi ochiq qolgan tab) doimiy ping yuborish to'xtatiladi
+    if (isIdle && idleTimeMs >= MAX_IDLE_TIMEOUT_MS) {
+      return;
+    }
+
+    fetch(PING_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        isIdle: isIdle,
+        idleSeconds: Math.floor(idleTimeMs / 1000)
+      }),
+      credentials: 'same-origin'
+    }).catch(function() {});
+  }
+
+  // Send heartbeat IMMEDIATELY on load so user is marked online straight away
+  sendHeartbeat();
+  _timer = setInterval(sendHeartbeat, INTERVAL_MS);
+
+  window.addEventListener('beforeunload', function() {
+    if (_timer) clearInterval(_timer);
+  });
+})();
+</script>
+
+<!-- ── WEB PUSH NOTIFICATIONS FOR MOBILE & DESKTOP ── -->
+<script>
+(function() {
+  // Service worker push'siz ham kerak: oflayn sahifa va telefonga
+  // "o'rnatish" so'rovi shunga bog'liq. iOS Safari'da (oddiy tabda)
+  // PushManager yo'q, lekin service worker bor.
+  if (!('serviceWorker' in navigator)) return;
+  const pushBor = 'PushManager' in window && 'Notification' in window;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  window.addEventListener('load', async function() {
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      if (!pushBor) return;
+      if (Notification.permission === 'granted') {
+        initPushSubscription(reg);
+      } else if (Notification.permission === 'default') {
+        // Ruxsat so'rovi faqat foydalanuvchi harakatidan keyin (brauzerlar
+        // avtomatik so'rovni bloklaydi va saytni "spam" deb belgilaydi, audit U-19).
+        // Birinchi bosish/klaviatura harakati — bir marta so'raladi.
+        const soraymiz = () => {
+          document.removeEventListener('click', soraymiz, true);
+          document.removeEventListener('keydown', soraymiz, true);
+          if (Notification.permission !== 'default') return;
+          try { if (sessionStorage.getItem('push-asked') === '1') return; sessionStorage.setItem('push-asked', '1'); } catch (e) {}
+          Notification.requestPermission().then(perm => {
+            if (perm === 'granted') initPushSubscription(reg);
+          }).catch(() => {});
+        };
+        document.addEventListener('click', soraymiz, true);
+        document.addEventListener('keydown', soraymiz, true);
+      }
+    } catch(e) {
+      console.warn('[Push SW Init Error]:', e.message);
+    }
+  });
+
+  async function initPushSubscription(reg) {
+    try {
+      const res = await fetch('/api/push/public-key');
+      const data = await res.json();
+      if (!data.publicKey) return;
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(data.publicKey)
+        });
+      }
+
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON() })
+      });
+    } catch(e) {
+      console.warn('[Push Subscribe Error]:', e.message);
+    }
+  }
+})();
+</script>
+</body>
+</html>

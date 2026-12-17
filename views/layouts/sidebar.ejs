@@ -1,0 +1,1188 @@
+<%
+// Operator uchun individual bo'lim ruxsatlari (admin/manager har doim
+// to'liq ko'radi) — server middleware/auth.js'dagi hasSectionAccess bilan
+// bir xil mantiq, faqat sidebar'da qaysi havolalar ko'rsatilishini belgilaydi.
+// DIQQAT: bu mantiq middleware/auth.js dagi hasSectionAccess bilan
+// AYNAN bir xil bo'lishi kerak — aks holda menyuda ko'ringan bo'lim
+// bosilganda 403 beradi (yoki aksincha, yopiq bo'lim menyuda turadi).
+// allowedSections ikki formatda bo'lishi mumkin: eski oddiy massiv va
+// yangi { sections, actions } obyekti.
+function canSeeSection(section) {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  let raw = null;
+  try { raw = user.allowedSections ? JSON.parse(user.allowedSections) : null; } catch (e) {}
+  const belgilangan = raw !== null && raw !== undefined;
+  const sections = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.sections) ? raw.sections : []);
+  // Manager uchun hali cheklov saqlanmagan bo'lsa — to'liq kirish
+  // (server qoidasi bilan AYNAN bir xil: faqat 'manager'; noma'lum rol emas).
+  if (user.role === 'manager' && !belgilangan) return true;
+  return sections.includes(section);
+}
+
+// Havola ko'rinishi IKKI shartga bog'liq:
+//   1) modul shu TARIFga kiradimi (src/config/edition.js)
+//   2) operatorga shu bo'lim ochilganmi (User.allowedSections)
+// Yashirish — faqat qulaylik uchun; server tomonida requireModule va
+// requireSection baribir tekshiradi, URL'ni qo'lda yozib kirib bo'lmaydi.
+function canShow(module, section) {
+  if (typeof hasModule === 'function' && module && !hasModule(module)) return false;
+  return section ? canSeeSection(section) : true;
+}
+%>
+<aside class="sidebar">
+  <script>if(window.innerWidth > 768 && localStorage.getItem('selo-sidebar-collapsed')==='1'){document.currentScript.parentElement.classList.add('collapsed');}</script>
+
+  <style>
+  /* ═══════════════════════════════════════════════════════════════
+     ADAPTIVE THEME-AWARE SAAS SIDEBAR (LIGHT = OQ, DARK = QORA)
+     ═══════════════════════════════════════════════════════════════ */
+  
+  /* BASE SHARED STYLES */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), min-width 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { border-radius: 999px; }
+
+  .sidebar-logo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 18px 16px 14px;
+    text-decoration: none;
+    height: auto !important;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .sidebar-logo .logo-wordmark {
+    height: 44px;
+    width: auto;
+    max-width: 170px;
+    object-fit: contain;
+  }
+  .sidebar-logo .logo-icon-only {
+    display: none;
+    height: 32px;
+    width: 32px;
+    object-fit: contain;
+  }
+  .sidebar-logo-tagline {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-align: center;
+  }
+
+  /* Har bir bo'lim — alohida kartochka (guruhlar ko'zga aniq ajralib tursin) */
+  .sidebar-section-card {
+    background: var(--sb-card-bg) !important;
+    border: 1px solid var(--sb-card-border) !important;
+    border-radius: 14px;
+    margin: 8px 10px 10px 10px;
+    padding: 4px 0 8px 0;
+    box-shadow: var(--sb-card-shadow) !important;
+  }
+
+  .sidebar-section-title {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 10px 14px 7px 14px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .sidebar-nav a,
+  .sidebar-submenu-header {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 8px 10px !important;
+    margin: 2px 7px !important;
+    width: auto !important;
+    height: auto !important;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+
+  /* ────────── 1. LIGHT & DEFAULT SIDEBAR THEME (LOGIN CYBER BLUE THEME) ────────── */
+  :root,
+  [data-theme="light"],
+  html[data-theme="light"],
+  body[data-theme="light"] {
+    --sb-bg: #071333;
+    --sb-bg-img: radial-gradient(circle at 90% 40%, #0d286d 0%, #06143c 55%, #020617 100%);
+    --sb-border: rgba(56, 189, 248, 0.18);
+    --sb-card-bg: rgba(255, 255, 255, 0.05);
+    --sb-card-border: rgba(255, 255, 255, 0.12);
+    --sb-card-shadow: 0 4px 18px rgba(2, 6, 23, 0.35);
+    --sb-scrollbar: rgba(56, 189, 248, 0.25);
+    --sb-scrollbar-hover: rgba(56, 189, 248, 0.5);
+    --sb-logo-bg: transparent;
+    --sb-logo-tagline: #38BDF8;
+    --sb-section-title: #38BDF8;
+    --sb-nav-color: #CBD5E1;
+    --sb-nav-hover-bg: rgba(56, 189, 248, 0.15);
+    --sb-nav-hover-border: rgba(56, 189, 248, 0.4);
+    --sb-nav-hover-color: #FFFFFF;
+    --sb-nav-active-bg: linear-gradient(135deg, #2563EB 0%, #38BDF8 100%);
+    --sb-nav-active-border: #38BDF8;
+    --sb-nav-active-color: #FFFFFF;
+    --sb-nav-active-shadow: 0 4px 18px rgba(37, 99, 235, 0.5), 0 0 16px rgba(56, 189, 248, 0.4);
+    --sb-nav-active-indicator: #38BDF8;
+    --sb-nav-active-icon-bg: rgba(255, 255, 255, 0.22);
+    --sb-nav-active-icon-color: #FFFFFF;
+    --sb-nav-active-icon-shadow: 0 0 14px rgba(255, 255, 255, 0.4);
+    --sb-sub-color: #94A3B8;
+    --sb-sub-hover-bg: rgba(56, 189, 248, 0.15);
+    --sb-sub-hover-color: #FFFFFF;
+    --sb-sub-active-bg: rgba(56, 189, 248, 0.22);
+    --sb-sub-active-border: rgba(56, 189, 248, 0.5);
+    --sb-sub-active-color: #38BDF8;
+    --sb-bottom-bg: rgba(2, 6, 23, 0.75);
+    --sb-user-card-bg: rgba(255, 255, 255, 0.06);
+    --sb-user-card-border: rgba(56, 189, 248, 0.22);
+    --sb-user-card-hover-border: #38BDF8;
+    --sb-user-card-hover-bg: rgba(56, 189, 248, 0.14);
+    --sb-user-name: #FFFFFF;
+    --sb-user-role: #60A5FA;
+    --sb-toggle-bg: rgba(37, 99, 235, 0.2);
+    --sb-toggle-border: rgba(56, 189, 248, 0.28);
+    --sb-toggle-color: #E2E8F0;
+    --sb-toggle-hover-bg: linear-gradient(135deg, #2563EB, #38BDF8);
+    --sb-toggle-hover-color: #FFFFFF;
+    --sb-flyout-bg: #06143C;
+    --sb-flyout-border: rgba(56, 189, 248, 0.35);
+    --sb-flyout-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  }
+
+  /* ────────── 2. DARK MODE THEME (MATCHING RICH DEEP CYBER BLUE) ────────── */
+  [data-theme="dark"],
+  html[data-theme="dark"],
+  body[data-theme="dark"],
+  body.dark-mode,
+  body.dark {
+    --sb-bg: #030816 !important;
+    --sb-bg-img: radial-gradient(circle at 90% 40%, #0d286d 0%, #06143c 50%, #020617 100%) !important;
+    --sb-border: rgba(56, 189, 248, 0.22) !important;
+    --sb-card-bg: rgba(255, 255, 255, 0.05) !important;
+    --sb-card-border: rgba(56, 189, 248, 0.18) !important;
+    --sb-card-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important;
+    --sb-scrollbar: rgba(56, 189, 248, 0.25) !important;
+    --sb-scrollbar-hover: rgba(56, 189, 248, 0.5) !important;
+    --sb-logo-bg: transparent !important;
+    --sb-logo-tagline: #38BDF8 !important;
+    --sb-section-title: #38BDF8 !important;
+    --sb-nav-color: #CBD5E1 !important;
+    --sb-nav-hover-bg: rgba(56, 189, 248, 0.16) !important;
+    --sb-nav-hover-border: rgba(56, 189, 248, 0.4) !important;
+    --sb-nav-hover-color: #FFFFFF !important;
+    --sb-nav-active-bg: linear-gradient(135deg, #2563EB 0%, #38BDF8 100%) !important;
+    --sb-nav-active-border: #38BDF8 !important;
+    --sb-nav-active-color: #FFFFFF !important;
+    --sb-nav-active-shadow: 0 4px 20px rgba(37, 99, 235, 0.5), 0 0 16px rgba(56, 189, 248, 0.4) !important;
+    --sb-nav-active-indicator: #38BDF8 !important;
+    --sb-nav-active-icon-bg: rgba(255, 255, 255, 0.25) !important;
+    --sb-nav-active-icon-color: #FFFFFF !important;
+    --sb-nav-active-icon-shadow: 0 0 14px rgba(255, 255, 255, 0.5) !important;
+    --sb-sub-color: #94A3B8 !important;
+    --sb-sub-hover-bg: rgba(56, 189, 248, 0.16) !important;
+    --sb-sub-hover-color: #FFFFFF !important;
+    --sb-sub-active-bg: rgba(56, 189, 248, 0.22) !important;
+    --sb-sub-active-border: rgba(56, 189, 248, 0.5) !important;
+    --sb-sub-active-color: #38BDF8 !important;
+    --sb-bottom-bg: #020617 !important;
+    --sb-user-card-bg: rgba(255, 255, 255, 0.07) !important;
+    --sb-user-card-border: rgba(56, 189, 248, 0.25) !important;
+    --sb-user-card-hover-border: #38BDF8 !important;
+    --sb-user-card-hover-bg: rgba(56, 189, 248, 0.16) !important;
+    --sb-user-name: #FFFFFF !important;
+    --sb-user-role: #60A5FA !important;
+    --sb-toggle-bg: rgba(255, 255, 255, 0.08) !important;
+    --sb-toggle-border: rgba(56, 189, 248, 0.25) !important;
+    --sb-toggle-color: #E2E8F0 !important;
+    --sb-toggle-hover-bg: linear-gradient(135deg, #2563EB, #38BDF8) !important;
+    --sb-toggle-hover-color: #FFFFFF !important;
+    --sb-flyout-bg: #06143C !important;
+    --sb-flyout-border: rgba(56, 189, 248, 0.35) !important;
+    --sb-flyout-shadow: 0 12px 36px rgba(0, 0, 0, 0.7) !important;
+  }
+
+  /* APPLY DYNAMIC THEME VALUES */
+  .sidebar {
+    background: var(--sb-bg) !important;
+    background-image: var(--sb-bg-img) !important;
+    border-right: 1px solid var(--sb-border) !important;
+    scrollbar-color: var(--sb-scrollbar) transparent;
+  }
+
+  [data-theme="dark"] .sidebar,
+  html[data-theme="dark"] .sidebar,
+  body[data-theme="dark"] .sidebar,
+  body.dark-mode .sidebar,
+  body.dark .sidebar {
+    background: var(--sb-bg) !important;
+    background-image: var(--sb-bg-img) !important;
+    border-right: 1px solid var(--sb-border) !important;
+  }
+  .sidebar::-webkit-scrollbar-thumb {
+    background: var(--sb-scrollbar);
+  }
+  .sidebar:hover::-webkit-scrollbar-thumb {
+    background: var(--sb-scrollbar-hover);
+  }
+
+  .sidebar-logo {
+    border-bottom: 1px solid var(--sb-border) !important;
+    background: var(--sb-logo-bg) !important;
+  }
+  .sidebar-logo-tagline {
+    color: var(--sb-logo-tagline) !important;
+  }
+
+  .sidebar-section-title {
+    color: var(--sb-section-title) !important;
+  }
+
+  .sidebar-nav a,
+  .sidebar-submenu-header {
+    color: var(--sb-nav-color) !important;
+  }
+
+  .sidebar-nav a:hover,
+  .sidebar-submenu-header:hover {
+    background: var(--sb-nav-hover-bg) !important;
+    color: var(--sb-nav-hover-color) !important;
+    border: 1px solid var(--sb-nav-hover-border) !important;
+    transform: translateX(3px);
+  }
+  .sidebar-nav a:hover .nav-label,
+  .sidebar-submenu-header:hover .nav-label {
+    color: var(--sb-nav-hover-color) !important;
+    font-weight: 700 !important;
+  }
+  .sidebar-nav a:hover .nav-icon-box,
+  .sidebar-submenu-header:hover .nav-icon-box {
+    transform: scale(1.08);
+  }
+
+  .sidebar-nav a.active,
+  .sidebar-submenu-header.active {
+    background: var(--sb-nav-active-bg) !important;
+    color: var(--sb-nav-active-color) !important;
+    font-weight: 800 !important;
+    border: 1px solid var(--sb-nav-active-border) !important;
+    box-shadow: var(--sb-nav-active-shadow) !important;
+    /* premium.css faol havolaga margin-left: 10px beradi — kartochka ichida
+       chap/o'ng bo'shliq teng bo'lishi uchun qaytarib tenglashtiramiz. */
+    margin-left: 7px !important;
+    margin-right: 7px !important;
+  }
+  .sidebar-nav a.active .nav-label,
+  .sidebar-submenu-header.active .nav-label { 
+    color: var(--sb-nav-active-color) !important; 
+    font-weight: 800 !important;
+  }
+  .sidebar-nav a.active .nav-icon-box,
+  .sidebar-submenu-header.active .nav-icon-box {
+    background: var(--sb-nav-active-icon-bg) !important;
+    color: var(--sb-nav-active-icon-color) !important;
+    border-radius: 8px;
+    box-shadow: var(--sb-nav-active-icon-shadow) !important;
+  }
+
+  /* Faol element endi kartochka ichida yorqin ramka bilan ajraladi —
+     ilgarigi chap "rail" kartochka chegarasidan tashqariga chiqib ketardi. */
+  .sidebar-nav a.active,
+  .sidebar-submenu-header.active { transform: none; }
+  .sidebar-nav a:hover,
+  .sidebar-submenu-header:hover { transform: none; }
+
+  .sidebar-submenu-items a.sub-item {
+    color: var(--sb-sub-color) !important;
+    font-weight: 600;
+    transition: all 0.18s ease;
+  }
+  .sidebar-submenu-items a.sub-item:hover {
+    color: var(--sb-sub-hover-color) !important;
+    background: var(--sb-sub-hover-bg) !important;
+    transform: translateX(3px);
+  }
+  .sidebar-submenu-items a.sub-item.active {
+    color: var(--sb-sub-active-color) !important;
+    font-weight: 700 !important;
+    background: var(--sb-sub-active-bg) !important;
+    border: 1px solid var(--sb-sub-active-border) !important;
+  }
+
+  .sidebar-bottom {
+    margin-top: auto;
+    padding: 12px 14px;
+    border-top: 1px solid var(--sb-border) !important;
+    background: var(--sb-bottom-bg) !important;
+    flex-shrink: 0;
+  }
+  .sidebar-user-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--sb-user-card-border) !important;
+    border-radius: 12px;
+    background: var(--sb-user-card-bg) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: all 0.2s ease;
+  }
+  .sidebar-user-card:hover { 
+    border-color: var(--sb-user-card-hover-border) !important; 
+    background: var(--sb-user-card-hover-bg) !important; 
+  }
+  .sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    flex: 1;
+    min-width: 0;
+  }
+  .sidebar-user:hover { background: transparent !important; }
+  .sidebar-user-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #2563EB, #38BDF8);
+    color: #fff;
+    font-weight: 800;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+  }
+  .sidebar-user-info { min-width: 0; flex: 1; }
+  .sidebar-user-info .name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--sb-user-name) !important;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .sidebar-user-info .role { font-size: 11px; color: var(--sb-user-role) !important; font-weight: 600; }
+  .sidebar-logout-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid rgba(239, 68, 68, 0.25) !important;
+    background: rgba(239, 68, 68, 0.08) !important;
+    color: #DC2626 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-size: 12px;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.18s ease;
+  }
+  .sidebar-logout-btn:hover { 
+    background: #EF4444 !important; 
+    color: #FFFFFF !important; 
+    transform: scale(1.05);
+  }
+
+  /* Colored Icon Containers */
+  .nav-icon-box {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13.5px;
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.05);
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Har bir bo'limning o'z rangi — ko'z bilan tez topish uchun */
+  .icon-dashboard   { color: #38BDF8; background: rgba(56, 189, 248, 0.16); }
+  .icon-deals       { color: #60A5FA; background: rgba(96, 165, 250, 0.16); }
+  .icon-nasiya      { color: #34D399; background: rgba(52, 211, 153, 0.16); }
+  .icon-tasks       { color: #818CF8; background: rgba(129, 140, 248, 0.16); }
+
+  .icon-clients       { color: #10B981; background: rgba(16, 185, 129, 0.16); }
+  .icon-kpi         { color: #22D3EE; background: rgba(34, 211, 238, 0.16); }
+  .icon-attendance  { color: #F472B6; background: rgba(244, 114, 182, 0.16); }
+  .icon-sms         { color: #FBBF24; background: rgba(251, 191, 36, 0.16); }
+  .icon-expenses    { color: #F87171; background: rgba(248, 113, 113, 0.16); }
+  .icon-history     { color: #FBBF24; background: rgba(251, 191, 36, 0.16); }
+  .icon-warehouse   { color: #A78BFA; background: rgba(167, 139, 250, 0.16); }
+  .icon-instagram   { color: #F472B6; background: rgba(244, 114, 182, 0.16); }
+  .icon-telegram    { color: #38BDF8; background: rgba(56, 189, 248, 0.16); }
+  .icon-telephony   { color: #34D399; background: rgba(52, 211, 153, 0.16); }
+  .icon-trello      { color: #60A5FA; background: rgba(96, 165, 250, 0.16); }
+  .icon-extra       { color: #C084FC; background: rgba(192, 132, 252, 0.16); }
+  .icon-tools       { color: #38BDF8; background: rgba(56, 189, 248, 0.16); }
+  .icon-ai          { color: #C084FC; background: rgba(192, 132, 252, 0.16); }
+  .icon-integrations{ color: #818CF8; background: rgba(129, 140, 248, 0.16); }
+  .icon-platform    { color: #A78BFA; background: rgba(167, 139, 250, 0.16); }
+  .icon-settings    { color: #94A3B8; background: rgba(148, 163, 184, 0.16); }
+
+  /* Submenu */
+  .sidebar-submenu-items {
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+    padding-left: 30px;
+    padding-right: 9px;
+    margin: 2px 0 4px 0;
+  }
+  .sidebar-submenu-items.open { display: flex; }
+  .sidebar-submenu-header .arrow-icon {
+    margin-left: auto;
+    font-size: 10px;
+    transition: transform 0.2s ease;
+    color: #64748B;
+  }
+  .sidebar-submenu-header.open .arrow-icon {
+    transform: rotate(90deg);
+  }
+
+  .sidebar-submenu-items a.sub-item {
+    font-size: 12.5px;
+    padding: 6px 10px;
+    margin: 1px 0;
+    border-radius: 8px;
+    color: var(--sb-sub-color) !important;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sidebar-submenu-items a.sub-item.active {
+    color: var(--sb-sub-active-color) !important;
+    font-weight: 700 !important;
+    background: var(--sb-sub-active-bg) !important;
+    border: 1px solid var(--sb-sub-active-border) !important;
+  }
+
+  /* Badges */
+  .nav-badge-pill {
+    margin-left: auto;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 10px;
+    background: #EF4444;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.25);
+  }
+  .nav-badge-pill.hidden { display: none; }
+
+  /* Nav rows carrying a trailing badge/tag */
+  .sidebar-nav a.nav-has-badge { justify-content: space-between; }
+  .nav-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .nav-tag-pill {
+    font-size: 9.5px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #8B5CF6, #2563EB);
+    color: #fff;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+
+  /* ── Collapsible (icon-only) sidebar ── */
+  .sidebar { width: 248px; min-width: 248px; transition: width 0.2s ease; }
+
+  .sidebar-collapse-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 10px 2px 10px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--sb-toggle-bg) !important;
+    border: 1px solid var(--sb-toggle-border) !important;
+    color: var(--sb-toggle-color) !important;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    flex-shrink: 0;
+  }
+  .sidebar-collapse-toggle:hover { 
+    background: var(--sb-toggle-hover-bg) !important; 
+    color: var(--sb-toggle-hover-color) !important; 
+    transform: translateX(2px);
+  }
+  .sidebar-collapse-toggle i.fa-angles-left { font-size: 11px; transition: transform 0.2s ease; }
+
+  @media (min-width: 769px) {
+    .sidebar.collapsed { width: 76px; min-width: 76px; }
+
+    .sidebar.collapsed .sidebar-collapse-toggle {
+      justify-content: center;
+      margin: 8px 18px 6px 18px;
+      padding: 7px 0;
+    }
+    .sidebar.collapsed .sidebar-collapse-toggle i.fa-angles-left { transform: rotate(180deg); }
+
+    .sidebar.collapsed .sidebar-logo { align-items: center; padding: 18px 0 14px; }
+    .sidebar.collapsed .sidebar-logo .logo-wordmark { display: none !important; }
+    .sidebar.collapsed .sidebar-logo .logo-icon-only { display: flex !important; }
+
+    .sidebar.collapsed .nav-label,
+    .sidebar.collapsed .sidebar-collapse-toggle .toggle-label,
+    .sidebar.collapsed .section-title-text,
+    .sidebar.collapsed .sidebar-logo-tagline,
+    .sidebar.collapsed .sidebar-user-info {
+      opacity: 0;
+      max-width: 0;
+      margin-left: 0;
+      margin-right: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .sidebar.collapsed .arrow-icon,
+    .sidebar.collapsed .nav-badge-pill,
+    .sidebar.collapsed .nav-tag-pill,
+    .sidebar.collapsed .sidebar-submenu-items:not(.flyout),
+    .sidebar.collapsed .sidebar-logout-btn {
+      display: none !important;
+    }
+
+    .sidebar.collapsed .sidebar-submenu-items.flyout {
+      display: flex !important;
+      position: fixed;
+      z-index: 3000;
+      min-width: 196px;
+      padding: 7px;
+      margin: 0;
+      background: var(--sb-flyout-bg);
+      border: 1px solid var(--sb-flyout-border);
+      border-radius: 12px;
+      box-shadow: var(--sb-flyout-shadow);
+    }
+    .sidebar.collapsed .sidebar-submenu-items.flyout a.sub-item {
+      padding: 7px 10px;
+      font-size: 12.5px;
+    }
+
+    .sidebar.collapsed .sidebar-section-card { margin: 6px 8px 10px; padding: 6px 0; }
+    .sidebar.collapsed .sidebar-section-title { justify-content: center; padding: 6px 0 4px 0; gap: 0; }
+    .sidebar.collapsed .sidebar-nav a,
+    .sidebar.collapsed .sidebar-submenu-header {
+      justify-content: center !important;
+      padding: 8px 0 !important;
+      margin: 2px 8px !important;
+      gap: 0 !important;
+    }
+    .sidebar.collapsed .nav-main { gap: 0; justify-content: center; }
+    .sidebar.collapsed .sidebar-nav a.active::before,
+    .sidebar.collapsed .sidebar-submenu-header.active::before { display: none; }
+    .sidebar.collapsed .sidebar-bottom { padding: 12px 8px; }
+    .sidebar.collapsed .sidebar-user-card { justify-content: center; padding: 8px 0; gap: 0; }
+    .sidebar.collapsed .sidebar-user { justify-content: center; flex: 0 0 auto; }
+  }
+
+  .sidebar-tooltip {
+    position: fixed;
+    z-index: 3000;
+    background: #0B1120;
+    color: #F8FAFC;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .sidebar-tooltip.visible { opacity: 1; transform: translateX(0); }
+
+  @media (max-width: 768px) {
+    .sidebar-collapse-toggle { display: none !important; }
+  }
+
+  /* ── Theme-specific logo switching ── */
+  .logo-dark-theme, .icon-dark-theme,
+  .logo-light-theme, .icon-light-theme {
+    display: none;
+  }
+  
+  [data-theme="dark"] .logo-dark-theme { display: block !important; }
+  [data-theme="dark"] .logo-light-theme { display: none !important; }
+  
+  :root:not([data-theme="dark"]) .logo-dark-theme,
+  [data-theme="light"] .logo-dark-theme { display: none !important; }
+  :root:not([data-theme="dark"]) .logo-light-theme,
+  [data-theme="light"] .logo-light-theme { display: block !important; }
+
+  .sidebar.collapsed [data-theme="dark"] .icon-dark-theme { display: block !important; }
+  .sidebar.collapsed:not([data-theme="dark"]) .icon-light-theme,
+  .sidebar.collapsed [data-theme="light"] .icon-light-theme { display: block !important; }
+  </style>
+
+  <!-- Logo Header -->
+  <%# Korxona brendi (Sozlamalar → Kompaniya): o'z logosi bo'lsa — u, bo'lmasa nom matni %>
+  <% const _sb = (typeof companyBrand !== 'undefined' && companyBrand) ? companyBrand : null;
+     const _sbName = (_sb && _sb.name) ? _sb.name : 'Selo CRM';
+     const _sbLogo = (_sb && _sb.logoUrl) ? _sb.logoUrl : null; %>
+  <a href="/" class="sidebar-logo" title="<%= _sbName %>">
+    <% if (_sbLogo) { %>
+    <img src="<%= _sbLogo %>" alt="<%= _sbName %>" class="logo-wordmark sidebar-brand-logo" style="background:#fff; border-radius:8px; padding:4px;">
+    <img src="<%= _sbLogo %>" alt="<%= _sbName %>" class="logo-icon-only" style="background:#fff; border-radius:6px; padding:2px;">
+    <% } else if (_sbName === 'Selo CRM') { %>
+    <img src="/img/logo-white.png?v=15" alt="Selo CRM" class="logo-wordmark sidebar-brand-logo">
+    <img src="/img/logo-icon.png?v=15" alt="Selo" class="logo-icon-only">
+    <% } else { %>
+    <span class="logo-wordmark" style="display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:800; color:#fff; letter-spacing:-0.3px; text-align:center; line-height:1.2; max-width:170px;"><%= _sbName %></span>
+    <span class="logo-icon-only" style="align-items:center; justify-content:center; font-size:15px; font-weight:800; color:#fff; background:rgba(255,255,255,0.12); border-radius:8px;"><%= String(_sbName).trim().charAt(0).toUpperCase() %></span>
+    <% } %>
+  </a>
+
+  <!-- Collapse / Expand Toggle -->
+  <div class="sidebar-collapse-toggle" onclick="toggleSidebarCollapse()" data-tooltip="Kengaytirish">
+    <i class="fas fa-angles-left"></i>
+    <span class="toggle-label">Yig'ish</span>
+  </div>
+
+  <!-- Navigation Groups -->
+  <nav class="sidebar-nav" style="padding: 8px 0;">
+
+    <!-- 1. ASOSIY SAVDO (Core Pipeline) -->
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-layer-group" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Asosiy Savdo</span>
+      </div>
+
+      <a href="/" class="<%= activePage === 'dashboard' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-dashboard"><i class="fas fa-chart-line"></i></span>
+        <span class="nav-label">Tahlil</span>
+      </a>
+
+      <% if (canShow('deals')) { %>
+      <a href="/deals" class="<%= activePage === 'deals' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-deals"><i class="fas fa-handshake"></i></span>
+        <span class="nav-label">Sdelkalar</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('tasks')) { %>
+      <a href="/tasks" class="<%= activePage === 'tasks' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-tasks"><i class="fas fa-check-circle"></i></span>
+        <span class="nav-label">Vazifalar</span>
+        <span id="sidebar-task-badge" class="nav-badge-pill hidden">0</span>
+      </a>
+      <% } %>
+
+      <%# Mijozlar bazasi (to'liq kartochka bilan) — CRM yadrosi, barcha
+          tariflarda asosiy bo'lim. Ilgari sotiladigan tariflarda u
+          "Qo'shimcha" ichiga yashirilgan edi, operator esa uni umuman topa
+          olmasdi. Pastdagi "Qo'shimcha" bloki shu bayroqqa qaraydi. %>
+      <% const mijozlarAsosiy = true; %>
+      <% if (mijozlarAsosiy && canShow('clients')) { %>
+      <a href="/clients" class="<%= activePage === 'clients' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-clients"><i class="fas fa-address-book"></i></span>
+        <span class="nav-label">Mijozlar</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('warehouse', 'warehouse')) { %>
+      <a href="/warehouse" class="<%= activePage === 'warehouse' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-warehouse"><i class="fas fa-warehouse"></i></span>
+        <span class="nav-label">Ombor</span>
+      </a>
+      <% } %>
+    </div>
+
+
+    <!-- 2. MOLIYA (Finance & Nasiya Control) -->
+    <%
+      // Tarix (yopilgan oylar) — moliyaviy yakun; faqat admin (server: requireRole('admin'))
+      const tarixKorinadi = canShow('history') && user && user.role === 'admin';
+    %>
+    <% if (user.role === 'admin' && typeof hasModule === 'function' && hasModule('quvur')) { %>
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-industry" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Quvur ishlab chiqarish</span>
+      </div>
+      <% [['savdo','Savdo','fa-cash-register','#10B981'],['ombor','Ombor','fa-warehouse','#F59E0B'],['kirim','Xomashyo kirimi','fa-truck-loading','#6366F1'],['ishlab','Ishlab chiqarish','fa-cogs','#0EA5E9'],['qarz','Qarzdorlar (muddat)','fa-hand-holding-usd','#EF4444'],['xarajat','Xarajatlar','fa-receipt','#F87171'],['hisobot','Hisobotlar','fa-chart-line','#8B5CF6'],['xodim','Xodimlar (bot)','fa-user-clock','#14B8A6'],['import','Excel import','fa-file-excel','#22C55E'],['sozlama','Quvur sozlamalari','fa-sliders-h','#64748B']].forEach(function(it){ %>
+      <a href="/quvur/<%= it[0] %>" class="<%= activePage === 'quvur-' + it[0] ? 'active' : '' %>">
+        <span class="nav-icon-box" style="background:<%= it[3] %>22; color:<%= it[3] %>;"><i class="fas <%= it[2] %>"></i></span>
+        <span class="nav-label"><%= it[1] %></span>
+      </a>
+      <% }); %>
+    </div>
+    <% } %>
+
+    <% if (canShow('nasiya', 'nasiya') || canShow('kpi', 'kpi') || canShow('attendance', 'attendance') || canShow('expenses', 'expenses') || tarixKorinadi) { %>
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-coins" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Moliya</span>
+      </div>
+
+      <% if (canShow('nasiya', 'nasiya')) { %>
+      <a href="/nasiya" class="<%= activePage === 'nasiya' || activePage === 'nasiya-list' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-nasiya"><i class="fas fa-wallet"></i></span>
+        <span class="nav-label">Nasiya</span>
+      </a>
+
+      <a href="/nasiya/qarzdorlar" class="<%= activePage === 'nasiya-qarzdorlar' ? 'active' : '' %>">
+        <span class="nav-icon-box" style="background:rgba(239,68,68,0.12); color:#EF4444;"><i class="fas fa-hand-holding-usd"></i></span>
+        <span class="nav-label">Qarzdorlik</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('kpi', 'kpi')) { %>
+      <a href="/kpi" class="<%= activePage === 'kpi' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-kpi"><i class="fas fa-file-invoice-dollar"></i></span>
+        <span class="nav-label">Oylik & KPI</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('attendance', 'attendance')) { %>
+      <a href="/attendance" class="<%= activePage === 'attendance' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-attendance"><i class="fas fa-user-clock"></i></span>
+        <span class="nav-label">Davomat</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('expenses', 'expenses')) { %>
+      <a href="/expenses" class="<%= activePage === 'expenses' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-expenses"><i class="fas fa-receipt"></i></span>
+        <span class="nav-label">Xarajatlar</span>
+      </a>
+      <% } %>
+
+      <% if (tarixKorinadi) { %>
+      <a href="/history" class="<%= activePage === 'history' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-history"><i class="fas fa-history"></i></span>
+        <span class="nav-label">Tarix</span>
+      </a>
+      <% } %>
+    </div>
+    <% } %>
+
+
+    <!-- 3. KOMMUNIKATSIYA (Channels & CRM Tools) -->
+    <% if (canShow('instagram', 'instagram') || canShow('telegram', 'telegram') || canShow('telephony', 'telephony') || canShow('sms', 'sms')) { %>
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-comments" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Kommunikatsiya</span>
+      </div>
+
+      <% if (canShow('instagram', 'instagram')) { %>
+      <div class="sidebar-submenu-container">
+        <div class="sidebar-submenu-header <%= activePage.startsWith('instagram') ? 'active' : '' %>" onclick="toggleSubmenu(this)">
+          <span class="nav-icon-box icon-instagram"><i class="fab fa-instagram"></i></span>
+          <span class="nav-label">Instagram</span>
+          <i class="fas fa-chevron-right arrow-icon"></i>
+        </div>
+        <div class="sidebar-submenu-items">
+          <a href="/instagram?filter=direct" class="sub-item <%= activePage === 'instagram-direct' ? 'active' : '' %>" style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span style="width:6px; height:6px; border-radius:50%; background:#E1306C; display:inline-block;"></span> Direct
+            </div>
+            <span id="sidebar-instagram-badge" class="nav-badge-pill hidden">0</span>
+          </a>
+          <a href="/instagram?filter=comment" class="sub-item <%= activePage === 'instagram-comment' ? 'active' : '' %>">
+            <span style="width:6px; height:6px; border-radius:50%; background:#405DE6; display:inline-block;"></span> Izohlar
+          </a>
+        </div>
+      </div>
+      <% } %>
+
+      <% if (canShow('telegram', 'telegram')) { %>
+      <a href="/telegram" class="nav-has-badge <%= activePage.startsWith('telegram') ? 'active' : '' %>">
+        <span class="nav-main">
+          <span class="nav-icon-box icon-telegram"><i class="fab fa-telegram-plane"></i></span>
+          <span class="nav-label">Telegram</span>
+        </span>
+        <span id="sidebar-telegram-badge" class="nav-badge-pill hidden">0</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('telephony', 'telephony')) { %>
+      <a href="/telephony" class="<%= activePage === 'telephony' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-telephony"><i class="fas fa-phone-alt"></i></span>
+        <span class="nav-label">Telefoniya</span>
+      </a>
+      <% } %>
+
+      <% if (canShow('sms', 'sms')) { %>
+      <a href="/sms" class="<%= activePage === 'sms' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-sms"><i class="fas fa-sms"></i></span>
+        <span class="nav-label">SMS rassilka</span>
+      </a>
+      <% } %>
+    </div>
+    <% } %>
+
+
+    <!-- 4. INTEGRATSIYALAR & HUB -->
+    <%# Sarlavha faqat ichida kamida bitta havola bo'lsa (Asboblar va Integratsiyalar — faqat admin) %>
+    <% if ((user && user.role === 'admin' && (canShow('extras', 'extras') || canShow('integrations'))) || canShow('trello', 'trello') || canShow('ai', 'ai')) { %>
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-plug" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Integratsiyalar & Hub</span>
+      </div>
+
+      <% if (user && user.role === 'admin') { %>
+      <% if (canShow('extras', 'extras')) { %>
+      <a href="/extra/tools" class="<%= activePage === 'extra-tools' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-tools"><i class="fas fa-rocket"></i></span>
+        <span class="nav-label">Tezkor Hub</span>
+      </a>
+      <% } %>
+      <% } %>
+
+      <% if (canShow('trello', 'trello')) { %>
+      <a href="/trello" class="<%= (activePage === 'trello' || activePage === 'kanban') ? 'active' : '' %>">
+        <span class="nav-icon-box icon-trello"><i class="fab fa-trello"></i></span>
+        <span class="nav-label">Trello</span>
+      </a>
+      <% } %>
+
+      <% if (user && user.role === 'admin') { %>
+      <% if (canShow('integrations')) { %>
+      <a href="/integrations" class="<%= activePage === 'integrations' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-integrations"><i class="fas fa-plug"></i></span>
+        <span class="nav-label">Integratsiyalar</span>
+      </a>
+      <% } %>
+      <% } %>
+
+      <% if (canShow('ai', 'ai')) { %>
+      <a href="/ai" class="nav-has-badge <%= activePage === 'ai' ? 'active' : '' %>">
+        <span class="nav-main">
+          <span class="nav-icon-box icon-ai"><i class="fas fa-robot"></i></span>
+          <span class="nav-label">Selo AI</span>
+        </span>
+        <span class="nav-tag-pill">AI</span>
+      </a>
+      <% } %>
+    </div>
+    <% } %>
+
+
+    <!-- 5. TIZIM SOZLAMALARI -->
+    <div class="sidebar-section-card">
+      <div class="sidebar-section-title">
+        <i class="fas fa-cog" style="font-size: 9.5px; opacity: 0.7;"></i> <span class="section-title-text">Tizim Sozlamalari</span>
+      </div>
+
+      <% if (!mijozlarAsosiy || canShow('extras', 'extras')) { %>
+      <div class="sidebar-submenu-container">
+        <div class="sidebar-submenu-header <%= (activePage.startsWith('extra') || activePage === 'clients' || activePage === 'plans') ? 'active' : '' %>" onclick="toggleSubmenu(this)">
+          <span class="nav-icon-box icon-extra"><i class="fas fa-folder-plus"></i></span>
+          <span class="nav-label">Qo'shimcha</span>
+          <i class="fas fa-chevron-right arrow-icon"></i>
+        </div>
+        <div class="sidebar-submenu-items">
+          <% if (!mijozlarAsosiy) { %>
+          <a href="/clients" class="sub-item <%= activePage === 'clients' ? 'active' : '' %>">
+            <span style="width:6px; height:6px; border-radius:50%; background:#10B981; display:inline-block;"></span> Mijozlar
+          </a>
+          <% } %>
+          <%# /plans "extras" moduli bilan cheklangan — havola ham shunga mos %>
+          <% if (canShow('extras', 'extras')) { %>
+          <a href="/plans" class="sub-item <%= activePage === 'plans' ? 'active' : '' %>">
+            <span style="width:6px; height:6px; border-radius:50%; background:#FF9500; display:inline-block;"></span> Rejalar
+          </a>
+          <% } %>
+          <%# /extra/drivers va /extra/branches server tomonda admin/manager —
+              operatorga havola ko'rsatilsa 403 ga olib borardi %>
+          <% if (canShow('extras', 'extras') && user.role !== 'operator') { %>
+          <a href="/extra/drivers"  class="sub-item <%= activePage === 'extra-drivers'   ? 'active' : '' %>">
+            <span style="width:6px; height:6px; border-radius:50%; background:#6366F1; display:inline-block;"></span> Shopirlar
+          </a>
+          <a href="/extra/branches" class="sub-item <%= activePage === 'extra-branches'  ? 'active' : '' %>">
+            <span style="width:6px; height:6px; border-radius:50%; background:#A855F7; display:inline-block;"></span> Ishonch filiallari
+          </a>
+          <% } %>
+        </div>
+      </div>
+      <% } %>
+
+      <%# Sozlamalar — hamma uchun (operator faqat Profil/Til tablarini ko'radi) %>
+      <a href="/settings" class="<%= activePage === 'settings' ? 'active' : '' %>">
+        <span class="nav-icon-box icon-settings"><i class="fas fa-cog"></i></span>
+        <span class="nav-label"><%= user && user.role === 'operator' ? 'Profil' : 'Sozlamalar' %></span>
+      </a>
+    </div>
+
+  </nav>
+
+  <!-- Bottom User Profile Card -->
+  <div class="sidebar-bottom">
+    <div class="sidebar-user-card">
+      <div class="sidebar-user" onclick="window.location.href='/settings'" data-tooltip="<%= user ? user.fullName : '' %>">
+        <div class="sidebar-user-avatar">
+          <%= user && user.fullName ? user.fullName.charAt(0).toUpperCase() : 'U' %>
+        </div>
+        <div class="sidebar-user-info">
+          <div class="name"><%= user ? user.fullName : '' %></div>
+          <div class="role"><%= user && user.role === 'admin' ? 'Administrator' : (user && user.role === 'operator' ? 'Operator' : 'Menejer') %></div>
+        </div>
+      </div>
+      <button class="sidebar-logout-btn" onclick="logout()" title="Chiqish">
+        <i class="fas fa-sign-out-alt"></i>
+      </button>
+    </div>
+  </div>
+
+</aside>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   TARIF MODULLARI — MIJOZ TOMONI
+   Sahifalar kartochkalarni JS orqali chizadi, shuning uchun EJS sharti
+   ularga yetib bormaydi. Yechim: modulga tegishli har qanday element
+   data-module="nomi" bilan belgilanadi va tarifda yo'q bo'lsa DOM'dan
+   olib tashlanadi. MutationObserver keyin qo'shilgan elementlarni ham
+   ushlaydi — bu faqat ko'rinish uchun, ma'lumot server tomonida ham
+   requireModule bilan yopilgan.
+   ═══════════════════════════════════════════════════════════════ */
+window.SELO_MODULES = <%- JSON.stringify(typeof modules !== 'undefined' ? modules : (typeof hasModule === 'function' ? null : [])).replace(/</g, '\\u003c') %> || null;
+// Joriy xodimning amal ruxsatlari. Admin uchun `null` — hech narsa
+// yashirilmaydi. Bu FAQAT ko'rinish uchun; haqiqiy himoya serverda
+// (requirePermission) va u chetlab o'tilmaydi.
+window.SELO_PERMS = <%- JSON.stringify((function () {
+  if (!user || user.role === 'admin') return null;
+  let raw = null;
+  try { raw = user.allowedSections ? JSON.parse(user.allowedSections) : null; } catch (e) {}
+  const belgilangan = raw !== null && raw !== undefined;
+  if (user.role !== 'operator' && !belgilangan) return null;
+  // Operatorga ruxsat hali belgilanmagan — server bilan bir xil standart (parseAccess)
+  if (!belgilangan) return typeof operatorDefaultActions !== 'undefined' ? operatorDefaultActions : [];
+  if (Array.isArray(raw)) return [];
+  return (raw && Array.isArray(raw.actions)) ? raw.actions : [];
+})()).replace(/</g, '\\u003c') %>;
+window.seloCan = function (key) {
+  if (!window.SELO_PERMS) return true;      // admin yoki cheklanmagan
+  return window.SELO_PERMS.indexOf(key) !== -1;
+};
+window.SELO_EDITION_LABEL = <%- JSON.stringify(typeof editionLabel !== 'undefined' ? editionLabel : '').replace(/</g, '\\u003c') %>;
+window.seloHasModule = function (name) {
+  if (!window.SELO_MODULES) return true;      // ro'yxat noma'lum — hech narsa yashirilmaydi
+  return window.SELO_MODULES.indexOf(name) !== -1;
+};
+(function () {
+  // DIQQAT: element DOM'dan O'CHIRILMAYDI, faqat yashiriladi.
+  // Sahifa skriptlari maydonlarga document.getElementById(...).value
+  // orqali murojaat qiladi — o'chirib yuborilsa, ular xato beradi va
+  // sdelka saqlash kabi asosiy amallar ishlamay qoladi. Yashirish esa
+  // ko'rinishni tozalaydi, kodni esa buzmaydi.
+  var style = document.createElement('style');
+  style.textContent = '[data-module-off]{display:none !important;}';
+  (document.head || document.documentElement).appendChild(style);
+
+  function sweep(root) {
+    if (!root || !root.querySelectorAll) return;
+    var list = root.querySelectorAll('[data-module]:not([data-module-off])');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      var need = el.getAttribute('data-module');
+      if (need && !window.seloHasModule(need)) {
+        el.setAttribute('data-module-off', '');
+        el.setAttribute('aria-hidden', 'true');
+      }
+    }
+    // Ruxsati yo'q amallar tugmasi ham yashiriladi — foydalanuvchi
+    // bosib 403 olmasin. data-perm="deals.delete" ko'rinishida.
+    var pl = root.querySelectorAll('[data-perm]:not([data-module-off])');
+    for (var j = 0; j < pl.length; j++) {
+      var pe = pl[j];
+      var pk = pe.getAttribute('data-perm');
+      if (pk && !window.seloCan(pk)) {
+        pe.setAttribute('data-module-off', '');
+        pe.setAttribute('aria-hidden', 'true');
+      }
+    }
+    if (root.nodeType === 1 && root.hasAttribute && root.hasAttribute('data-module')
+        && !root.hasAttribute('data-module-off')) {
+      var n = root.getAttribute('data-module');
+      if (n && !window.seloHasModule(n)) {
+        root.setAttribute('data-module-off', '');
+        root.setAttribute('aria-hidden', 'true');
+      }
+    }
+  }
+  sweep(document);
+  new MutationObserver(function (muts) {
+    muts.forEach(function (m) {
+      m.addedNodes.forEach(function (n) { if (n.nodeType === 1) sweep(n); });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () { sweep(document); });
+})();
+
+/* Tarifda yo'q modulning API'siga so'rov yubormaymiz.
+   Sahifalar (sdelka, tahlil, ombor…) bir nechta bo'limdan ma'lumot
+   yig'adi; modul o'chirilgan bo'lsa har bir chaqiruv 404 qaytarib,
+   konsolni xatoga to'ldiradi va ba'zi UI qismlarini buzadi.
+   Shuning uchun bunday so'rovlar shu yerda bo'sh javob bilan
+   to'xtatiladi — server tomonidagi requireModule himoyasi joyida
+   qoladi, bu faqat keraksiz so'rovni oldini oladi. */
+window.SELO_API_MODULE = {
+  '/api/nasiya': 'nasiya',
+  '/api/expenses': 'expenses',
+  '/api/warehouse': 'warehouse',
+  '/api/product-catalog': 'warehouse',
+  '/api/1c': 'warehouse',
+  '/api/instagram': 'instagram',
+  '/api/telegram': 'telegram',
+  '/api/telephony': 'telephony',
+  '/api/sms': 'sms',
+  '/api/attendance': 'attendance',
+  '/api/ai': 'ai',
+  '/api/kanban': 'trello',
+  '/api/extra': 'extras',
+  '/api/delivery': 'extras'
+};
+(function () {
+  var nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var path = url.replace(location.origin, '').split('?')[0];
+      for (var prefix in window.SELO_API_MODULE) {
+        if (path.indexOf(prefix) === 0 && !window.seloHasModule(window.SELO_API_MODULE[prefix])) {
+          // Bo'sh, lekin to'g'ri shakldagi javob — chaqiruvchi kod
+          // xatosiz davom etadi va bo'lim shunchaki bo'sh ko'rinadi.
+          return Promise.resolve(new Response('[]', {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          }));
+        }
+      }
+    } catch (e) { /* filtr ishlamasa — oddiy so'rov ketaveradi */ }
+    return nativeFetch(input, init);
+  };
+})();
+
+function closeSubmenuFlyouts() {
+  document.querySelectorAll('.sidebar-submenu-items.flyout').forEach(el => {
+    el.classList.remove('flyout');
+    el.style.left = '';
+    el.style.top = '';
+  });
+}
+
+function isSidebarIconOnly() {
+  const sidebar = document.querySelector('.sidebar');
+  return sidebar.classList.contains('collapsed') && window.innerWidth > 768;
+}
+
+function toggleSubmenu(header, event) {
+  if (event) {
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    if (typeof event.stopPropagation === 'function') event.stopPropagation();
+  }
+  const container = header.closest('.sidebar-submenu-container') || header.parentElement;
+  const items = container ? container.querySelector('.sidebar-submenu-items') : header.nextElementSibling;
+  if (!items) return;
+
+  if (isSidebarIconOnly()) {
+    const wasOpen = items.classList.contains('flyout');
+    closeSubmenuFlyouts();
+    if (wasOpen) return;
+    const r = header.getBoundingClientRect();
+    const railRight = document.querySelector('.sidebar').getBoundingClientRect().left + 76;
+    items.classList.add('flyout');
+    items.style.left = (railRight + 10) + 'px';
+    const maxTop = window.innerHeight - items.offsetHeight - 12;
+    items.style.top = Math.max(12, Math.min(r.top, maxTop)) + 'px';
+    return;
+  }
+
+  const isOpen = items.classList.contains('open');
+  items.classList.toggle('open', !isOpen);
+  header.classList.toggle('open', !isOpen);
+}
+
+function toggleSidebarCollapse() {
+  const sidebar = document.querySelector('.sidebar');
+  closeSubmenuFlyouts();
+  const collapsed = sidebar.classList.toggle('collapsed');
+  localStorage.setItem('selo-sidebar-collapsed', collapsed ? '1' : '0');
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.sidebar-submenu-container')) closeSubmenuFlyouts();
+});
+window.addEventListener('resize', closeSubmenuFlyouts);
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.sidebar-submenu-container').forEach(container => {
+    if (container.querySelector('.sub-item.active')) {
+      container.querySelector('.sidebar-submenu-items')?.classList.add('open');
+      container.querySelector('.sidebar-submenu-header')?.classList.add('open');
+    }
+  });
+
+  // Auto-fill hover tooltips (used only in collapsed/icon-only mode) from each item's own label
+  document.querySelectorAll('.sidebar-nav a, .sidebar-submenu-header').forEach(el => {
+    const label = el.querySelector('.nav-label');
+    if (label && !el.hasAttribute('data-tooltip')) {
+      el.setAttribute('data-tooltip', label.textContent.trim());
+    }
+  });
+
+  const sidebar = document.querySelector('.sidebar');
+  const tip = document.createElement('div');
+  tip.className = 'sidebar-tooltip';
+  document.body.appendChild(tip);
+
+  sidebar.addEventListener('mouseover', (e) => {
+    if (!sidebar.classList.contains('collapsed') || window.innerWidth <= 768) return;
+    const target = e.target.closest('[data-tooltip]');
+    if (!target) return;
+    const text = target.getAttribute('data-tooltip');
+    if (!text) return;
+    tip.textContent = text;
+    const r = target.getBoundingClientRect();
+    tip.style.left = (r.right + 12) + 'px';
+    tip.style.top = r.top + r.height / 2 + 'px';
+    tip.style.marginTop = (-tip.offsetHeight / 2) + 'px';
+    tip.classList.add('visible');
+  });
+
+  sidebar.addEventListener('mouseout', (e) => {
+    if (e.target.closest('[data-tooltip]')) tip.classList.remove('visible');
+  });
+  sidebar.addEventListener('scroll', () => {
+    tip.classList.remove('visible');
+    closeSubmenuFlyouts();
+  }, { passive: true });
+});
+</script>

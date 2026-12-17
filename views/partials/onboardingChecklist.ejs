@@ -1,0 +1,72 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     "BOSHLASH" CHEKLISTI — yangi kompaniya birinchi marta kirganda
+     nima qilishi kerakligini aniq ko'rsatadi. Faqat admin ko'radi,
+     faqat sozlash tugallanmagan bo'lsa chiqadi, "Keyinroq" bosilsa
+     shu tenant uchun butunlay yopiladi (CompanySettings.onboardingDismissed).
+     ═══════════════════════════════════════════════════════════════════ -->
+<style>
+.obc-banner { display:none; background:linear-gradient(135deg, rgba(37,99,235,0.06), rgba(139,92,246,0.06)); border:1px solid rgba(37,99,235,0.15); border-radius:16px; padding:16px 20px; margin-bottom:16px; }
+.obc-banner.show { display:block; }
+.obc-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+.obc-title { font-size:14px; font-weight:800; display:flex; align-items:center; gap:8px; }
+.obc-progress-wrap { flex:1; max-width:160px; height:6px; background:var(--border); border-radius:99px; overflow:hidden; margin:0 12px; }
+.obc-progress-bar { height:100%; background:linear-gradient(90deg,#2563EB,#8B5CF6); border-radius:99px; transition:width 0.3s ease; }
+.obc-dismiss { background:none; border:none; font-size:12px; color:var(--text-tertiary); cursor:pointer; font-weight:600; }
+.obc-dismiss:hover { color:var(--text-primary); }
+.obc-steps { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px,1fr)); gap:8px; }
+.obc-step { display:flex; align-items:center; gap:9px; padding:9px 12px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border); cursor:pointer; font-size:12.5px; font-weight:600; transition:border-color 0.15s ease; }
+.obc-step:hover { border-color:var(--brand); }
+.obc-step.done { opacity:0.55; }
+.obc-step-icon { width:18px; height:18px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; flex-shrink:0; }
+.obc-step.done .obc-step-icon { background:#10B981; color:#fff; }
+.obc-step:not(.done) .obc-step-icon { border:2px solid var(--border); }
+.obc-step.done .obc-step-label { text-decoration:line-through; }
+</style>
+
+<div class="obc-banner" id="obcBanner">
+  <div class="obc-head">
+    <div class="obc-title"><i class="fas fa-rocket" style="color:#8B5CF6"></i> Boshlash uchun</div>
+    <div class="obc-progress-wrap"><div class="obc-progress-bar" id="obcProgressBar" style="width:0%"></div></div>
+    <button type="button" class="obc-dismiss" onclick="obcDismiss()">Keyinroq <i class="fas fa-times"></i></button>
+  </div>
+  <div class="obc-steps" id="obcSteps"></div>
+</div>
+
+<script>
+function _obcEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function _obcLink(u) {
+  u = String(u == null ? '' : u).trim();
+  return _obcEsc(JSON.stringify(/^(https?:\/\/|\/(?!\/))/i.test(u) ? u : '#'));
+}
+async function obcLoad() {
+  try {
+    const res = await fetch('/api/settings/onboarding-status');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.visible) return;
+    const banner = document.getElementById('obcBanner');
+    const stepsEl = document.getElementById('obcSteps');
+    const doneCount = data.steps.filter(s => s.done).length;
+    document.getElementById('obcProgressBar').style.width = Math.round(doneCount / data.steps.length * 100) + '%';
+    stepsEl.innerHTML = data.steps.map(s => `
+      <div class="obc-step ${s.done ? 'done' : ''}" onclick="window.location.href=${_obcLink(s.link)}">
+        <span class="obc-step-icon">${s.done ? '<i class="fas fa-check"></i>' : ''}</span>
+        <span class="obc-step-label">${_obcEsc(s.label)}</span>
+      </div>`).join('');
+    banner.classList.add('show');
+  } catch (e) { /* jim — sozlama ko'rinmasligi tizimni to'xtatmasin */ }
+}
+async function obcDismiss() {
+  document.getElementById('obcBanner').classList.remove('show');
+  try {
+    await fetch('/api/settings/onboarding-dismiss', { method: 'PATCH' });
+  } catch (e) {}
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', obcLoad);
+} else {
+  obcLoad();
+}
+</script>

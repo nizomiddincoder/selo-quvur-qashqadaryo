@@ -1,0 +1,57 @@
+<%#
+  Sozlamalar → Ko'rinish: yorug'/qorong'i mavzu. Har bir xodim o'zi tanlaydi,
+  shu brauzerda saqlanadi (localStorage 'crm-theme', public/js/main.js applyTheme).
+%>
+<style>
+.sta-themes { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 16px; }
+.sta-theme { border: 2px solid var(--border); border-radius: 16px; background: var(--surface-card, #fff); padding: 10px; cursor: pointer; text-align: left; color: var(--text-primary); }
+.sta-theme:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--border)); }
+.sta-theme.on { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft, rgba(37,99,235,.12)); }
+.sta-theme b { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 10px 4px 2px; }
+.sta-theme span { display: block; font-size: 12.5px; color: var(--text-tertiary); margin: 0 4px 4px; }
+.sta-mock { height: 120px; border-radius: 10px; display: grid; grid-template-columns: 26% 1fr; overflow: hidden; border: 1px solid rgba(148,163,184,.35); }
+.sta-mock .s { padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.sta-mock .s i { display: block; height: 6px; border-radius: 3px; }
+.sta-mock .m { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+.sta-mock .m i { display: block; height: 30px; border-radius: 6px; }
+.sta-mock.light { background: #F1F5F9; } .sta-mock.light .s { background: #fff; } .sta-mock.light .s i { background: #E2E8F0; } .sta-mock.light .m i { background: #fff; border: 1px solid #E2E8F0; }
+.sta-mock.dark { background: #0B1220; } .sta-mock.dark .s { background: #111A2E; } .sta-mock.dark .s i { background: #1E293B; } .sta-mock.dark .m i { background: #111A2E; border: 1px solid #1E293B; }
+.sta-mock .s i:first-child { background: #2563EB; }
+.sta-note { font-size: 12.5px; color: var(--text-tertiary); margin-top: 12px; }
+@media (max-width: 600px) { .sta-themes { grid-template-columns: 1fr 1fr; gap: 10px; } }
+</style>
+
+<div class="settings-pane" id="pane-appearance">
+  <div class="stk">
+    <div class="stk-hd">
+      <div>
+        <h2>Ko'rinish</h2>
+        <p>Tizim qaysi ranglarda ko'rinsin. Tanlov darhol qo'llanadi.</p>
+      </div>
+    </div>
+    <div class="sta-themes" role="radiogroup" aria-label="Mavzu">
+      <button type="button" class="sta-theme" role="radio" data-theme-opt="light" onclick="staTheme('light')">
+        <div class="sta-mock light"><div class="s"><i></i><i></i><i></i><i></i></div><div class="m"><i></i><i></i><i></i><i></i></div></div>
+        <b><i class="fas fa-sun"></i> Yorug'</b><span>Kunduzgi ish uchun</span>
+      </button>
+      <button type="button" class="sta-theme" role="radio" data-theme-opt="dark" onclick="staTheme('dark')">
+        <div class="sta-mock dark"><div class="s"><i></i><i></i><i></i><i></i></div><div class="m"><i></i><i></i><i></i><i></i></div></div>
+        <b><i class="fas fa-moon"></i> Qorong'i</b><span>Ko'zni kamroq charchatadi</span>
+      </button>
+    </div>
+    <p class="sta-note">Mavzu shu brauzerda saqlanadi: boshqa qurilmada alohida tanlanadi.</p>
+  </div>
+</div>
+
+<script>
+function staRender() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  document.querySelectorAll('.sta-theme').forEach(b => { const on = b.dataset.themeOpt === cur; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
+function staTheme(t) {
+  t = t === 'dark' ? 'dark' : 'light';
+  if (typeof applyTheme === 'function') applyTheme(t);
+  else { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('crm-theme', t); } catch (_) {} }
+  staRender();
+}
+</script>

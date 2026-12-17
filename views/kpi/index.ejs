@@ -1,0 +1,1223 @@
+<%- include('../layouts/header', {
+  title: 'Oylik va KPI Boshqaruv Markazi',
+  activePage: 'kpi',
+  user: user
+}) %>
+
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   ENTERPRISE SALARY & KPI MANAGEMENT (Deel / Stripe Grade)
+   ═══════════════════════════════════════════════════════════════ */
+
+.kpi-page-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  animation: kpiFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes kpiFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Header & Controls */
+.kpi-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.kpi-title-block h1 {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.4px;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kpi-title-block p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.kpi-controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 6-Metric Box Grid - Ravshan va To'liq Ko'rinadigan Tartib */
+.kpi-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+@media (min-width: 1750px) {
+  .kpi-metrics-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .kpi-metrics-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 550px) {
+  .kpi-metrics-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+.kpi-metric-box {
+  background: var(--bg-surface, #121826);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+  min-width: 0;
+}
+
+.kpi-metric-box:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 122, 255, 0.3);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+}
+
+.kpi-m-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.kpi-m-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.kpi-m-lbl {
+  font-size: 11.5px;
+  font-weight: 750;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.kpi-m-val {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--text-primary);
+  margin-top: 3px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+}
+
+.kpi-m-val .kpi-cur {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-left: 4px;
+  display: inline-block;
+}
+
+.kpi-m-sub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+/* Smart Table */
+.kpi-table-card {
+  background: var(--bg-surface, #121826);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.kpi-table-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kpi-smart-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.kpi-smart-tbl th {
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.03));
+  border-bottom: 1px solid var(--border);
+  padding: 13px 14px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+.kpi-smart-tbl td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.kpi-smart-tbl tbody tr {
+  transition: background 0.15s ease;
+}
+
+.kpi-smart-tbl tbody tr:hover {
+  background: var(--bg-surface-hover, rgba(255, 255, 255, 0.02));
+}
+
+.kpi-num-input {
+  background: var(--bg-secondary, rgba(255, 255, 255, 0.04));
+  border: 1.5px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 8px;
+  height: 34px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: right;
+  padding: 4px 10px;
+  width: 125px;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.kpi-num-input:focus {
+  border-color: var(--brand, #007AFF);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15);
+  background: var(--bg-surface, #ffffff);
+}
+
+/* Quick Tag Chips */
+.quick-tag-chip {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quick-tag-chip:hover {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+</style>
+
+<div class="kpi-page-container">
+
+  <!-- 1. Header & Controls -->
+  <div class="kpi-header-wrapper">
+    <div class="kpi-title-block">
+      <h1><i class="fas fa-coins" style="color:var(--brand);"></i> Oylik va KPI Boshqaruv Markazi</h1>
+      <p>Sotuv menejerlari samaradorligi, shartnoma konversiyasi, asosiy maosh, KPI, bonuslar, avans va yakuniy qoldiq hisob-kitobi</p>
+    </div>
+
+    <div class="kpi-controls-bar">
+      <!-- Period Filter -->
+      <div style="display:flex; align-items:center; background:var(--bg-surface); border:1px solid var(--border); border-radius:10px; padding:2px;">
+        <select id="kpiPeriodSelect" class="form-control" style="border:none; height:34px; font-size:12.5px; font-weight:700; background:transparent; cursor:pointer;" onchange="loadKpiData()">
+          <option value="month" selected>📅 Joriy oy</option>
+          <option value="today">⚡ Bugun</option>
+          <option value="week">📊 Shu hafta</option>
+          <option value="all">♾️ Barcha davr</option>
+        </select>
+      </div>
+
+      <!-- Quick Search -->
+      <div style="position:relative; width:180px;">
+        <i class="fas fa-search" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:11px; color:var(--text-tertiary);"></i>
+        <input type="text" id="kpiSearchInput" class="form-control" placeholder="Menejerni izlash..." oninput="filterKpiItems()" style="padding-left:30px; height:34px; font-size:12px; border-radius:10px;">
+      </div>
+
+      <% if (user.role === 'admin') { %>
+      <button class="btn btn-primary" onclick="openCreateEmployeeModal()" style="height:34px; padding:0 14px; font-size:12px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px; background:var(--brand); border-color:var(--brand);">
+        <i class="fas fa-user-plus"></i> Xodim qo'shish
+      </button>
+      <button class="btn btn-primary" onclick="openFineModal()" style="height:34px; padding:0 14px; font-size:12px; font-weight:700; border-radius:10px; display:inline-flex; align-items:center; gap:6px; background:#EF4444; border-color:#EF4444;">
+        <i class="fas fa-plus"></i> Jarima
+      </button>
+      <button class="btn btn-secondary" onclick="openKpiCfgModal()" style="height:34px; padding:0 14px; font-size:12px; font-weight:700; border-radius:10px;" title="Oylik/KPI ni sozlash">
+        <i class="fas fa-gear"></i> Sozlash
+      </button>
+      <% } %>
+
+      <button class="btn btn-secondary" onclick="exportKpiToExcel()" style="height:34px; padding:0 12px; font-size:12px; font-weight:700; border-radius:10px;" title="Excel eksport">
+        <i class="fas fa-file-excel" style="color:#10B981; margin-right:4px;"></i> Excel
+      </button>
+
+      <button class="btn btn-secondary btn-icon" onclick="loadKpiData()" style="height:34px; width:34px; border-radius:10px;" title="Yangilash" id="kpiRefreshBtn">
+        <i class="fas fa-sync-alt"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. 6-Summary Metric Grid (Oylik - KPI - Avans - Bonus - Jarima - Qoldiq) -->
+  <div class="kpi-metrics-grid">
+    <!-- 1. Oylik (Asosiy Maosh) -->
+    <div class="kpi-metric-box">
+      <div class="kpi-m-icon" style="background:rgba(0,122,255,0.12); color:#007AFF;"><i class="fas fa-briefcase"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="base">Oylik (Asosiy)</div>
+        <div class="kpi-m-val" id="statBaseTotal" style="color:#007AFF;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub">Jami asosiy maosh</div>
+      </div>
+    </div>
+
+    <!-- 2. KPI -->
+    <div class="kpi-metric-box">
+      <div class="kpi-m-icon" style="background:rgba(16,185,129,0.12); color:#10B981;"><i class="fas fa-trophy"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="kpi">KPI</div>
+        <div class="kpi-m-val" id="statKpiTotal" style="color:#10B981;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub" id="statWonCount">0 ta yutilgan sdelka</div>
+      </div>
+    </div>
+
+    <!-- 3. Avans -->
+    <div class="kpi-metric-box">
+      <div class="kpi-m-icon" style="background:rgba(245,158,11,0.12); color:#F59E0B;"><i class="fas fa-hand-holding-usd"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="avans">Avans</div>
+        <div class="kpi-m-val" id="statAdvanceTotal" style="color:#F59E0B;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub">Oldindan berilgan</div>
+      </div>
+    </div>
+
+    <!-- 4. Bonus -->
+    <div class="kpi-metric-box">
+      <div class="kpi-m-icon" style="background:rgba(139,92,246,0.12); color:#8B5CF6;"><i class="fas fa-gift"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="bonus">Bonus</div>
+        <div class="kpi-m-val" id="statBonusTotal" style="color:#8B5CF6;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub">Rag'batlantirish</div>
+      </div>
+    </div>
+
+    <!-- 5. Jarima -->
+    <div class="kpi-metric-box">
+      <div class="kpi-m-icon" style="background:rgba(239,68,68,0.12); color:#EF4444;"><i class="fas fa-exclamation-circle"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="jarima">Jarima</div>
+        <div class="kpi-m-val" id="statFinesTotal" style="color:#EF4444;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub">Ushlab qolingan</div>
+      </div>
+    </div>
+
+    <!-- 6. Qoldiq (Qolgan oylik) -->
+    <div class="kpi-metric-box" style="border:1.5px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(16,185,129,0.06), rgba(0,122,255,0.03));">
+      <div class="kpi-m-icon" style="background:rgba(16,185,129,0.2); color:#10B981;"><i class="fas fa-wallet"></i></div>
+      <div class="kpi-m-info">
+        <div class="kpi-m-lbl" data-kpi-label="qoldiq" style="color:#10B981; font-weight:800;">Qoldiq (Qolgan oylik)</div>
+        <div class="kpi-m-val" id="statRemainingTotal" style="color:#10B981;">0 <span class="kpi-cur">UZS</span></div>
+        <div class="kpi-m-sub">To'lanadigan yakuniy sof summa</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Smart Table (Menejerlar Hisob-Kitob Reestri) -->
+  <div class="kpi-table-card">
+    <div class="kpi-table-header">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <i class="fas fa-table text-brand" style="color:var(--brand); font-size:16px;"></i>
+        <span style="font-size:14.5px; font-weight:800; color:var(--text-primary);">Menejerlar Hisob-Kitob Reestri</span>
+      </div>
+
+      <div style="background:var(--bg-secondary); padding:5px 14px; border-radius:20px; font-size:11.5px; font-weight:700; color:var(--text-secondary); border:1px solid var(--border);">
+        <i class="fas fa-calculator" style="color:var(--brand); margin-right:5px;"></i>
+        Formula: <span style="color:var(--text-primary);"><span data-kpi-label="base">Oylik (Asosiy)</span> + <span data-kpi-label="kpi">KPI</span> + <span data-kpi-label="bonus">Bonus</span> − <span data-kpi-label="avans">Avans</span> − <span data-kpi-label="jarima">Jarima</span> = <b><span data-kpi-label="qoldiq">Qoldiq (Jami To'lov)</span></b></span>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="overflow-x:auto;">
+      <table class="kpi-smart-tbl">
+        <thead>
+          <tr>
+            <th style="text-align:left; min-width:200px;">Menejer / Xodim</th>
+            <th class="tr" style="width:145px; color:#007AFF;"><span data-kpi-label="base">Oylik (Asosiy)</span></th>
+            <th class="tr" style="width:145px; color:#10B981;">+ <span data-kpi-label="kpi">KPI</span></th>
+            <th class="tr" style="width:145px; color:#8B5CF6;">+ <span data-kpi-label="bonus">Bonus</span></th>
+            <th class="tr" style="width:145px; color:#F59E0B;">− <span data-kpi-label="avans">Avans</span></th>
+            <th class="tc" style="width:130px; color:#EF4444;">− <span data-kpi-label="jarima">Jarima</span></th>
+            <th class="tr" style="width:170px; color:#10B981;">= <span data-kpi-label="qoldiq">Qoldiq (Jami To'lov)</span></th>
+            <% if (user.role === 'admin') { %>
+            <th class="tc" style="width:90px;">Amallar</th>
+            <% } %>
+          </tr>
+        </thead>
+        <tbody id="kpiTableBody">
+          <tr>
+            <td colspan="7" class="tc" style="padding:40px; color:var(--text-tertiary);">
+              <div class="spinner" style="margin:0 auto 10px;"></div>
+              <div>Ma'lumotlar yuklanmoqda...</div>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot id="kpiTableFoot" style="display:none;">
+          <tr style="background:var(--bg-secondary); border-top:2px solid var(--border);">
+            <td style="padding:14px 18px; font-size:13px; font-weight:800; color:var(--text-primary); text-transform:uppercase;">
+              <i class="fas fa-wallet" style="margin-right:8px; color:var(--brand);"></i> Jami Hisoblangan Qoldiq
+            </td>
+            <td class="tr" id="footBaseTotal" style="padding:14px 10px; font-size:13px; font-weight:800; color:#007AFF;">0 UZS</td>
+            <td class="tr" id="footKpiTotal" style="padding:14px 10px; font-size:13px; font-weight:800; color:#10B981;">0 UZS</td>
+            <td class="tr" id="footBonusTotal" style="padding:14px 10px; font-size:13px; font-weight:800; color:#8B5CF6;">0 UZS</td>
+            <td class="tr" id="footAdvanceTotal" style="padding:14px 10px; font-size:13px; font-weight:800; color:#F59E0B;">0 UZS</td>
+            <td class="tc" id="footFinesTotal" style="padding:14px 10px; font-size:13px; font-weight:800; color:#EF4444;">0 UZS</td>
+            <td class="tr" style="padding:14px 18px;">
+              <span id="footGrandTotal" style="font-size:15px; font-weight:900; color:#10B981; background:rgba(16,185,129,0.12); border:1.5px solid rgba(16,185,129,0.3); padding:5px 12px; border-radius:8px; display:inline-block;">
+                0 UZS
+              </span>
+            </td>
+            <% if (user.role === 'admin') { %>
+            <td></td>
+            <% } %>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════ MODALS ════════════ -->
+
+<!-- Fine Modal (Jarima qo'shish) -->
+<div id="fineModal" class="modal-overlay" style="display:none; overflow-y:auto; align-items:flex-start; padding:40px 20px;" onclick="if(event.target===this)closeFineModal()">
+  <div class="modal-dialog" style="max-width:440px;">
+    <div class="modal-header flex justify-between items-center">
+      <h3><i class="fas fa-exclamation-triangle text-danger" style="margin-right:8px;"></i>Jarima qo'shish</h3>
+      <button class="modal-close" onclick="closeFineModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; padding:20px;">
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Menejer</label>
+        <select id="fineManagerSelect" class="form-control" style="font-weight:600;">
+          <option value="">Tanlang...</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Jarima summasi (so'm)</label>
+        <input type="number" id="fineAmount" class="form-control" placeholder="100000" min="0" step="10000" style="font-weight:700;">
+        <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineAmount').value=50000">50 000</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineAmount').value=100000">100 000</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineAmount').value=200000">200 000</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineAmount').value=500000">500 000</button>
+        </div>
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Sabab</label>
+        <input type="text" id="fineReason" class="form-control" placeholder="Masalan: Ishga kechikish, qoidabuzarlik...">
+        <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineReason').value='Ishga kechikish'">Kechikish</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineReason').value='Mijoz bilan qo\'pol muomala'">Qo'pol muomala</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineReason').value='Buyurtmani noto\'g\'ri rasmiylashtirish'">Xato kiritish</button>
+          <button type="button" class="quick-tag-chip" onclick="document.getElementById('fineReason').value='Vazifani o\'z vaqtida bajarmaslik'">Vazifa kechikishi</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer flex justify-end gap-2" style="padding:14px 20px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeFineModal()">Bekor qilish</button>
+      <button class="btn btn-danger" onclick="submitFine()" id="submitFineBtn">
+        <i class="fas fa-check"></i> Jarimani tasdiqlash
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Fine History Modal -->
+<div id="fineHistoryModal" class="modal-overlay" style="display:none; overflow-y:auto; align-items:flex-start; padding:40px 20px;" onclick="if(event.target===this)closeFineHistoryModal()">
+  <div class="modal-dialog" style="max-width:480px;">
+    <div class="modal-header flex justify-between items-center">
+      <h3><i class="fas fa-history text-danger" style="margin-right:8px;"></i><span id="fineHistoryTitle">Jarimalar tarixi</span></h3>
+      <button class="modal-close" onclick="closeFineHistoryModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="padding:16px 20px; max-height:400px; overflow-y:auto;" id="fineHistoryList"></div>
+    <div class="modal-footer flex justify-end" style="padding:14px 20px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeFineHistoryModal()">Yopish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create Employee Modal (Yangi xodim qo'shish) -->
+<div id="createEmployeeModal" class="modal-overlay" style="display:none; overflow-y:auto; align-items:flex-start; padding:40px 20px;" onclick="if(event.target===this)closeCreateEmployeeModal()">
+  <div class="modal-dialog" style="max-width:480px;">
+    <div class="modal-header flex justify-between items-center">
+      <h3><i class="fas fa-user-plus text-brand" style="margin-right:8px;"></i>Yangi xodim qo'shish</h3>
+      <button class="modal-close" onclick="closeCreateEmployeeModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; padding:20px;">
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">F.I.SH (Ismi) *</label>
+        <input type="text" id="newEmpName" class="form-control" placeholder="Masalan: Abdumalik Karim">
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <label class="form-label" style="font-weight:700; font-size:12px;">Email (Login) *</label>
+          <input type="email" id="newEmpEmail" class="form-control" placeholder="user@selo.uz">
+        </div>
+        <div>
+          <label class="form-label" style="font-weight:700; font-size:12px;">Parol *</label>
+          <input type="password" id="newEmpPassword" class="form-control" placeholder="••••••••">
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <label class="form-label" style="font-weight:700; font-size:12px;">Rol *</label>
+          <select id="newEmpRole" class="form-control">
+            <option value="operator">Operator</option>
+            <option value="manager">Menejer</option>
+            <option value="admin">Administrator</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight:700; font-size:12px;">Boshlang'ich Oylik (so'm)</label>
+          <input type="number" id="newEmpBaseSalary" class="form-control" placeholder="3000000" step="100000">
+        </div>
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Telefon raqami</label>
+        <input type="text" id="newEmpPhone" class="form-control" placeholder="+998 90 123 45 67">
+      </div>
+    </div>
+    <div class="modal-footer flex justify-end gap-2" style="padding:14px 20px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeCreateEmployeeModal()">Bekor qilish</button>
+      <button class="btn btn-primary" onclick="submitCreateEmployee()" id="btnSubmitCreateEmployee"><i class="fas fa-plus"></i> Qo'shish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Manager Profile Modal -->
+<div id="editManagerModal" class="modal-overlay" style="display:none; overflow-y:auto; align-items:flex-start; padding:40px 20px;" onclick="if(event.target===this)closeEditManagerModal()">
+  <div class="modal-dialog" style="max-width:460px;">
+    <div class="modal-header flex justify-between items-center">
+      <h3><i class="fas fa-user-edit text-brand" style="margin-right:8px;"></i>Xodimni tahrirlash</h3>
+      <button class="modal-close" onclick="closeEditManagerModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" style="display:flex; flex-direction:column; gap:14px; padding:20px;">
+      <input type="hidden" id="editMgrId">
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">F.I.SH</label>
+        <input type="text" id="editMgrName" class="form-control" placeholder="Menejer ismi">
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Email</label>
+        <input type="email" id="editMgrEmail" class="form-control" placeholder="Email...">
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">Rol</label>
+        <select id="editMgrRole" class="form-control">
+          <option value="operator">Operator</option>
+          <option value="manager">Menejer</option>
+          <option value="admin">Administrator</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label" style="font-weight:700; font-size:12px;">MoiZvonki / SIP Akkount</label>
+        <input type="text" id="editMgrSip" class="form-control" placeholder="Masalan: user1@sip.uz">
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
+        <input type="checkbox" id="editMgrActive" style="width:16px; height:16px; cursor:pointer;">
+        <label for="editMgrActive" style="font-size:13px; font-weight:600; cursor:pointer;">Aktiv xodim (tizimga kira oladi)</label>
+      </div>
+    </div>
+    <div class="modal-footer flex justify-end gap-2" style="padding:14px 20px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeEditManagerModal()">Bekor qilish</button>
+      <button class="btn btn-primary" onclick="submitEditManager()"><i class="fas fa-save"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- OYLIK/KPI SOZLASH MODALI (admin) -->
+<div class="modal-overlay hidden" id="kpiCfgModal">
+  <div class="modal-box" style="max-width:520px; width:95%;">
+    <div class="modal-header">
+      <h2 style="font-size:16px;"><i class="fas fa-gear" style="color:var(--brand); margin-right:8px;"></i> Oylik / KPI ni sozlash</h2>
+      <button class="modal-close" onclick="closeKpiCfgModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:18px; max-height:75vh; overflow-y:auto;">
+      <div class="form-group" style="margin-bottom:16px;">
+        <label class="form-label" style="font-weight:700;">Har yutilgan sdelka uchun KPI (so'm)</label>
+        <input type="number" id="kcfg-perDeal" class="form-control" min="0" step="10000" style="border-radius:10px; padding:11px;">
+        <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:5px;">Avval qattiq 120 000 edi — endi o'zingiz belgilaysiz. Menejer KPI'sini qo'lda kiritsangiz, shu qiymat ishlaydi.</div>
+      </div>
+      <div style="font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-secondary); margin:6px 0 10px;">Komponent nomlari</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">Asosiy oylik</label><input type="text" id="kcfg-lbl-base" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">KPI</label><input type="text" id="kcfg-lbl-kpi" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">Bonus (+)</label><input type="text" id="kcfg-lbl-bonus" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">Avans (−)</label><input type="text" id="kcfg-lbl-avans" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">Jarima (−)</label><input type="text" id="kcfg-lbl-jarima" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+        <div class="form-group" style="margin:0;"><label class="form-label" style="font-size:12px;">Yakuniy (Qoldiq)</label><input type="text" id="kcfg-lbl-qoldiq" class="form-control" maxlength="40" style="border-radius:9px; padding:9px;"></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:10px; padding:14px 18px; border-top:1px solid var(--border);">
+      <button class="btn btn-secondary" onclick="closeKpiCfgModal()">Bekor</button>
+      <button class="btn btn-primary" onclick="saveKpiCfg()"><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const USER_ROLE = '<%= user.role %>';
+// Oylik/KPI kataklarini tahrirlash ruxsati (server: POST /api/marketing/salary
+// → kpi.edit_salary). Ruxsat yo'q bo'lsa inputlar faqat o'qish rejimida.
+const CAN_EDIT_SALARY = typeof window.seloCan === 'function' ? window.seloCan('kpi.edit_salary') : true;
+const SALARY_RO_ATTR = CAN_EDIT_SALARY ? '' : ' readonly tabindex="-1" title="Oylik belgilash uchun ruxsat yo\'q"';
+let _kpiManagers = [];
+let _saveTimers = {};
+
+// ── OYLIK/KPI SOZLAMASI (stavka + komponent nomlari) ──
+let _kpiPerDeal = 120000;
+let _kpiLabels = { base:'Oylik (Asosiy)', kpi:'KPI', bonus:'Bonus', avans:'Avans', jarima:'Jarima', qoldiq:"Qoldiq (Jami To'lov)" };
+async function loadKpiConfig() {
+  try {
+    const d = await fetch('/api/settings/kpi-config').then(r => r.json());
+    if (d && d.config) {
+      if (Number.isFinite(Number(d.config.perDeal))) _kpiPerDeal = Number(d.config.perDeal);
+      if (d.config.labels) _kpiLabels = Object.assign(_kpiLabels, d.config.labels);
+    }
+  } catch (e) { /* standart bilan davom */ }
+  applyKpiLabels();
+  if (typeof renderSmartTableView === 'function' && _kpiManagers.length) renderSmartTableView();
+}
+function applyKpiLabels() {
+  document.querySelectorAll('[data-kpi-label]').forEach(el => {
+    const k = el.getAttribute('data-kpi-label');
+    if (_kpiLabels[k]) el.textContent = _kpiLabels[k];
+  });
+}
+
+function fmtMoney(num) {
+  if (num === null || num === undefined || isNaN(num)) return '0 UZS';
+  return Number(num).toLocaleString('uz-UZ').replace(/,/g, ' ') + ' UZS';
+}
+
+function escHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+async function loadKpiData() {
+  const refBtn = document.getElementById('kpiRefreshBtn');
+  if (refBtn) refBtn.classList.add('fa-spin');
+
+  const period = document.getElementById('kpiPeriodSelect')?.value || 'month';
+
+  try {
+    const res = await fetch('/api/dashboard/kpis?filter=' + encodeURIComponent(period));
+    if (!res.ok) throw new Error('API xatolik');
+    const data = await res.json();
+    // Faqat backend'dan kelgan haqiqiy managersList — soxta ism-asosidagi
+    // yoki baseline ro'yxat yo'q. Bo'sh bo'lsa jadval ham bo'sh ko'rinadi.
+    _kpiManagers = (data && Array.isArray(data.managersList)) ? data.managersList : [];
+
+    renderSmartTableView();
+    populateManagerSelect();
+  } catch (err) {
+    console.error('[KPI Load Error]', err);
+    _kpiManagers = [];
+    renderSmartTableView();
+    populateManagerSelect();
+  } finally {
+    if (refBtn) refBtn.classList.remove('fa-spin');
+  }
+}
+
+function renderSmartTableView() {
+  const q = (document.getElementById('kpiSearchInput')?.value || '').toLowerCase().trim();
+  const filtered = q
+    ? _kpiManagers.filter(m => (m.name || '').toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q))
+    : _kpiManagers;
+
+  const tbody = document.getElementById('kpiTableBody');
+  const tfoot = document.getElementById('kpiTableFoot');
+  if (!tbody) return;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="tc" style="padding:36px; color:var(--text-tertiary); font-weight:600;"><i class="fas fa-user-slash" style="font-size:24px; margin-bottom:8px; display:block;"></i>Menejerlar topilmadi</td></tr>';
+    if (tfoot) tfoot.style.display = 'none';
+    updateSummaryBoxes(0, 0, 0, 0, 0, 0, 0);
+    return;
+  }
+
+  let totalBaseSalary = 0;
+  let totalKpiBonus = 0;
+  let totalBonusSum = 0;
+  let totalAdvanceSum = 0;
+  let totalFinesSum = 0;
+  let grandTotalPay = 0;
+  let totalWonDeals = 0;
+
+  tbody.innerHTML = filtered.map(m => {
+    const baseSalary = Number(m.baseSalary || 0);
+    const advance    = Number(m.advance || 0);
+    const bonus      = Number(m.bonus || 0);
+    const wonCount   = Number(m.wonCount || 0);
+    // Har bir sotuv uchun aniq 120 000 UZS stavka
+    const kpiBonus   = Number(m.kpiBonus !== undefined ? m.kpiBonus : (m.role === 'admin' ? 0 : (wonCount * _kpiPerDeal)));
+    const totalFines = Number(m.totalFines || 0);
+    // Formula: Asosiy Oylik + KPI + Bonus − Jarima − Avans
+    const totalPay   = baseSalary + kpiBonus + bonus - totalFines - advance;
+
+    totalBaseSalary += baseSalary;
+    totalKpiBonus += kpiBonus;
+    totalBonusSum += bonus;
+    totalAdvanceSum += advance;
+    totalFinesSum += totalFines;
+    grandTotalPay += totalPay;
+    totalWonDeals += wonCount;
+
+    const initials = (m.name || 'U').split(' ').slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+
+    const salesBadge = wonCount > 0
+      ? `<span class="badge" style="background:rgba(16,185,129,0.15); color:#10B981; font-weight:800; font-size:11px; padding:2px 7px; border-radius:6px; margin-left:6px; border:1px solid rgba(16,185,129,0.3); display:inline-flex; align-items:center; gap:3px;"><i class="fas fa-check-circle" style="font-size:10px;"></i>${wonCount} ta sotuv</span>`
+      : `<span style="font-size:11px; color:var(--text-tertiary); margin-left:6px; font-weight:600;">(0 ta sotuv)</span>`;
+
+    const finesCell = totalFines > 0
+      ? `<div style="font-size:12.5px; font-weight:800; color:#EF4444; cursor:pointer;" onclick="viewFineHistory(${Number(m.id)}, ${jsArg(m.name)})">−${fmtMoney(totalFines)}</div>`
+      : `<span style="font-size:12px; color:var(--text-tertiary); cursor:pointer;" data-perm="kpi.fine" onclick="openFineModalForManager(${m.id})">0</span>`;
+
+    return `
+      <tr id="mgrRow_${m.id}">
+        <td style="padding:12px 14px;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div style="width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg, #007AFF, #6366F1); color:#fff; font-size:12.5px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 2px 6px rgba(0,122,255,0.25);">${escHtml(initials)}</div>
+            <div style="min-width:0;">
+              <div style="font-size:14px; font-weight:800; color:var(--text-primary); display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                <span>${escHtml(m.name)}</span>
+                ${salesBadge}
+                ${USER_ROLE === 'admin' ? `<i class="fas fa-pen" style="font-size:11px; color:var(--text-tertiary); cursor:pointer; margin-left:2px;" onclick="openEditManagerModal(${Number(m.id)}, ${jsArg(m.name)}, ${jsArg(m.email||'')}, ${jsArg(m.role||'manager')}, ${m.isActive!==false}, ${jsArg(m.moizvonkiAccount||'')})" title="Tahrirlash"></i>` : ''}
+              </div>
+              <div style="font-size:11px; color:var(--text-secondary); font-weight:500; margin-top:2px;">${m.role === 'admin' ? 'Administrator' : m.role === 'operator' ? 'Operator' : 'Menejer'}</div>
+            </div>
+          </div>
+        </td>
+        <td class="tr" style="padding:12px 10px;">
+          <input type="number" class="kpi-num-input" value="${baseSalary}" step="100000" style="color:#007AFF;" oninput="onFieldChange(${m.id}, 'baseSalary', this.value)"${SALARY_RO_ATTR}>
+        </td>
+        <td class="tr" style="padding:12px 10px;">
+          <input type="number" class="kpi-num-input" value="${kpiBonus}" step="50000" style="color:#10B981;" oninput="onFieldChange(${m.id}, 'kpiBonus', this.value)"${SALARY_RO_ATTR}>
+        </td>
+        <td class="tr" style="padding:12px 10px;">
+          <input type="number" class="kpi-num-input" value="${bonus}" step="50000" style="color:#8B5CF6;" oninput="onFieldChange(${m.id}, 'bonus', this.value)"${SALARY_RO_ATTR}>
+        </td>
+        <td class="tr" style="padding:12px 10px;">
+          <input type="number" class="kpi-num-input" value="${advance}" step="50000" style="color:#F59E0B;" oninput="onFieldChange(${m.id}, 'advance', this.value)"${SALARY_RO_ATTR}>
+        </td>
+        <td class="tc" style="padding:12px 10px;">${finesCell}</td>
+        <td class="tr" style="padding:12px 14px;">
+          <span id="tblPayout_${m.id}" style="font-size:14.5px; font-weight:900; color:#10B981; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); padding:5px 12px; border-radius:8px; display:inline-block; min-width:120px; text-align:right;">
+            ${fmtMoney(totalPay)}
+          </span>
+        </td>
+        ${USER_ROLE === 'admin' ? `
+        <td class="tc" style="padding:12px 8px;">
+          <div style="display:flex; align-items:center; justify-content:center; gap:4px;">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="openEditManagerModal(${Number(m.id)}, ${jsArg(m.name)}, ${jsArg(m.email||'')}, ${jsArg(m.role||'operator')}, ${m.isActive!==false}, ${jsArg(m.moizvonkiAccount||'')})" title="Tahrirlash" style="padding:4px 8px; border-radius:6px;">
+              <i class="fas fa-pen text-brand" style="font-size:11.5px;"></i>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm text-danger" onclick="deleteKpiEmployee(${Number(m.id)}, ${jsArg(m.name)})" title="O'chirish" style="padding:4px 8px; border-radius:6px;">
+              <i class="fas fa-trash-alt" style="font-size:11.5px;"></i>
+            </button>
+          </div>
+        </td>` : ''}
+      </tr>
+    `;
+  }).join('');
+
+  if (tfoot) {
+    tfoot.style.display = '';
+    const footBase = document.getElementById('footBaseTotal');
+    const footKpi = document.getElementById('footKpiTotal');
+    const footBonus = document.getElementById('footBonusTotal');
+    const footAdv = document.getElementById('footAdvanceTotal');
+    const footFines = document.getElementById('footFinesTotal');
+    const footTot = document.getElementById('footGrandTotal');
+
+    if (footBase) footBase.textContent = fmtMoney(totalBaseSalary);
+    if (footKpi) footKpi.textContent = `+${fmtMoney(totalKpiBonus)}`;
+    if (footBonus) footBonus.textContent = `+${fmtMoney(totalBonusSum)}`;
+    if (footAdv) footAdv.textContent = `−${fmtMoney(totalAdvanceSum)}`;
+    if (footFines) footFines.textContent = `−${fmtMoney(totalFinesSum)}`;
+    if (footTot) footTot.textContent = fmtMoney(grandTotalPay);
+  }
+
+  updateSummaryBoxes(totalBaseSalary, totalKpiBonus, totalAdvanceSum, totalBonusSum, totalFinesSum, grandTotalPay, totalWonDeals);
+}
+
+function fmtBoxMoney(num) {
+  if (num === null || num === undefined || isNaN(num)) return '0 <span class="kpi-cur">UZS</span>';
+  return Number(num).toLocaleString('uz-UZ').replace(/,/g, ' ') + ' <span class="kpi-cur">UZS</span>';
+}
+
+function updateSummaryBoxes(baseSum, kpiSum, advSum, bonusSum, fineSum, grandTotal, wonCount) {
+  const bTot = document.getElementById('statBaseTotal');
+  const kTot = document.getElementById('statKpiTotal');
+  const aTot = document.getElementById('statAdvanceTotal');
+  const bonTot = document.getElementById('statBonusTotal');
+  const fTot = document.getElementById('statFinesTotal');
+  const rTot = document.getElementById('statRemainingTotal');
+  const wCnt = document.getElementById('statWonCount');
+
+  if (bTot) bTot.innerHTML = fmtBoxMoney(baseSum);
+  if (kTot) kTot.innerHTML = fmtBoxMoney(kpiSum);
+  if (aTot) aTot.innerHTML = fmtBoxMoney(advSum);
+  if (bonTot) bonTot.innerHTML = fmtBoxMoney(bonusSum);
+  if (fTot) fTot.innerHTML = fmtBoxMoney(fineSum);
+  if (rTot) rTot.innerHTML = fmtBoxMoney(grandTotal);
+  if (wCnt) wCnt.textContent = `${wonCount || 0} ta yutilgan sdelka`;
+}
+
+function filterKpiItems() {
+  renderSmartTableView();
+}
+
+function populateManagerSelect() {
+  const sel = document.getElementById('fineManagerSelect');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">Tanlang...</option>' + _kpiManagers.map(m =>
+    `<option value="${m.id}">${escHtml(m.name)}</option>`
+  ).join('');
+}
+
+// ── Instant Recalculation & Auto-Save for Any Field ──
+window.onFieldChange = function(managerId, field, val) {
+  if (!CAN_EDIT_SALARY) {
+    if (typeof showToast === 'function') showToast('Oylik belgilash uchun ruxsat yo\'q', 'error');
+    return;
+  }
+  const numVal = Number(val) || 0;
+  const mgr = _kpiManagers.find(m => m.id === managerId);
+  if (mgr) {
+    mgr[field] = numVal;
+    recalcSingleManager(mgr);
+  }
+
+  // Debounced auto-save to database
+  clearTimeout(_saveTimers[managerId + '_' + field]);
+  _saveTimers[managerId + '_' + field] = setTimeout(async () => {
+    try {
+      const payload = {
+        baseSalary: mgr.baseSalary,
+        advance: mgr.advance,
+        bonus: mgr.bonus,
+        kpiBonus: mgr.kpiBonus
+      };
+      const res = await fetch('/api/marketing/salary/' + managerId, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Saqlashda xatolik');
+      }
+      if (typeof showToast === 'function') showToast('O\'zgarishlar saqlandi', 'success');
+    } catch(e) {
+      if (typeof showToast === 'function') showToast(e.message || 'Saqlashda xatolik', 'error');
+    }
+  }, 800);
+};
+
+function recalcSingleManager(mgr) {
+  const base = Number(mgr.baseSalary || 0);
+  const adv  = Number(mgr.advance || 0);
+  const bon  = Number(mgr.bonus || 0);
+  const kpi  = Number(mgr.kpiBonus !== undefined ? mgr.kpiBonus : (mgr.role === 'admin' ? 0 : ((mgr.wonCount || 0) * _kpiPerDeal)));
+  const fine = Number(mgr.totalFines || 0);
+  const total = base + kpi + bon - fine - adv;
+
+  const tblCell = document.getElementById(`tblPayout_${mgr.id}`);
+  if (tblCell) tblCell.textContent = fmtMoney(total);
+
+  // Recalculate totals across all managers
+  let totalWonDeals = 0, totalKpiBonus = 0, totalBonusSum = 0, totalAdvanceSum = 0, totalFinesSum = 0, totalBaseSalary = 0, grandTotalPay = 0;
+  _kpiManagers.forEach(m => {
+    const b = Number(m.baseSalary || 0);
+    const a = Number(m.advance || 0);
+    const bo = Number(m.bonus || 0);
+    const w = Number(m.wonCount || 0);
+    const k = Number(m.kpiBonus !== undefined ? m.kpiBonus : (m.role === 'admin' ? 0 : (w * _kpiPerDeal)));
+    const f = Number(m.totalFines || 0);
+    totalBaseSalary += b;
+    totalWonDeals += w;
+    totalKpiBonus += k;
+    totalBonusSum += bo;
+    totalAdvanceSum += a;
+    totalFinesSum += f;
+    grandTotalPay += (b + k + bo - f - a);
+  });
+
+  const footBase = document.getElementById('footBaseTotal');
+  const footKpi = document.getElementById('footKpiTotal');
+  const footBonus = document.getElementById('footBonusTotal');
+  const footAdv = document.getElementById('footAdvanceTotal');
+  const footFines = document.getElementById('footFinesTotal');
+  const footTot = document.getElementById('footGrandTotal');
+
+  if (footBase) footBase.textContent = fmtMoney(totalBaseSalary);
+  if (footKpi) footKpi.textContent = `+${fmtMoney(totalKpiBonus)}`;
+  if (footBonus) footBonus.textContent = `+${fmtMoney(totalBonusSum)}`;
+  if (footAdv) footAdv.textContent = `−${fmtMoney(totalAdvanceSum)}`;
+  if (footFines) footFines.textContent = `−${fmtMoney(totalFinesSum)}`;
+  if (footTot) footTot.textContent = fmtMoney(grandTotalPay);
+
+  updateSummaryBoxes(totalBaseSalary, totalKpiBonus, totalAdvanceSum, totalBonusSum, totalFinesSum, grandTotalPay, totalWonDeals);
+}
+
+// ── Fine Actions ──
+window.openFineModal = function() {
+  document.getElementById('fineManagerSelect').value = '';
+  document.getElementById('fineAmount').value = '';
+  document.getElementById('fineReason').value = '';
+  document.getElementById('fineModal').style.display = 'flex';
+};
+
+window.openFineModalForManager = function(mgrId) {
+  document.getElementById('fineManagerSelect').value = String(mgrId);
+  document.getElementById('fineAmount').value = '';
+  document.getElementById('fineReason').value = '';
+  document.getElementById('fineModal').style.display = 'flex';
+};
+
+window.closeFineModal = function() {
+  document.getElementById('fineModal').style.display = 'none';
+};
+
+window.submitFine = async function() {
+  const managerId = document.getElementById('fineManagerSelect').value;
+  const amount = Number(document.getElementById('fineAmount').value) || 0;
+  const reason = document.getElementById('fineReason').value.trim();
+
+  if (!managerId) { alert("Iltimos, menejerni tanlang"); return; }
+  if (!amount || amount <= 0) { alert("Iltimos, jarima summasini kiriting"); return; }
+
+  const btn = document.getElementById('submitFineBtn');
+  if (btn) btn.disabled = true;
+
+  try {
+    const r = await fetch('/api/marketing/fine', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ managerId, amount, reason })
+    });
+    if (!r.ok) throw new Error();
+    closeFineModal();
+    if (typeof showToast === 'function') showToast('Jarima muvaffaqiyatli qo\'shildi', 'success');
+    loadKpiData();
+  } catch(e) {
+    if (typeof showToast === 'function') showToast('Jarima qo\'shishda xatolik', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
+window.viewFineHistory = function(managerId, managerName) {
+  const mgr = _kpiManagers.find(m => m.id === managerId);
+  if (!mgr) return;
+
+  document.getElementById('fineHistoryTitle').textContent = `${managerName} — Jarimalar Tarixi`;
+  const listEl = document.getElementById('fineHistoryList');
+
+  if (!mgr.fines || mgr.fines.length === 0) {
+    listEl.innerHTML = '<div style="text-align:center; padding:20px; color:var(--text-tertiary); font-weight:600;">Ushbu xodimda joriy jarimalar yo\'q</div>';
+  } else {
+    listEl.innerHTML = mgr.fines.map(f => {
+      const dateStr = f.createdAt ? new Date(f.createdAt).toLocaleDateString('uz-UZ') : '';
+      return `
+        <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--bg-secondary); border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
+          <div>
+            <div style="font-size:13.5px; font-weight:800; color:#EF4444;">−${fmtMoney(f.amount)}</div>
+            <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">${escHtml(f.reason || 'Sabab ko\'rsatilmagan')}</div>
+            <div style="font-size:10.5px; color:var(--text-tertiary);">${dateStr}</div>
+          </div>
+          ${USER_ROLE === 'admin' ? `
+            <button class="btn btn-ghost btn-sm" onclick="deleteFine(${f.id})" style="color:#EF4444; padding:4px 8px;" title="Jarimani o'chirish">
+              <i class="fas fa-trash"></i>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('fineHistoryModal').style.display = 'flex';
+};
+
+window.closeFineHistoryModal = function() {
+  document.getElementById('fineHistoryModal').style.display = 'none';
+};
+
+window.deleteFine = async function(fineId) {
+  if (!confirm("Haqiqatan ham bu jarimani o'chirmoqchimisiz?")) return;
+  try {
+    const res = await fetch('/api/marketing/fine/' + fineId, { method: 'DELETE' });
+    if (!res.ok) throw new Error();
+    closeFineHistoryModal();
+    if (typeof showToast === 'function') showToast('Jarima o\'chirildi', 'success');
+    loadKpiData();
+  } catch(e) {
+    if (typeof showToast === 'function') showToast('O\'chirishda xatolik', 'error');
+  }
+};
+
+// ── Edit Manager Modal ──
+window.openEditManagerModal = function(id, name, email, role, isActive, sip) {
+  document.getElementById('editMgrId').value = id;
+  document.getElementById('editMgrName').value = name;
+  document.getElementById('editMgrEmail').value = email;
+  document.getElementById('editMgrRole').value = role;
+  document.getElementById('editMgrSip').value = sip || '';
+  document.getElementById('editMgrActive').checked = Boolean(isActive);
+  document.getElementById('editManagerModal').style.display = 'flex';
+};
+
+window.closeEditManagerModal = function() {
+  document.getElementById('editManagerModal').style.display = 'none';
+};
+
+window.submitEditManager = async function() {
+  const id = document.getElementById('editMgrId').value;
+  const fullName = document.getElementById('editMgrName').value.trim();
+  const email = document.getElementById('editMgrEmail').value.trim();
+  const role = document.getElementById('editMgrRole').value;
+  const moizvonkiAccount = document.getElementById('editMgrSip').value.trim();
+  const isActive = document.getElementById('editMgrActive').checked;
+
+  try {
+    const res = await fetch('/api/settings/users/' + id, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName, email, role, moizvonkiAccount, isActive })
+    });
+    if (!res.ok) throw new Error();
+    closeEditManagerModal();
+    if (typeof showToast === 'function') showToast('Xodim ma\'lumotlari yangilandi', 'success');
+    loadKpiData();
+  } catch(e) {
+    if (typeof showToast === 'function') showToast('Saqlashda xatolik', 'error');
+  }
+};
+
+window.openCreateEmployeeModal = function() {
+  document.getElementById('newEmpName').value = '';
+  document.getElementById('newEmpEmail').value = '';
+  document.getElementById('newEmpPassword').value = '';
+  document.getElementById('newEmpRole').value = 'operator';
+  document.getElementById('newEmpBaseSalary').value = '';
+  document.getElementById('newEmpPhone').value = '';
+  document.getElementById('createEmployeeModal').style.display = 'flex';
+};
+
+window.closeCreateEmployeeModal = function() {
+  document.getElementById('createEmployeeModal').style.display = 'none';
+};
+
+// src/utils/password.js dagi validatePassword bilan AYNAN bir xil qoidalar —
+// foydalanuvchi serverdan 400 olmasdan oldin xatoni ko'radi.
+function validateNewEmployeePassword(password) {
+  if (typeof password !== 'string' || password.length < 8) return "Parol kamida 8 ta belgidan iborat bo'lishi kerak";
+  if (password.length > 128) return "Parol 128 belgidan oshmasligi kerak";
+  if (!/[a-z]/.test(password)) return "Parolda kamida 1 ta kichik harf bo'lishi kerak";
+  if (!/[A-Z]/.test(password)) return "Parolda kamida 1 ta katta harf bo'lishi kerak";
+  if (!/[0-9]/.test(password)) return "Parolda kamida 1 ta raqam bo'lishi kerak";
+  if (!/[^A-Za-z0-9]/.test(password)) return "Parolda kamida 1 ta maxsus belgi bo'lishi kerak (!@#$%^&*)";
+  return null;
+}
+
+window.submitCreateEmployee = async function() {
+  const fullName = document.getElementById('newEmpName').value.trim();
+  const email = document.getElementById('newEmpEmail').value.trim();
+  const password = document.getElementById('newEmpPassword').value;
+  const role = document.getElementById('newEmpRole').value;
+  const phone = document.getElementById('newEmpPhone').value.trim();
+  const baseSalary = Number(document.getElementById('newEmpBaseSalary').value || 0);
+
+  if (!fullName) {
+    alert("Iltimos, xodimning F.I.SH (Ismini) kiriting");
+    return;
+  }
+  if (!email) {
+    alert("Iltimos, email manzilini kiriting");
+    return;
+  }
+  // Server qoidasi bilan bir xil (src/utils/password.js → validatePassword)
+  const passwordError = validateNewEmployeePassword(password);
+  if (passwordError) {
+    alert(passwordError);
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitCreateEmployee');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Qo\'shilmoqda...';
+  }
+
+  try {
+    const res = await fetch('/api/settings/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName, email, password, role, phone })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || "Xodimni qo'shib bo'lmadi");
+
+    // If base salary specified, save it immediately
+    // Server {message, id} qaytaradi (data.user emas) — ilgari boshlang'ich
+    // oylik hech qachon saqlanmasdi.
+    const newUserId = data.id || (data.user && data.user.id);
+    if (baseSalary > 0 && newUserId) {
+      await fetch('/api/marketing/salary/' + newUserId, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseSalary, kpiBonus: 0, bonus: 0, advance: 0 })
+      }).catch(() => {});
+    }
+
+    closeCreateEmployeeModal();
+    if (typeof showToast === 'function') showToast(`Yangi xodim "${fullName}" muvaffaqiyatli qo'shildi!`, 'success');
+    loadKpiData();
+  } catch (err) {
+    alert(err.message || "Xatolik yuz berdi");
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-plus"></i> Qo\'shish';
+    }
+  }
+};
+
+window.deleteKpiEmployee = async function(id, name) {
+  if (!confirm(`Haqiqatan ham "${name}" xodimini o'chirmoqchimisiz?`)) return;
+  try {
+    const res = await fetch('/api/settings/users/' + id, { method: 'DELETE' });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.message || "O'chirib bo'lmadi");
+    }
+    if (typeof showToast === 'function') showToast(`"${name}" muvaffaqiyatli o'chirildi`, 'success');
+    loadKpiData();
+  } catch(e) {
+    alert(e.message || "Xatolik yuz berdi");
+  }
+};
+
+// ── Export to Excel ──
+// CSV/Excel formula injection himoyasi: = + - @ TAB CR bilan boshlansa — oldiga ' qo'yiladi
+function _csvSafe(v) {
+  const s = String(v == null ? '' : v);
+  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+}
+window.exportKpiToExcel = function() {
+  if (!_kpiManagers || !_kpiManagers.length) {
+    alert("Eksport qilish uchun ma'lumot yo'q");
+    return;
+  }
+
+  let csvContent = "\uFEFFMenejer,Bugun,Yutilgan (Won),Jami Sdelkalar,Win %,Asosiy Oylik,KPI,Bonus,Avans,Jarima,Qoldiq (Jami To'lov)\n";
+  _kpiManagers.forEach(m => {
+    const base = m.baseSalary || 0;
+    const adv = m.advance || 0;
+    const bon = m.bonus || 0;
+    const won = m.wonCount || 0;
+    const tot = m.totalCount || 0;
+    const kpi = m.kpiBonus !== undefined ? m.kpiBonus : (m.role === 'admin' ? 0 : (won * _kpiPerDeal));
+    const fine = m.totalFines || 0;
+    const pay = base + kpi + bon - fine - adv;
+    const winRate = tot > 0 ? ((won / tot) * 100).toFixed(0) : 0;
+
+    csvContent += `"${_csvSafe(m.name||'').replace(/"/g, '""')}","${m.todayCount||0} ta","${won}","${tot}","${winRate}%","${base}","${kpi}","${bon}","${adv}","${fine}","${pay}"\n`;
+  });
+
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', `SELO_Menejerlar_Oylik_KPI_${new Date().toISOString().slice(0,10)}.csv`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadKpiConfig();
+  loadKpiData();
+});
+
+// ══════════ OYLIK/KPI SOZLASH (admin) ══════════
+function openKpiCfgModal() {
+  document.getElementById('kcfg-perDeal').value = _kpiPerDeal;
+  const L = _kpiLabels;
+  ['base','kpi','bonus','avans','jarima','qoldiq'].forEach(k => {
+    const el = document.getElementById('kcfg-lbl-' + k); if (el) el.value = L[k] || '';
+  });
+  document.getElementById('kpiCfgModal').classList.remove('hidden');
+}
+function closeKpiCfgModal() { document.getElementById('kpiCfgModal').classList.add('hidden'); }
+async function saveKpiCfg() {
+  const labels = {};
+  ['base','kpi','bonus','avans','jarima','qoldiq'].forEach(k => {
+    const v = (document.getElementById('kcfg-lbl-' + k)?.value || '').trim();
+    if (v) labels[k] = v;
+  });
+  const config = { perDeal: Number(document.getElementById('kcfg-perDeal').value) || 0, labels };
+  try {
+    const d = await fetch('/api/settings/kpi-config', { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ config }) }).then(r => r.json());
+    if (d && d.config) { _kpiPerDeal = Number(d.config.perDeal)||0; _kpiLabels = Object.assign(_kpiLabels, d.config.labels||{}); }
+    applyKpiLabels();
+    if (typeof renderSmartTableView === 'function') renderSmartTableView();
+    if (typeof showToast === 'function') showToast('Oylik/KPI sozlamasi saqlandi', 'success');
+    closeKpiCfgModal();
+  } catch(e) { if (typeof showToast === 'function') showToast('Xato', 'error'); }
+}
+</script>
+
+<%- include('../layouts/footer') %>

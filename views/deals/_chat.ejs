@@ -1,0 +1,206 @@
+<%#
+  SDELKA KARTOCHKASIDAGI CHAT (amoCRM kabi) — o'ng paneldagi "Chat" yorlig'i.
+  Server: src/routes/dealChat.js (GET /api/deals/:id/chat, POST .../chat/send,
+  POST .../chat/link-telegram). Yuborish src/services/telegramSend.js orqali.
+  Ulanish nuqtalari (views/deals/index.ejs): setTimelineInputTab('chat'),
+  renderTimelineAndTasks → dealChatReset(deal), WS → dealChatOnWs(data).
+%>
+<style>
+  .dc-wrap { display:flex; flex-direction:column; gap:8px; }
+  .dc-head { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary); }
+  .dc-head .dc-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; font-weight:700; font-size:11.5px; background:rgba(34,158,217,.1); color:#229ED9; border:1px solid rgba(34,158,217,.25); }
+  .dc-head .dc-chip.off { background:rgba(148,163,184,.12); color:var(--text-tertiary); border-color:var(--border); }
+  .dc-list { height:300px; overflow-y:auto; padding:10px; border:1px solid var(--border); border-radius:12px; background:var(--bg-primary); display:flex; flex-direction:column; gap:6px; }
+  .dc-day { align-self:center; font-size:10.5px; font-weight:700; color:var(--text-tertiary); background:var(--bg-tertiary); padding:2px 10px; border-radius:999px; margin:6px 0 2px; }
+  .dc-msg { max-width:78%; padding:7px 11px 5px; border-radius:14px; font-size:13px; line-height:1.45; white-space:pre-wrap; word-break:break-word; position:relative; }
+  .dc-msg.in { align-self:flex-start; background:var(--bg-tertiary); color:var(--text-primary); border-bottom-left-radius:4px; }
+  .dc-msg.out { align-self:flex-end; background:#229ED9; color:#fff; border-bottom-right-radius:4px; }
+  .dc-msg.out.ig { background:linear-gradient(135deg,#8a3ab9,#e95950); }
+  .dc-msg .dc-meta { display:flex; justify-content:flex-end; gap:5px; align-items:center; font-size:10px; opacity:.7; margin-top:2px; }
+  .dc-msg a { color:inherit; text-decoration:underline; }
+  .dc-msg.pending { opacity:.55; }
+  .dc-empty { margin:auto; text-align:center; font-size:12.5px; color:var(--text-tertiary); max-width:280px; line-height:1.5; }
+  .dc-empty i { font-size:26px; color:#229ED9; display:block; margin-bottom:8px; }
+  .dc-compose { display:flex; gap:8px; align-items:flex-end; }
+  .dc-compose textarea { flex:1; min-height:42px; max-height:140px; resize:none; border:1.5px solid var(--border); border-radius:12px; padding:10px 12px; font:inherit; font-size:13.5px; background:var(--bg-primary); color:var(--text-primary); outline:none; }
+  .dc-compose textarea:focus { border-color:#229ED9; }
+  .dc-send { width:42px; height:42px; border-radius:12px; border:0; background:#229ED9; color:#fff; cursor:pointer; flex-shrink:0; }
+  .dc-send:disabled { opacity:.45; cursor:not-allowed; }
+  .dc-note { font-size:11.5px; color:var(--text-tertiary); }
+  .dc-badge { min-width:17px; height:17px; padding:0 5px; border-radius:999px; background:#ef4444; color:#fff; font-size:10.5px; font-weight:800; display:none; align-items:center; justify-content:center; }
+</style>
+<script>
+(function () {
+  var S = { dealId: null, clientId: null, data: null, loading: false, sending: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  function hm(d) { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dayLabel(d) {
+    d = new Date(d); var t = new Date(); t.setHours(0, 0, 0, 0);
+    var x = new Date(d); x.setHours(0, 0, 0, 0);
+    var diff = Math.round((t - x) / 86400000);
+    return diff === 0 ? 'Bugun' : diff === 1 ? 'Kecha' : pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+  function linkify(s) { return esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'); }
+  function isOpen() { var p = $('timeline-panel-chat'); return p && p.style.display !== 'none'; }
+
+  function setBadge(n) {
+    var b = $('dcUnread'); if (!b) return;
+    b.textContent = n > 99 ? '99+' : String(n);
+    b.style.display = n > 0 ? 'inline-flex' : 'none';
+  }
+
+  function msgHtml(m) {
+    var att = '';
+    if (m.attachmentUrl && /^(https?:\/\/|\/uploads\/)/i.test(m.attachmentUrl)) {
+      att = m.attachmentType === 'image'
+        ? '<a href="' + esc(m.attachmentUrl) + '" target="_blank" rel="noopener"><img src="' + esc(m.attachmentUrl) + '" style="max-width:220px; border-radius:8px; display:block; margin-bottom:4px;"></a>'
+        : '<a href="' + esc(m.attachmentUrl) + '" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> Fayl</a><br>';
+    }
+    var icon = m.channel === 'instagram' ? '<i class="fab fa-instagram"></i>' : '<i class="fab fa-telegram-plane"></i>';
+    return '<div class="dc-msg ' + (m.isOutgoing ? 'out' : 'in') + (m.channel === 'instagram' ? ' ig' : '') + (m._pending ? ' pending' : '') + '">' +
+      att + (m.text ? linkify(m.text) : '') +
+      '<div class="dc-meta">' + icon + ' ' + hm(m.timestamp) + (m.isOutgoing ? (m._pending ? ' <i class="far fa-clock"></i>' : ' <i class="fas fa-check"></i>') : '') + '</div></div>';
+  }
+
+  function renderList() {
+    var list = $('dcList'); if (!list || !S.data) return;
+    var msgs = S.data.messages || [];
+    if (!S.data.client) { list.innerHTML = '<div class="dc-empty"><i class="fas fa-user-slash"></i>Sdelkaga mijoz biriktirilmagan — avval mijozni tanlang.</div>'; return; }
+    if (!msgs.length) {
+      list.innerHTML = '<div class="dc-empty"><i class="fab fa-telegram-plane"></i>' +
+        (S.data.telegram.linked ? 'Hali yozishma yo\'q. Birinchi xabarni yozing — mijozga Telegram\'da yetib boradi.' : 'Mijozning Telegram\'i bog\'lanmagan.') + '</div>';
+      return;
+    }
+    var html = '', lastDay = '';
+    msgs.forEach(function (m) {
+      var dl = dayLabel(m.timestamp);
+      if (dl !== lastDay) { html += '<div class="dc-day">' + dl + '</div>'; lastDay = dl; }
+      html += msgHtml(m);
+    });
+    list.innerHTML = html;
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function render() {
+    var panel = $('timeline-panel-chat'); if (!panel) return;
+    if (!S.data) { panel.innerHTML = '<div class="dc-list"><div class="dc-empty"><div class="spinner"></div></div></div>'; return; }
+    var t = S.data.telegram || {}, c = S.data.client;
+    var chip;
+    if (!t.module) chip = '<span class="dc-chip off"><i class="fab fa-telegram-plane"></i> Telegram tarifingizga kirmaydi</span>';
+    else if (!c) chip = '<span class="dc-chip off">Mijoz yo\'q</span>';
+    else if (t.linked) chip = '<span class="dc-chip"><i class="fab fa-telegram-plane"></i> ' + (t.username ? '@' + esc(t.username) : esc(c.name)) + '</span>' + (t.via ? '<span>' + esc(t.via) + ' orqali</span>' : '<span style="color:#ef4444">kanal ulanmagan</span>');
+    else chip = '<span class="dc-chip off"><i class="fab fa-telegram-plane"></i> Bog\'lanmagan</span>' +
+      (t.canLink ? '<button type="button" class="btn btn-sm btn-ghost" id="dcLinkBtn" onclick="dealChatLink()" style="font-size:11.5px; border:1px solid var(--border); border-radius:8px; padding:3px 10px;"><i class="fas fa-search"></i> Raqam bo\'yicha topish</button>' : '');
+    var composer = '';
+    if (t.module && c && t.linked && t.canSend && t.via) {
+      composer = '<div class="dc-compose"><textarea id="dcInput" rows="1" placeholder="Telegram\'da yozing… (Enter — yuborish, Shift+Enter — yangi qator)"></textarea>' +
+        '<button type="button" class="dc-send" id="dcSendBtn" onclick="dealChatSend()" title="Yuborish"><i class="fas fa-paper-plane"></i></button></div>';
+    } else if (t.module && c) {
+      var why = !t.canSend ? "Telegram'ga yozish ruxsatingiz yo'q (Sozlamalar → Xodimlar → Telegram: Xabar yuborish)."
+        : t.linked ? "Telegram kanali ulanmagan — Integratsiyalar → Telegram'da kompaniya profilini ulang."
+        : t.canLink ? "Mijoz hali yozmagan. \"Raqam bo'yicha topish\" — telefon raqami orqali Telegram'ini topadi."
+        : !t.profileConnected ? "Mijoz hali Telegram'da yozmagan. Unga birinchi bo'lib yozish uchun Integratsiyalar → Telegram'da kompaniya profilini ulang."
+        : "Mijozning telefon raqami yo'q — raqam qo'shing yoki mijoz o'zi yozishini kuting.";
+      composer = '<div class="dc-note"><i class="fas fa-info-circle"></i> ' + why + '</div>';
+    }
+    panel.innerHTML = '<div class="dc-wrap" style="width:100%"><div class="dc-head">' + chip + '</div><div class="dc-list" id="dcList"></div>' + composer + '</div>';
+    renderList();
+    var inp = $('dcInput');
+    if (inp) {
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); dealChatSend(); } });
+      inp.addEventListener('input', function () { inp.style.height = 'auto'; inp.style.height = Math.min(140, inp.scrollHeight) + 'px'; });
+    }
+  }
+
+  async function load(markRead) {
+    if (!S.dealId || S.loading) return;
+    S.loading = true;
+    var id = S.dealId;
+    try {
+      var r = await fetch('/api/deals/' + id + '/chat' + (markRead ? '?read=1' : ''));
+      var d = await r.json();
+      if (id !== S.dealId) return; // boshqa sdelka ochilib ulgurdi
+      if (!r.ok) throw new Error(d.message || 'Chat yuklanmadi');
+      S.data = d; S.clientId = d.client ? d.client.id : null;
+      setBadge(markRead ? 0 : (d.client ? d.client.unread : 0));
+      if (isOpen()) render();
+      // O'qilmagan xabar bo'lsa — chat o'zi ochiladi (amoCRM kabi)
+      else if (!markRead && d.client && d.client.unread > 0 && typeof setTimelineInputTab === 'function') setTimeout(function () { setTimelineInputTab('chat'); }, 0); // finally (loading=false) dan keyin
+    } catch (e) {
+      if (isOpen()) { var p = $('timeline-panel-chat'); if (p) p.innerHTML = '<div class="dc-note" style="color:#ef4444">' + esc(e.message) + '</div>'; }
+    } finally { S.loading = false; }
+  }
+
+  // Sdelka kartochkasi ochilganda/yangilanganda (renderTimelineAndTasks)
+  window.dealChatReset = function (deal) {
+    if (!deal || !deal.id) return;
+    if (Number(deal.id) === S.dealId) return; // shu sdelka qayta chizildi — chat holati saqlanadi
+    S.dealId = Number(deal.id); S.data = null; S.clientId = deal.clientId || null;
+    setBadge(0);
+    if (typeof window.seloHasModule === 'function' && !window.seloHasModule('telegram')) return; // tarifda Telegram yo'q
+    load(false);
+  };
+
+  // "Chat" yorlig'i ochildi
+  window.dealChatOpen = function () {
+    if (!S.dealId && window._currentDeal) S.dealId = Number(window._currentDeal.id);
+    render();
+    load(true);
+  };
+
+  window.dealChatSend = async function () {
+    var inp = $('dcInput'); if (!inp || S.sending) return;
+    var text = inp.value.trim(); if (!text) return;
+    S.sending = true;
+    var btn = $('dcSendBtn'); if (btn) btn.disabled = true;
+    var tmp = { id: 'tmp' + Date.now(), text: text, isOutgoing: true, timestamp: new Date().toISOString(), channel: 'telegram', _pending: true };
+    S.data.messages.push(tmp); inp.value = ''; inp.style.height = 'auto'; renderList();
+    try {
+      var r = await fetch('/api/deals/' + S.dealId + '/chat/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) });
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.message || 'Yuborilmadi');
+      var i = S.data.messages.indexOf(tmp);
+      // WS hodisasi bizdan oldin kelgan bo'lsa — dublikat qo'shilmaydi
+      if (S.data.messages.some(function (m) { return m.id === d.message.id; })) S.data.messages.splice(i, 1);
+      else S.data.messages[i] = d.message;
+      renderList();
+    } catch (e) {
+      S.data.messages.splice(S.data.messages.indexOf(tmp), 1); renderList();
+      inp.value = text;
+      if (typeof showToast === 'function') showToast(e.message, 'error'); else alert(e.message);
+    } finally {
+      S.sending = false; if (btn) btn.disabled = false; inp.focus();
+    }
+  };
+
+  window.dealChatLink = async function () {
+    var b = $('dcLinkBtn'); if (b) { b.disabled = true; b.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Qidirilmoqda…'; }
+    try {
+      var r = await fetch('/api/deals/' + S.dealId + '/chat/link-telegram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      var d = await r.json();
+      if (!r.ok) throw new Error(d.message || 'Topilmadi');
+      if (typeof showToast === 'function') showToast("Telegram bog'landi" + (d.username ? ': @' + d.username : ''), 'success');
+      S.data = null; render(); await load(true);
+    } catch (e) {
+      if (typeof showToast === 'function') showToast(e.message, 'error'); else alert(e.message);
+      if (b) { b.disabled = false; b.innerHTML = '<i class="fas fa-search"></i> Raqam bo\'yicha topish'; }
+    }
+  };
+
+  // Jonli: mijoz yozdi yoki boshqa xodim/telefondan javob ketdi
+  window.dealChatOnWs = function (ev) {
+    if (!ev || ev.type !== 'telegram_message' || !ev.message || !S.clientId || Number(ev.clientId) !== Number(S.clientId) || !S.data) return;
+    var m = Object.assign({}, ev.message, { channel: 'telegram' });
+    if (S.data.messages.some(function (x) { return x.id === m.id; })) return;
+    S.data.messages.push(m);
+    if (isOpen()) {
+      renderList();
+      if (!m.isOutgoing) fetch('/api/deals/' + S.dealId + '/chat?read=1').catch(function () {});
+    } else if (!m.isOutgoing) {
+      var b = $('dcUnread'); setBadge((Number(b && b.textContent) || 0) + 1);
+    }
+  };
+})();
+</script>

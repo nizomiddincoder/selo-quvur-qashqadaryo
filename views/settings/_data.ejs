@@ -1,0 +1,212 @@
+<%#
+  Sozlamalar → Ma'lumotlar (faqat admin): Excel'ga yuklab olish va Excel'dan yuklash.
+  Yuklab olish: GET /api/export/summary, GET /api/export/excel?filter=&sheets= (routes/export.js)
+  Yuklash: sdelkalar va mijozlar sahifasidagi import oynasi (/deals?import=1, /clients?import=1)
+%>
+<style>
+.std-period { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.std-period label { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.std-ft { position: sticky; bottom: 12px; z-index: 3; margin-top: 14px; }
+.std-ft .stk-bar { box-shadow: 0 -6px 24px rgba(15,23,42,.06); }
+.std-info { font-size: 13px; color: var(--text-secondary); }
+.std-gap { height: 26px; }
+@media (max-width: 760px) { .std-ft .stk-btn { flex: 1; justify-content: center; } }
+</style>
+
+<div class="settings-pane" id="pane-data">
+  <div class="stk">
+    <div class="stk-hd">
+      <div>
+        <h2>Ma'lumotlar</h2>
+        <p>Ma'lumotlarni Excel'ga yuklab oling yoki boshqa tizimdan Excel orqali olib kiring.</p>
+      </div>
+    </div>
+
+    <div class="stk-subtabs" role="tablist" aria-label="Ma'lumotlar">
+      <button type="button" role="tab" class="on" data-dsub="export" onclick="stdSub('export')">Yuklab olish</button>
+      <button type="button" role="tab" data-dsub="import" onclick="stdSub('import')">Excel'dan yuklash</button>
+    </div>
+
+    <div data-dsub-pane="export">
+      <p class="stk-lead">Keraklilarini belgilang: har biri Excel faylda alohida varaq bo'ladi. Son tanlangan davrdagi yozuvlar.</p>
+      <div class="std-period">
+        <label for="dwxPeriod">Davr</label>
+        <select id="dwxPeriod" class="stk-select" onchange="_dwxPeriod()">
+          <option value="today">Bugun</option>
+          <option value="yesterday">Kecha</option>
+          <option value="week">Shu hafta</option>
+          <option value="month">Shu oy</option>
+          <option value="last-month">O'tgan oy</option>
+          <option value="range">Sana oralig'i</option>
+          <option value="all" selected>Barcha vaqt</option>
+        </select>
+        <span id="dwxRange" hidden>
+          <input type="date" id="dwxStart" class="stk-date" aria-label="Boshlanish sanasi" onchange="_dwxLoad()">
+          <input type="date" id="dwxEnd" class="stk-date" aria-label="Tugash sanasi" onchange="_dwxLoad()">
+        </span>
+      </div>
+      <div class="stk-chips" id="dwxQuick"></div>
+      <div class="stk-card" id="dwxList"><div class="stk-empty">Yuklanmoqda...</div></div>
+      <div class="std-ft">
+        <div class="stk-bar">
+          <span class="std-info" id="dwxInfo"></span>
+          <span class="sp"></span>
+          <button type="button" class="stk-btn pri" id="dwxBtn" onclick="_dwxDownload()"><i class="fas fa-file-excel"></i> Excel yuklab olish</button>
+        </div>
+      </div>
+    </div>
+
+    <div data-dsub-pane="import" hidden>
+      <p class="stk-lead">Yuklash oynasi tegishli sahifada ochiladi. Namunaviy shablon ham o'sha yerda: ustunlarni shablonga moslab yuklang.</p>
+      <div class="stk-card">
+        <div class="stk-row">
+          <span class="stk-ic" style="--ic:#2563EB"><i class="fas fa-handshake"></i></span>
+          <div class="stk-name"><span class="stk-title">Leadlar va sdelkalar</span><span class="stk-sub">Mijoz, telefon, mahsulot, summa va bosqich bilan</span></div>
+          <a class="stk-btn sm" href="/deals?import=1"><i class="fas fa-upload"></i> Yuklash</a>
+        </div>
+        <div class="stk-row">
+          <span class="stk-ic" style="--ic:#0D9488"><i class="fas fa-address-book"></i></span>
+          <div class="stk-name"><span class="stk-title">Mijozlar bazasi</span><span class="stk-sub">Ism, telefon, email, shahar</span></div>
+          <a class="stk-btn sm" href="/clients?import=1"><i class="fas fa-upload"></i> Yuklash</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DWX_META = {
+  leads:     { icon: 'fas fa-bullseye',            color: '#2563EB', desc: 'Davrda kelgan barcha leadlar: manba, bosqich, natija' },
+  won:       { icon: 'fas fa-shopping-bag',        color: '#059669', desc: 'Faqat sotib olganlar: summa, mahsulot, sana' },
+  deals:     { icon: 'fas fa-file-invoice-dollar', color: '#7C3AED', desc: "Sdelkalar moliyasi: to'langan, qarz, tan narx" },
+  clients:   { icon: 'fas fa-address-book',        color: '#0D9488', desc: 'Mijozlar bazasi: ism, telefon, manba' },
+  calls:     { icon: 'fas fa-microphone',          color: '#EA580C', desc: "Qo'ng'iroqlar, ovozli yozuv havolasi, AI xulosasi" },
+  expenses:  { icon: 'fas fa-receipt',             color: '#DC2626', desc: 'Xarajatlar toifa va sana bilan' },
+  marketing: { icon: 'fas fa-bullhorn',            color: '#DB2777', desc: 'Reklama xarajatlari va natijalari' },
+  kpi:       { icon: 'fas fa-user-tie',            color: '#475569', desc: 'Har bir menejer: sdelkalar, summa, konversiya' },
+  warehouse: { icon: 'fas fa-warehouse',           color: '#B45309', desc: 'Ombordagi qoldiqlar' }
+};
+const DWX_QUICK = [
+  { name: 'Faqat leadlar', keys: ['leads'] },
+  { name: 'Faqat sotib olganlar', keys: ['won'] },
+  { name: 'Faqat mijozlar', keys: ['clients'] },
+  { name: "Qo'ng'iroqlar va ovozli yozuvlar", keys: ['calls'] },
+  { name: 'Hammasi', keys: null }
+];
+const DWX_STORE = 'selo-export-sheets';
+const _dwx = { inited: false, sheets: [], sel: new Set(), req: 0, loading: false, busy: false, error: '' };
+const _dwxEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+function stdSub(id) {
+  document.querySelectorAll('#pane-data [data-dsub]').forEach(b => { const on = b.dataset.dsub === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('#pane-data [data-dsub-pane]').forEach(p => { p.hidden = p.dataset.dsubPane !== id; });
+}
+
+// Bo'lim ochilganda bir marta (settings/index.ejs switchTab chaqiradi)
+function stdInit() {
+  if (_dwx.inited) return;
+  _dwx.inited = true;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(DWX_STORE) || 'null'); } catch (_) {}
+  _dwx.sel = new Set(Array.isArray(saved) && saved.length ? saved : ['leads', 'won', 'clients']);
+  _dwxPeriod();
+}
+function _dwxQuery() {
+  const p = new URLSearchParams();
+  const f = document.getElementById('dwxPeriod').value || 'all';
+  p.set('filter', f);
+  if (f === 'range') {
+    const a = document.getElementById('dwxStart').value, b = document.getElementById('dwxEnd').value;
+    if (a && b) { p.set('startDate', a); p.set('endDate', b); }
+  }
+  return p;
+}
+function _dwxPeriod() {
+  document.getElementById('dwxRange').hidden = document.getElementById('dwxPeriod').value !== 'range';
+  _dwxLoad();
+}
+async function _dwxLoad() {
+  const id = ++_dwx.req;
+  _dwx.loading = true; _dwxRender();
+  try {
+    const r = await fetch('/api/export/summary?' + _dwxQuery().toString());
+    const j = await r.json().catch(() => ({}));
+    if (id !== _dwx.req) return;
+    if (!r.ok) throw new Error(j.message || "Ro'yxatni yuklab bo'lmadi");
+    _dwx.sheets = Array.isArray(j.sheets) ? j.sheets : [];
+    _dwx.error = '';
+  } catch (e) {
+    if (id !== _dwx.req) return;
+    _dwx.error = e.message;
+  }
+  _dwx.loading = false; _dwxRender();
+}
+function _dwxAvail() { return _dwx.sheets.map(s => s.key); }
+function _dwxChosen() { const a = _dwxAvail(); return [..._dwx.sel].filter(k => a.includes(k)); }
+function _dwxRender() {
+  const list = document.getElementById('dwxList'); if (!list) return;
+  const avail = _dwxAvail(), chosen = _dwxChosen();
+  document.getElementById('dwxQuick').innerHTML = `<span>Tezkor tanlash:</span>` + DWX_QUICK
+    .filter(q => !q.keys || q.keys.every(k => avail.includes(k)))
+    .map(q => {
+      const keys = q.keys || avail;
+      const on = keys.length === chosen.length && keys.every(k => chosen.includes(k));
+      return `<button type="button" class="stk-chip ${on ? 'on' : ''}" aria-pressed="${on}" onclick="_dwxQuick(${DWX_QUICK.indexOf(q)})">${_dwxEsc(q.name)}</button>`;
+    }).join('');
+
+  if (_dwx.error && !_dwx.sheets.length) {
+    list.innerHTML = `<div class="stk-empty">${_dwxEsc(_dwx.error)} · <button type="button" class="stk-link" onclick="_dwxLoad()">Qayta urinish</button></div>`;
+  } else if (!_dwx.sheets.length) {
+    list.innerHTML = `<div class="stk-empty">Yuklanmoqda...</div>`;
+  } else {
+    list.innerHTML = _dwx.sheets.map(s => {
+      const m = DWX_META[s.key] || { icon: 'fas fa-table', color: '#475569', desc: '' };
+      const on = _dwx.sel.has(s.key);
+      const cnt = _dwx.loading ? '…' : (s.count == null ? '—' : Number(s.count).toLocaleString('uz-UZ') + ' ta');
+      return `<div class="stk-row ${on ? '' : 'off'}">
+        <span class="stk-ic" style="--ic:${m.color}"><i class="${m.icon}"></i></span>
+        <div class="stk-name"><span class="stk-title">${_dwxEsc(s.label)}</span><span class="stk-sub">${_dwxEsc(m.desc)}</span></div>
+        <span class="stk-count" title="Tanlangan davrdagi yozuvlar">${cnt}</span>
+        <label class="stk-sw"><input type="checkbox" ${on ? 'checked' : ''} aria-label="${_dwxEsc(s.label)} faylga qo'shilsin" onchange="_dwxToggle('${s.key}', this.checked)"><span class="tr"><span class="th"></span></span></label>
+      </div>`;
+    }).join('');
+  }
+  const n = chosen.length;
+  const rows = _dwx.sheets.filter(s => chosen.includes(s.key)).reduce((a, s) => a + (Number(s.count) || 0), 0);
+  document.getElementById('dwxInfo').textContent = n
+    ? `${n} ta bo'lim tanlandi${_dwx.loading ? '' : ` · ${rows.toLocaleString('uz-UZ')} ta yozuv`}`
+    : "Kamida bitta bo'limni tanlang";
+  document.getElementById('dwxBtn').disabled = !n || _dwx.busy;
+}
+function _dwxSaveSel() { try { localStorage.setItem(DWX_STORE, JSON.stringify([..._dwx.sel])); } catch (_) {} }
+function _dwxToggle(k, on) { if (on) _dwx.sel.add(k); else _dwx.sel.delete(k); _dwxSaveSel(); _dwxRender(); }
+function _dwxQuick(i) {
+  const q = DWX_QUICK[i]; if (!q) return;
+  _dwx.sel = new Set(q.keys || _dwxAvail()); _dwxSaveSel(); _dwxRender();
+}
+async function _dwxDownload() {
+  const keys = _dwxChosen();
+  if (!keys.length || _dwx.busy) return;
+  const btn = document.getElementById('dwxBtn');
+  const html = btn.innerHTML;
+  _dwx.busy = true; btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tayyorlanmoqda...';
+  try {
+    const p = _dwxQuery(); p.set('sheets', keys.join(','));
+    const r = await fetch('/api/export/excel?' + p.toString());
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.message || "Faylni tayyorlab bo'lmadi. Qayta urinib ko'ring."); }
+    const blob = await r.blob();
+    const cd = r.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename="?([^";]+)"?/i);
+    const name = m ? m[1] : 'SELO_Hisobot.xlsx';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (typeof showToast === 'function') showToast('Excel fayl yuklab olindi', 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error'); else alert(e.message);
+  } finally {
+    _dwx.busy = false; btn.innerHTML = html; _dwxRender();
+  }
+}
+</script>

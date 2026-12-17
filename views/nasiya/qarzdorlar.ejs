@@ -1,0 +1,236 @@
+<%- include('../layouts/header', { title: 'Qarzdorlar', activePage: 'nasiya-qarzdorlar', user: user }) %>
+<%#
+  QARZDORLAR — kim, qancha, qachondan beri kechiktiryapti.
+  Ma'lumot: GET /api/nasiya/debtors — server hisoblaydi:
+   • nasiya shartnomalari: muddati o'tganlik JADVAL bo'yicha (eng eski
+     to'lanmagan oy muddatidan), shartnoma sanasidan emas;
+   • qarzdor turidagi jadvalsiz sdelkalar: bosqichga o'tgan kundan;
+   • sdelkasiz qo'lda yozilgan qarz (Client.debt): to'lash muddatidan.
+  Har qarz alohida qator (ilgari bitta telefon bo'yicha "birlashtirilib",
+  ikkinchi shartnoma va qo'lda qarz yo'qolib ketardi).
+%>
+<%- include('_shared', { me: me }) %>
+<style>
+  .ns-d-row { grid-template-columns: minmax(0,1.4fr) minmax(0,1.1fr) 150px 170px 160px 170px; }
+  @media (max-width: 1150px) { .ns-d-row { grid-template-columns: minmax(0,1.4fr) 140px 160px 150px; } .ns-d-row .d-what, .ns-d-row .d-task { display:none; } }
+  @media (max-width: 700px) { .ns-d-row { grid-template-columns: minmax(0,1fr) 120px; } .ns-d-row .d-over, .ns-d-row .d-act { display:none; } }
+  .ns-type { font-size:10px; font-weight:800; padding:2px 6px; border-radius:5px; background:var(--ns-soft); color:var(--text-tertiary); margin-left:6px; text-transform:uppercase; }
+</style>
+
+<div class="ns" id="ns">
+  <header class="ns-head">
+    <div>
+      <h1>Qarzdorlar</h1>
+      <p id="nsLine">Yuklanmoqda…</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a class="ns-btn" href="/nasiya"><i class="fas fa-file-signature"></i> Nasiya shartnomalari</a>
+      <button type="button" class="ns-btn" onclick="nsExportCsv()"><i class="fas fa-file-csv"></i> CSV</button>
+    </div>
+  </header>
+
+  <section class="ns-kpis" id="nsKpis"></section>
+
+  <div class="ns-tools">
+    <div style="display:flex; gap:6px; flex-wrap:wrap;" id="nsFilters"></div>
+    <input type="search" class="ns-search" id="nsQ" placeholder="Mijoz, telefon, mahsulot…" autocomplete="off">
+  </div>
+
+  <div class="ns-table" id="nsList"><div class="ns-empty"><div class="spinner"></div></div></div>
+</div>
+
+<!-- Qo'ng'iroq rejasi -->
+<div class="modal-overlay hidden" id="nsCallModal">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header"><h2><i class="fas fa-phone" style="color:var(--accent); margin-right:8px;"></i> Qo'ng'iroq rejasi</h2><button class="modal-close" type="button" onclick="nsCloseCall()">&times;</button></div>
+    <div class="modal-body">
+      <div id="nsCallCtx" class="ns-box" style="margin-bottom:12px;"></div>
+      <div class="ns-seg" id="nsCallQuick" style="margin-bottom:10px;">
+        <button type="button" data-q="today">Bugun 17:00</button><button type="button" data-q="tomorrow">Ertaga 10:00</button><button type="button" data-q="3d">3 kundan keyin</button>
+      </div>
+      <div class="form-grid form-grid-2" style="gap:10px;">
+        <div class="form-group"><label class="form-label">Sana</label><input type="date" id="nsCallDate" class="form-control"></div>
+        <div class="form-group"><label class="form-label">Vaqt</label><input type="time" id="nsCallTime" class="form-control" value="10:00"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Izoh</label><input type="text" id="nsCallNote" class="form-control" maxlength="300" placeholder="Masalan: maosh tushgach to'lashini aytdi"></div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" onclick="nsCloseCall()">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" onclick="nsSaveCall()"><i class="fas fa-check"></i> Rejalashtirish</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sdelkasiz qarz: muddat / yopish -->
+<div class="modal-overlay hidden" id="nsManModal">
+  <div class="modal-box" style="max-width:420px;">
+    <div class="modal-header"><h2>Sdelkasiz qarz</h2><button class="modal-close" type="button" onclick="document.getElementById('nsManModal').classList.add('hidden')">&times;</button></div>
+    <div class="modal-body">
+      <div id="nsManCtx" class="ns-box" style="margin-bottom:12px;"></div>
+      <div class="form-grid form-grid-2" style="gap:10px;">
+        <div class="form-group"><label class="form-label">Qolgan qarz (so'm)</label><input type="number" id="nsManDebt" min="0" step="any" class="form-control"></div>
+        <div class="form-group"><label class="form-label">To'lash muddati</label><input type="date" id="nsManDue" class="form-control"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Izoh</label><input type="text" id="nsManNote" class="form-control" maxlength="500"></div>
+      <p class="ns-sub" style="white-space:normal; margin:0;">To'lov olganda qarzni kamaytiring; 0 bo'lsa ro'yxatdan chiqadi. Tarixi mijoz kartochkasida.</p>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" onclick="document.getElementById('nsManModal').classList.add('hidden')">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" onclick="nsSaveManual()"><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var S = { rows: [], filter: 'all', q: '', base: 'UZS', canManual: false, cur: null };
+  var $ = function (id) { return document.getElementById(id); };
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var FILTERS = [
+    ['all', 'Hammasi', function () { return true; }],
+    ['overdue', 'Muddati o\'tgan', function (r) { return r.overdueDays > 0; }],
+    ['1-30', '1–30 kun', function (r) { return r.bucket === '1-30'; }],
+    ['31-60', '31–60 kun', function (r) { return r.bucket === '31-60'; }],
+    ['60+', '60+ kun', function (r) { return r.bucket === '60+'; }],
+    ['manual', 'Sdelkasiz', function (r) { return r.type === 'manual'; }]
+  ];
+  var mBase = function (v) { return nsMoney(v, S.base); };
+  var sum = function (arr, f) { return arr.reduce(function (s, r) { return s + (Number(r[f]) || 0); }, 0); };
+
+  async function load() {
+    try {
+      var d = await nsApi('/api/nasiya/debtors');
+      S.rows = d.rows || []; S.base = d.baseCurrency || 'UZS'; S.canManual = !!d.canManual;
+      render();
+    } catch (e) { $('nsList').innerHTML = '<div class="ns-empty"><div class="em">⚠️</div><h3>Yuklab bo\'lmadi</h3><p>' + nsEsc(e.message) + '</p></div>'; $('nsLine').textContent = ''; }
+  }
+
+  function kpi(k, v, s, ic, col, f) {
+    var open = f ? '<button type="button" data-f="' + f + '"' : '<div';
+    return open + ' class="ns-kpi' + (f && S.filter === f ? ' on' : '') + '" style="--k-c:' + col + '"><div class="k"><i class="fas ' + ic + '"></i> ' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + (f ? '</button>' : '</div>');
+  }
+
+  function render() {
+    var R = S.rows, over = R.filter(function (r) { return r.overdueDays > 0; });
+    var b = function (k) { return R.filter(function (r) { return r.bucket === k; }); };
+    var clients = new Set(R.map(function (r) { return r.client ? r.client.id : r.key; })).size;
+    $('nsKpis').innerHTML =
+      kpi('Jami qarz', mBase(sum(R, 'remainingBase')), clients + ' ta mijoz · ' + R.length + ' ta qarz', 'fa-sack-dollar', '#4f46e5', 'all') +
+      kpi('1–30 kun', mBase(sum(b('1-30'), 'overdueBase')), b('1-30').length + ' ta', 'fa-hourglass-start', '#f59e0b', '1-30') +
+      kpi('31–60 kun', mBase(sum(b('31-60'), 'overdueBase')), b('31-60').length + ' ta', 'fa-hourglass-half', '#f97316', '31-60') +
+      kpi('60+ kun', mBase(sum(b('60+'), 'overdueBase')), b('60+').length + ' ta · undirish qiyinlashadi', 'fa-hourglass-end', '#ef4444', '60+');
+    $('nsLine').textContent = over.length ? over.length + ' ta qarz muddati o\'tgan · ' + mBase(sum(over, 'overdueBase')) : (R.length ? 'Hamma qarzlar o\'z muddatida' : 'Qarzdor yo\'q');
+    $('nsFilters').innerHTML = FILTERS.filter(function (f) { return f[0] !== 'manual' || S.canManual; }).map(function (f) { return '<button type="button" class="ns-chip' + (S.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + ' <span class="n">' + R.filter(f[2]).length + '</span></button>'; }).join('');
+    var rows = visible();
+    if (!rows.length) {
+      $('nsList').innerHTML = '<div class="ns-empty"><div class="em">' + (R.length ? '🔍' : '🎉') + '</div><h3>' + (R.length ? 'Bu filtr bo\'yicha qarz yo\'q' : 'Qarzdor yo\'q') + '</h3></div>';
+      return;
+    }
+    $('nsList').innerHTML = '<div class="ns-row ns-d-row hdr"><div>Mijoz</div><div class="d-what">Nima uchun</div><div>Qarz</div><div class="d-over">Muddati o\'tgan</div><div class="d-task">Keyingi qadam</div><div></div></div>' +
+      rows.map(rowHtml).join('');
+  }
+
+  function visible() {
+    var fn = (FILTERS.find(function (f) { return f[0] === S.filter; }) || FILTERS[0])[2];
+    var q = S.q.toLowerCase(), qd = q.replace(/\D/g, '');
+    return S.rows.filter(fn).filter(function (r) {
+      if (!q) return true;
+      var hay = [r.client && r.client.name, r.productName, r.client && r.client.city, r.manager && r.manager.name].join(' ').toLowerCase();
+      var ph = r.client ? (String(r.client.phone || '') + ' ' + String(r.client.phone2 || '')).replace(/\D/g, '') : '';
+      return hay.indexOf(q) !== -1 || (qd.length >= 3 && ph.indexOf(qd) !== -1);
+    });
+  }
+
+  function rowHtml(r) {
+    var c = r.client || {};
+    var next = r.nextTask ? '<div class="ns-sub" style="color:var(--text-primary)"><i class="fas fa-phone" style="font-size:10px"></i> ' + nsDate(String(r.nextTask.dueDate).slice(0, 10)) + (r.nextTask.dueTime ? ' ' + nsEsc(r.nextTask.dueTime) : '') + '</div>'
+      : (r.next ? '<div class="ns-sub">To\'lov: ' + nsDate(r.next.date) + '</div>' : '<span class="ns-sub" style="color:var(--text-tertiary)">rejalashtirilmagan</span>');
+    var actions = r.type === 'deal'
+      ? (NS_ME.can.pay ? '<button type="button" class="ns-btn ok sm" data-pay="' + nsEsc(r.key) + '"><i class="fas fa-plus"></i> To\'lov</button>' : '')
+      : (S.canManual ? '<button type="button" class="ns-btn sm" data-man="' + nsEsc(r.key) + '"><i class="fas fa-pen"></i></button>' : '');
+    return '<div class="ns-row ns-d-row" data-row="' + nsEsc(r.key) + '">' +
+      '<div style="min-width:0"><div class="ns-name">' + nsEsc(c.name || '—') + (r.type === 'manual' ? '<span class="ns-type">sdelkasiz</span>' : '') + '</div><div class="ns-sub">' + (c.phone ? '<a href="tel:' + nsEsc(c.phone) + '">' + nsEsc(c.phone) + '</a>' : '') + (r.manager ? ' · ' + nsEsc(r.manager.name) : '') + '</div></div>' +
+      '<div class="d-what" style="min-width:0"><div class="ns-sub" style="color:var(--text-primary); font-weight:600;">' + nsEsc(r.productName || '') + '</div>' + (r.type === 'deal' ? (r.months ? nsPills(r) : '<div class="ns-sub" style="color:var(--text-tertiary)">jadvalsiz</div>') : (r.dueDate ? '<div class="ns-sub">muddat ' + nsDate(r.dueDate) + '</div>' : '<div class="ns-sub" style="color:var(--text-tertiary)">muddat belgilanmagan</div>')) + '</div>' +
+      '<div><div class="ns-money">' + nsMoney(r.remaining, r.currency) + '</div>' + (r.type === 'deal' && r.amount ? '<div class="ns-bar"><span style="width:' + (r.percent || 0) + '%"></span></div>' : '') + '</div>' +
+      '<div class="d-over">' + nsBucketBadge(r) + '</div>' +
+      '<div class="d-task">' + next + '</div>' +
+      '<div class="d-act" style="display:flex; gap:6px; justify-content:flex-end;">' + (NS_ME.can.task ? '<button type="button" class="ns-btn sm ic" title="Qo\'ng\'iroq rejasi" data-call="' + nsEsc(r.key) + '"><i class="fas fa-phone"></i></button>' : '') + actions + '</div>' +
+    '</div>';
+  }
+
+  function byKey(k) { return S.rows.find(function (r) { return r.key === k; }); }
+
+  // ── Qo'ng'iroq rejasi → vazifa (Vazifalar sahifasida ko'rinadi) ──
+  window.nsCloseCall = function () { $('nsCallModal').classList.add('hidden'); };
+  function openCall(r) {
+    S.cur = r;
+    $('nsCallCtx').innerHTML = '<b>' + nsEsc(r.client ? r.client.name : '') + '</b><div class="ns-sub">' + nsEsc(r.productName || '') + ' · qarz ' + nsMoney(r.remaining, r.currency) + '</div>';
+    var d = new Date(); d.setDate(d.getDate() + 1);
+    $('nsCallDate').value = ymd(d); $('nsCallTime').value = '10:00'; $('nsCallNote').value = '';
+    $('nsCallModal').classList.remove('hidden');
+  }
+  window.nsSaveCall = async function () {
+    var r = S.cur; if (!r) return;
+    try {
+      await nsApi('/api/tasks', 'POST', {
+        title: 'Qarz bo\'yicha qo\'ng\'iroq: ' + (r.client ? r.client.name : ''),
+        description: (r.productName || '') + ' · qarz ' + nsMoney(r.remaining, r.currency) + ($('nsCallNote').value.trim() ? '\n' + $('nsCallNote').value.trim() : ''),
+        dueDate: $('nsCallDate').value, dueTime: $('nsCallTime').value || '10:00', actionType: 'Aloqaga chiqish', priority: r.overdueDays > 30 ? 'high' : 'medium',
+        dealId: r.type === 'deal' ? r.id : null, clientId: r.client ? r.client.id : null
+      });
+      nsToast('Qo\'ng\'iroq rejalashtirildi', 'success'); nsCloseCall(); load();
+    } catch (e) { nsToast(e.message, 'error'); }
+  };
+
+  // ── Sdelkasiz qarz: summa / muddat ──
+  function openManual(r) {
+    S.cur = r;
+    $('nsManCtx').innerHTML = '<b>' + nsEsc(r.client.name || '') + '</b><div class="ns-sub">' + nsEsc(r.client.phone || '') + '</div>';
+    $('nsManDebt').value = r.remaining; $('nsManDue').value = r.dueDate || ''; $('nsManNote').value = r.notes || '';
+    $('nsManModal').classList.remove('hidden');
+  }
+  window.nsSaveManual = async function () {
+    var r = S.cur; if (!r) return;
+    var v = Number($('nsManDebt').value);
+    if (!(v >= 0)) { nsToast('Summani to\'g\'ri kiriting', 'error'); return; }
+    if (v === 0 && !confirm('Qarz 0 bo\'ladi va ro\'yxatdan chiqadi. Davom etilsinmi?')) return;
+    try {
+      await nsApi('/api/clients/' + r.client.id, 'PATCH', { debt: v, debtDate: $('nsManDue').value || null, debtNotes: $('nsManNote').value.trim() || null });
+      nsToast('Saqlandi', 'success'); $('nsManModal').classList.add('hidden'); load();
+    } catch (e) { nsToast(e.message, 'error'); }
+  };
+
+  // ── CSV (Excel) ──
+  window.nsExportCsv = function () {
+    var cell = function (v) { var t = v == null ? '' : String(v); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    var lines = [['Mijoz', 'Telefon', 'Nima uchun', 'Turi', 'Qarz', 'Valyuta', 'Muddati o\'tgan summa', 'Kechikish (kun)', 'Keyingi to\'lov', 'Mas\'ul'].join(';')];
+    visible().forEach(function (r) {
+      lines.push([r.client && r.client.name, r.client && r.client.phone, r.productName, r.type === 'manual' ? 'Sdelkasiz' : 'Sdelka', Math.round(r.remaining), r.currency, Math.round(r.overdueAmount || 0), r.overdueDays || 0, r.next ? r.next.date : '', r.manager ? r.manager.name : ''].map(cell).join(';'));
+    });
+    var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'qarzdorlar-' + nsToday() + '.csv'; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+
+  // ── Hodisalar ──
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var b = e.target.closest('[data-pay]');
+    if (b) { var r = byKey(b.getAttribute('data-pay')); if (r) nsOpenPay(r, { onDone: load }); return; }
+    b = e.target.closest('[data-call]');
+    if (b) { openCall(byKey(b.getAttribute('data-call'))); return; }
+    b = e.target.closest('[data-man]');
+    if (b) { openManual(byKey(b.getAttribute('data-man'))); return; }
+    b = e.target.closest('#nsCallQuick [data-q]');
+    if (b) { var q = b.getAttribute('data-q'), d = new Date(); if (q === 'tomorrow') d.setDate(d.getDate() + 1); if (q === '3d') d.setDate(d.getDate() + 3); $('nsCallDate').value = ymd(d); $('nsCallTime').value = q === 'today' ? '17:00' : '10:00'; return; }
+    b = e.target.closest('[data-f]');
+    if (b && b.closest('#ns')) { var f = b.getAttribute('data-f'); S.filter = (S.filter === f) ? 'all' : f; render(); return; }
+    b = e.target.closest('[data-row]');
+    if (b && !e.target.closest('a')) { var row = byKey(b.getAttribute('data-row')); if (row && row.type === 'deal') location.href = '/nasiya#' + row.id; else if (row && S.canManual) openManual(row); }
+  });
+  var t = null;
+  $('nsQ').addEventListener('input', function () { var v = this.value; clearTimeout(t); t = setTimeout(function () { S.q = v.trim(); render(); }, 200); });
+  load();
+})();
+</script>
+<%- include('../layouts/footer') %>

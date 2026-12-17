@@ -1,0 +1,49 @@
+<%- include('../layouts/header', { title: 'Quvur ishlab chiqarish', activePage: activePage, user: user }) %>
+
+<style>
+.qv { display:flex; flex-direction:column; gap:18px; }
+.qv-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.qv-head h1 { font-size:24px; font-weight:800; color:var(--text-primary); letter-spacing:-.5px; margin:0 0 4px; }
+.qv-head p { font-size:13.5px; color:var(--text-secondary); margin:0; }
+.qv-acts { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.qv-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+.qv-kpi { background:var(--bg-surface); border:1px solid var(--border); border-radius:16px; padding:14px 18px; }
+.qv-kpi small { display:block; color:var(--text-tertiary); font-size:12px; margin-bottom:4px; }
+.qv-kpi b { font-size:20px; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.qv-kpi.bad b { color:#EF4444; } .qv-kpi.ok b { color:#10B981; }
+.qv-card { background:var(--bg-surface); border:1px solid var(--border); border-radius:18px; padding:16px 18px; }
+.qv-card h3 { margin:0 0 10px; font-size:15px; color:var(--text-primary); }
+.qv-tw { overflow-x:auto; border:1px solid var(--border); border-radius:14px; background:var(--bg-surface); }
+.qv table { width:100%; border-collapse:collapse; font-size:13.5px; }
+.qv th { text-align:left; padding:10px 12px; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--text-tertiary); background:var(--bg-secondary); white-space:nowrap; }
+.qv td { padding:10px 12px; border-top:1px solid var(--border); color:var(--text-primary); white-space:nowrap; }
+.qv td.r, .qv th.r { text-align:right; font-variant-numeric:tabular-nums; }
+.qv tr.off td { opacity:.5; }
+.qv-btn { border:1px solid var(--border-strong); background:var(--bg-surface); color:var(--text-primary); border-radius:10px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+.qv-btn:hover { background:var(--bg-surface-hover); }
+.qv-btn.pri { background:var(--primary); border-color:var(--primary); color:#fff; }
+.qv-btn.pri:hover { background:var(--primary-hover); }
+.qv-btn.bad { color:#EF4444; border-color:rgba(239,68,68,.35); }
+.qv-btn.sm { padding:4px 10px; font-size:12px; }
+.qv-tag { display:inline-block; padding:2px 9px; border-radius:99px; font-size:11.5px; font-weight:700; background:var(--primary-light); color:var(--primary); }
+.qv-tag.ok { background:rgba(16,185,129,.15); color:#10B981; } .qv-tag.bad { background:rgba(239,68,68,.15); color:#EF4444; } .qv-tag.warn { background:rgba(245,158,11,.15); color:#F59E0B; }
+.qv-in, .qv select.qv-in, .qv textarea.qv-in { width:100%; background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-strong); border-radius:10px; padding:9px 12px; font-size:14px; }
+.qv label { display:block; font-size:12.5px; color:var(--text-secondary); margin:10px 0 4px; font-weight:600; }
+.qv-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.qv-mut { color:var(--text-tertiary); font-size:12.5px; }
+.qv-bg { position:fixed; inset:0; background:rgba(8,12,22,.55); z-index:9998; display:flex; align-items:flex-start; justify-content:center; padding:28px 12px; overflow:auto; }
+.qv-md { background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border); border-radius:18px; width:100%; max-width:680px; padding:20px; box-shadow:0 24px 60px rgba(0,0,0,.35); }
+.qv-md.wide { max-width:900px; }
+.qv-md h3 { margin:0 0 6px; font-size:18px; }
+.qv-line { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:8px; align-items:center; margin-bottom:8px; }
+.qv-line.p { grid-template-columns:1fr 1fr auto; }
+.qv-row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--border); font-size:13.5px; }
+.qv-err { background:rgba(239,68,68,.12); border-radius:12px; padding:10px 14px; margin-top:10px; font-size:13px; }
+@media (max-width:760px){ .qv-grid2{grid-template-columns:1fr;} .qv-line{grid-template-columns:1fr 1fr;} }
+</style>
+
+<div class="qv" id="qv"><div class="qv-mut">Yuklanmoqda…</div></div>
+<script>window.QUVUR_TAB = <%- JSON.stringify(tab) %>;</script>
+<script src="/js/quvur.js?v=1"></script>
+
+<%- include('../layouts/footer') %>

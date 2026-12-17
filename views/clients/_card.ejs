@@ -1,0 +1,160 @@
+<%#
+  MIJOZ KARTOCHKASI — o'ng panel. Ma'lumot: GET /api/clients/:id/card
+  (src/routes/clients.js). AI xulosa (bo'lsa): GET /api/ai/client-summary/:id.
+  views/clients/index.ejs qo'shadi; /clients?open=ID bilan to'g'ridan-to'g'ri ochiladi.
+%>
+<style>
+  .cc-bg { position:fixed; inset:0; background:rgba(15,23,42,.35); z-index:1500; opacity:0; pointer-events:none; transition:opacity .18s; }
+  .cc-bg.open { opacity:1; pointer-events:auto; }
+  .cc { position:fixed; top:0; right:0; bottom:0; width:min(620px,100vw); z-index:1501; background:#fff; border-left:1px solid rgba(148,163,184,.25); box-shadow:-16px 0 40px rgba(15,23,42,.18); transform:translateX(100%); transition:transform .22s; display:flex; flex-direction:column; --cc-line: rgba(148,163,184,.22); --cc-soft:#f8fafc; }
+  [data-theme="dark"] .cc { background:#0f172a; --cc-soft: rgba(148,163,184,.07); }
+  .cc.open { transform:none; }
+  .cc-h { padding:18px 20px 12px; border-bottom:1px solid var(--cc-line); display:flex; gap:12px; align-items:flex-start; }
+  .cc-av { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; background:linear-gradient(135deg,#4f46e5,#0ea5e9); flex-shrink:0; }
+  .cc-h h2 { margin:0; font-size:19px; font-weight:800; color:var(--text-primary); }
+  .cc-sub { font-size:12.5px; color:var(--text-secondary); margin-top:3px; display:flex; flex-wrap:wrap; gap:4px 10px; }
+  .cc-sub a { color:#4f46e5; font-weight:700; text-decoration:none; }
+  .cc-acts { display:flex; gap:6px; flex-wrap:wrap; padding:10px 20px; border-bottom:1px solid var(--cc-line); }
+  .cc-btn { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--cc-line); background:transparent; color:var(--text-primary); font:700 12px/1 inherit; padding:8px 11px; border-radius:9px; cursor:pointer; text-decoration:none; }
+  .cc-btn.pri { background:#10b981; border-color:#10b981; color:#fff; }
+  .cc-tabs { display:flex; gap:2px; padding:0 14px; border-bottom:1px solid var(--cc-line); overflow-x:auto; }
+  .cc-tabs button { border:0; background:transparent; color:var(--text-secondary); font:700 12.5px/1 inherit; padding:11px 10px; border-bottom:2px solid transparent; cursor:pointer; white-space:nowrap; }
+  .cc-tabs button.on { color:var(--text-primary); border-bottom-color:#4f46e5; }
+  .cc-b { padding:14px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px; }
+  .cc-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .cc-kpi { border:1px solid var(--cc-line); border-radius:10px; padding:8px 10px; background:var(--cc-soft); }
+  .cc-kpi .k { font-size:10px; font-weight:800; text-transform:uppercase; color:var(--text-tertiary); }
+  .cc-kpi .v { font-size:15px; font-weight:800; color:var(--text-primary); margin-top:2px; }
+  .cc-box { border:1px solid var(--cc-line); border-radius:12px; padding:12px 14px; background:var(--cc-soft); }
+  .cc-box h4 { margin:0 0 8px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--text-tertiary); }
+  .cc-item { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--cc-line); font-size:13px; }
+  .cc-item:first-of-type { border-top:0; }
+  .cc-item .t { font-weight:700; color:var(--text-primary); }
+  .cc-item .s { font-size:12px; color:var(--text-secondary); margin-top:2px; }
+  .cc-tag { display:inline-block; font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:6px; background:rgba(148,163,184,.15); color:var(--text-secondary); }
+  .cc-tag.won { background:rgba(16,185,129,.13); color:#059669; } .cc-tag.lost { background:rgba(239,68,68,.12); color:#dc2626; }
+  .cc-ai { border:1px solid rgba(79,70,229,.25); background:rgba(79,70,229,.06); border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.55; color:var(--text-primary); }
+  @media (max-width:600px) { .cc-kpis { grid-template-columns:repeat(2,1fr); } }
+</style>
+<div class="cc-bg" id="ccBg" onclick="closeClientCard()"></div>
+<aside class="cc" id="cc" aria-hidden="true"></aside>
+<script>
+(function () {
+  var C = { id: null, data: null, tab: 'overview' };
+  var el = function () { return document.getElementById('cc'); };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+  function money(v, cur) {
+    var fx = window.SELO_FX || {}, code = cur || 'UZS', sym = (fx.symbols && fx.symbols[code]) || (code === 'UZS' ? "so'm" : code);
+    var n = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: code === 'UZS' ? 0 : 2 }).format(Number(v) || 0);
+    return (sym === '$' || sym === '€') ? sym + n : n + ' ' + sym;
+  }
+  function dt(v, withTime) {
+    if (!v) return '—'; var d = new Date(v); if (isNaN(d)) return '—'; var p = function (n) { return String(n).padStart(2, '0'); };
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + '.' + d.getFullYear() + (withTime ? ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : '');
+  }
+  function ago(v) { if (!v) return 'hech qachon'; var days = Math.floor((Date.now() - new Date(v)) / 86400000); return days <= 0 ? 'bugun' : days === 1 ? 'kecha' : days + ' kun oldin'; }
+  function initials(n) { var p = String(n || '').trim().split(/\s+/); if (!p[0] || !/[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/.test(p[0][0])) return '<i class="fas fa-user"></i>'; return ((p[0][0]) + (p[1] && /[A-Za-zА-Яа-я]/.test(p[1][0]) ? p[1][0] : '')).toUpperCase(); }
+
+  window.openClientCard = async function (id) {
+    C.id = Number(id); C.tab = 'overview';
+    el().innerHTML = '<div style="padding:40px;text-align:center"><div class="spinner"></div></div>';
+    el().classList.add('open'); document.getElementById('ccBg').classList.add('open');
+    try {
+      var r = await fetch('/api/clients/' + C.id + '/card'); var d = await r.json();
+      if (!r.ok) throw new Error(d.message || "Yuklab bo'lmadi");
+      C.data = d; render(); loadAi();
+    } catch (e) { el().innerHTML = '<div style="padding:40px;text-align:center">' + esc(e.message) + '</div>'; }
+  };
+  window.closeClientCard = function () { el().classList.remove('open'); document.getElementById('ccBg').classList.remove('open'); C.id = null; };
+
+  async function loadAi() {
+    var box = document.getElementById('ccAi'); if (!box) return;
+    try {
+      var r = await fetch('/api/ai/client-summary/' + C.id); if (!r.ok) { box.style.display = 'none'; return; }
+      var d = await r.json(), parts = [];
+      if (d.summary) parts.push(esc(d.summary));
+      if (d.nextAction) parts.push('<b>Keyingi qadam:</b> ' + esc(d.nextAction.title) + (d.nextAction.reason ? ' <span style="color:var(--text-secondary)">— ' + esc(d.nextAction.reason) + '</span>' : ''));
+      if (!parts.length) { box.style.display = 'none'; return; }
+      box.innerHTML = '<div style="font-size:11px; font-weight:800; color:#4f46e5; margin-bottom:4px;"><i class="fas fa-wand-magic-sparkles"></i> SELO AI</div>' + parts.join('<br>');
+    } catch (e) { box.style.display = 'none'; }
+  }
+
+  function render() {
+    var d = C.data, c = d.client, s = d.stats;
+    el().innerHTML =
+      '<div class="cc-h"><div class="cc-av">' + initials(esc(c.name)) + '</div><div style="flex:1; min-width:0"><h2>' + esc(c.name || 'Mijoz') + '</h2>' +
+        '<div class="cc-sub">' + (c.phone ? '<a href="tel:' + esc(c.phone) + '"><i class="fas fa-phone" style="font-size:10px"></i> ' + esc(c.phone) + '</a>' : '') + (c.phone2 ? '<a href="tel:' + esc(c.phone2) + '">' + esc(c.phone2) + '</a>' : '') +
+        (c.city ? '<span><i class="fas fa-location-dot" style="font-size:10px"></i> ' + esc(c.city) + '</span>' : '') + (c.company ? '<span>' + esc(c.company) + '</span>' : '') + '</div>' +
+        '<div class="cc-sub">' + (c.owner ? "Mas'ul: " + esc(c.owner.name) + ' · ' : '') + 'Mijoz ' + dt(c.createdAt) + ' dan · oxirgi aloqa ' + ago(s.lastTouch) + '</div></div>' +
+        '<button class="cc-btn" type="button" onclick="closeClientCard()"><i class="fas fa-xmark"></i></button></div>' +
+      '<div class="cc-acts">' +
+        (c.phone ? '<a class="cc-btn pri" href="tel:' + esc(c.phone) + '"><i class="fas fa-phone"></i> Qo\'ng\'iroq</a>' : '') +
+        (d.can.task ? '<a class="cc-btn" href="/tasks?clientId=' + c.id + '&dealTitle=' + encodeURIComponent(c.name || '') + '"><i class="fas fa-list-check"></i> Vazifa</a>' : '') +
+        (d.can.edit && typeof openContactModal === 'function' ? '<button class="cc-btn" type="button" onclick="closeClientCard(); openContactModal(' + c.id + ')"><i class="fas fa-pen"></i> Tahrirlash</button>' : '') +
+      '</div>' +
+      '<div class="cc-tabs">' + [['overview', 'Umumiy'], ['deals', 'Sdelkalar · ' + s.deals], ['money', "To'lovlar"], ['comms', 'Aloqa'], ['history', 'Tarix']].map(function (t) {
+        return '<button type="button" data-cctab="' + t[0] + '" class="' + (C.tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="cc-b" id="ccBody">' + body() + '</div>';
+  }
+
+  function dealItem(x) {
+    var nm = esc(x.stage ? x.stage.name : '');
+    var tag = '<span class="cc-tag ' + (x.won ? 'won' : x.lost ? 'lost' : '') + '">' + (nm || (x.won ? 'Sotildi' : x.lost ? "Yo'qotildi" : 'Jarayonda')) + '</span>';
+    var ns = x.nasiya ? '<div class="s">Nasiya: ' + x.nasiya.paidMonths + '/' + x.nasiya.months + ' oy' + (x.nasiya.overdueDays ? ' · <b style="color:#dc2626">' + x.nasiya.overdueDays + ' kun kechikkan</b>' : x.nasiya.next ? ' · keyingi ' + dt(x.nasiya.next.date) : '') + '</div>' : '';
+    var rem = x.won && x.amount - x.paidAmount > 0.5 ? '<div class="s">qoldiq ' + money(x.amount - x.paidAmount, x.currency) + '</div>' : '';
+    return '<a class="cc-item" href="/deals?openDealId=' + x.id + '" style="text-decoration:none; color:inherit;"><div style="min-width:0"><div class="t">' + esc(x.productName || 'Sdelka') + '</div><div class="s">' + dt(x.createdAt) + (x.manager ? ' · ' + esc(x.manager) : '') + '</div>' + ns + '</div><div style="text-align:right"><div class="t">' + money(x.amount, x.currency) + '</div>' + tag + rem + '</div></a>';
+  }
+
+  function body() {
+    var d = C.data, s = d.stats, tot = s.totals || [];
+    var tline = function (f) { return tot.filter(function (t) { return t[f]; }).map(function (t) { return money(t[f], t.currency); }).join(' + ') || money(0); };
+    var anyOver = tot.some(function (t) { return t.overdue > 0.5; });
+    if (C.tab === 'overview') {
+      var openTasks = d.tasks.filter(function (t) { return !t.completed; }).slice(0, 4);
+      return '<div class="cc-kpis"><div class="cc-kpi"><div class="k">Xaridlar</div><div class="v">' + s.won + '</div></div><div class="cc-kpi"><div class="k">Jami xarid</div><div class="v">' + tline('bought') + '</div></div>' +
+          '<div class="cc-kpi"><div class="k">Qoldiq qarz</div><div class="v" style="color:' + (anyOver ? '#dc2626' : 'inherit') + '">' + tline('remaining') + '</div></div><div class="cc-kpi"><div class="k">Jarayonda</div><div class="v">' + s.open + '</div></div></div>' +
+        '<div class="cc-ai" id="ccAi"><span style="color:var(--text-tertiary)">AI xulosa tayyorlanmoqda…</span></div>' +
+        (anyOver ? '<div class="cc-box" style="border-color:rgba(239,68,68,.35)"><b style="color:#dc2626">Muddati o\'tgan to\'lov:</b> ' + tline('overdue') + ' — <a href="/nasiya/qarzdorlar">Qarzdorlar</a></div>' : '') +
+        (d.client.debt > 0 ? '<div class="cc-box"><b>Sdelkasiz qarz:</b> ' + money(d.client.debt) + (d.client.debtDate ? ' · muddat ' + dt(d.client.debtDate) : '') + (d.client.debtNotes ? '<div class="cc-sub">' + esc(d.client.debtNotes) + '</div>' : '') + '</div>' : '') +
+        '<div class="cc-box"><h4>Ochiq vazifalar · ' + s.openTasks + '</h4>' + (openTasks.length ? openTasks.map(function (t) { return '<div class="cc-item"><div><div class="t">' + esc(t.title) + '</div><div class="s">' + esc(t.assignedTo ? t.assignedTo.fullName : '') + '</div></div><div class="s">' + dt(t.dueDate) + (t.dueTime ? ' ' + esc(t.dueTime) : '') + '</div></div>'; }).join('') : '<div class="cc-sub">Ochiq vazifa yo\'q</div>') + '</div>' +
+        '<div class="cc-box"><h4>Oxirgi sdelkalar</h4>' + (d.deals.length ? d.deals.slice(0, 3).map(dealItem).join('') : '<div class="cc-sub">Sdelka yo\'q</div>') + '</div>' +
+        (d.client.notes ? '<div class="cc-box"><h4>Izoh</h4><div style="font-size:13px; white-space:pre-wrap">' + esc(d.client.notes) + '</div></div>' : '');
+    }
+    if (C.tab === 'deals') return '<div class="cc-box">' + (d.deals.length ? d.deals.map(dealItem).join('') : '<div class="cc-sub">Sdelka yo\'q</div>') + '</div>';
+    if (C.tab === 'money') {
+      return '<div class="cc-kpis"><div class="cc-kpi"><div class="k">Jami xarid</div><div class="v">' + tline('bought') + '</div></div><div class="cc-kpi"><div class="k">To\'langan</div><div class="v" style="color:#059669">' + tline('paid') + '</div></div><div class="cc-kpi"><div class="k">Qoldiq</div><div class="v">' + tline('remaining') + '</div></div><div class="cc-kpi"><div class="k">Kechikkan</div><div class="v" style="color:#dc2626">' + tline('overdue') + '</div></div></div>' +
+        '<div class="cc-box"><h4>To\'lovlar · ' + d.payments.length + '</h4>' + (d.payments.length ? d.payments.map(function (p) {
+          var deal = d.deals.find(function (x) { return x.id === p.dealId; });
+          return '<div class="cc-item"><div><div class="t">' + money(p.amount, p.currency) + '</div><div class="s">' + esc(deal ? deal.productName : '') + (p.note ? ' · ' + esc(p.note) : '') + '</div></div><div class="s">' + dt(p.paidAt) + '</div></div>';
+        }).join('') : '<div class="cc-sub">To\'lov yo\'q</div>') + '</div>';
+    }
+    if (C.tab === 'comms') {
+      return '<div class="cc-box"><h4>Qo\'ng\'iroqlar · ' + d.calls.length + '</h4>' + (d.calls.length ? d.calls.map(function (k) {
+          var dur = k.duration ? Math.floor(k.duration / 60) + ':' + String(k.duration % 60).padStart(2, '0') : '—';
+          return '<div class="cc-item"><div style="min-width:0"><div class="t">' + (/out/i.test(k.type || '') ? 'Chiquvchi' : 'Kiruvchi') + ' · ' + esc(k.status || '') + ' · ' + dur + '</div>' + (k.aiSummary ? '<div class="s">' + esc(k.aiSummary) + '</div>' : '') + '<div class="s">' + esc(k.manager ? k.manager.fullName : '') + (k.aiScore != null ? ' · baho ' + esc(k.aiScore) : '') + '</div></div><div class="s">' + dt(k.createdAt, true) + '</div></div>';
+        }).join('') : '<div class="cc-sub">Qo\'ng\'iroq yo\'q</div>') + '</div>' +
+        '<div class="cc-box"><h4>Xabarlar</h4>' + (d.messages.length ? d.messages.map(function (m) {
+          return '<div class="cc-item"><div style="min-width:0"><div class="s"><i class="fab fa-' + (m.channel === 'instagram' ? 'instagram' : 'telegram') + '"></i> ' + (m.isOutgoing ? 'Biz' : 'Mijoz') + '</div><div style="font-size:13px; white-space:pre-wrap; word-break:break-word">' + esc(m.text || '[media]') + '</div></div><div class="s">' + dt(m.timestamp, true) + '</div></div>';
+        }).join('') : '<div class="cc-sub">Xabar yo\'q</div>') + '</div>';
+    }
+    return '<div class="cc-box"><h4>Faoliyat tarixi</h4>' + (d.activity.length ? d.activity.map(function (a) {
+      return '<div class="cc-item"><div style="min-width:0"><div class="t">' + esc(a.action) + '</div><div class="s" style="white-space:normal">' + esc(a.details || '') + '</div><div class="s">' + esc(a.user ? a.user.fullName : '') + '</div></div><div class="s">' + dt(a.createdAt, true) + '</div></div>';
+    }).join('') : '<div class="cc-sub">Tarix yo\'q</div>') + '</div>' +
+    '<div class="cc-box"><h4>Vazifalar · ' + d.tasks.length + '</h4>' + (d.tasks.length ? d.tasks.map(function (t) {
+      return '<div class="cc-item"><div style="min-width:0"><div class="t" style="' + (t.completed ? 'text-decoration:line-through; color:var(--text-tertiary)' : '') + '">' + esc(t.title) + '</div>' + (t.result ? '<div class="s">' + esc(t.result) + '</div>' : '') + '</div><div class="s">' + dt(t.completed ? t.completedAt : t.dueDate) + '</div></div>';
+    }).join('') : '<div class="cc-sub">Vazifa yo\'q</div>') + '</div>';
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cctab]');
+    if (!b || !C.data) return;
+    C.tab = b.getAttribute('data-cctab');
+    document.querySelectorAll('#cc [data-cctab]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    document.getElementById('ccBody').innerHTML = body();
+    if (C.tab === 'overview') loadAi();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && C.id) closeClientCard(); });
+  var m = /[?&]open=(\d+)/.exec(location.search); if (m) setTimeout(function () { openClientCard(Number(m[1])); }, 300);
+})();
+</script>

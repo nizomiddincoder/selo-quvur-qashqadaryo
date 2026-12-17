@@ -1,0 +1,519 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SELO — BREND QATLAMI  (brand.css)
+   Brend qo'llanmasi asosida: #2563EB · #38BDF8 · #0F172A · Poppins
+
+   NEGA ALOHIDA FAYL:
+   custom.css (68 KB) va premium.css (76 KB) yillar davomida qatma-qat
+   yig'ilgan — ichida bir-biriga zid qoidalar bor (masalan tokenlarda
+   "flat, no blur" deb yozilgan, pastroqda esa !important bilan
+   backdrop-filter: blur(20px) qo'yilgan). Ularni to'g'ridan-to'g'ri
+   tahrirlash 8000 qatorlik sahifalarni buzish xavfi bilan keladi.
+
+   Shuning uchun bu fayl ENG OXIRIDA yuklanadi va faqat ikki ishni
+   qiladi:
+     1) dizayn tokenlarini brend palitrasiga ko'chiradi — shunda
+        komponentlarning 90% i o'z-o'zidan to'g'rilanadi;
+     2) qolgan bir necha joyni (rangin plitkalar, shisha effekt,
+        tipografika) aniq nishonga olib tuzatadi.
+
+   QOIDA: bu yerda ham layout (grid, position, o'lcham) o'zgartirilmaydi
+   — faqat rang, shrift, chegara, soya va ierarxiya. Shunda dizayn
+   yangilanadi, ishlash mantig'i esa tegilmaydi.
+   ═══════════════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+/* ─── 1. BREND TOKENLARI — YORUG' REJIM ─────────────────────────────
+   Brend qo'llanmasidagi uchta rang. Neytral ranglar ham ko'kka biroz
+   moyil (slate oilasi) — sovuq palitra bilan bir jinsli ko'rinsin. */
+:root {
+  /* Brend ranglari (qo'llanmadan) */
+  --selo-blue:   #2563EB;   /* asosiy */
+  --selo-sky:    #38BDF8;   /* urg'u — logotipdagi halqaning yorug' yarmi */
+  --selo-ink:    #0F172A;   /* to'q — sidebar va sarlavhalar */
+
+  /* Shriftlar.
+     Qo'llanmada Poppins ko'rsatilgan — u geometrik va logotipdagi
+     dumaloqlikka mos, shuning uchun SARLAVHA va RAQAM shrifti sifatida
+     ishlatiladi. Mayda interfeys matni (jadval, yorliq, tugma) uchun
+     Inter qoldirildi: u kichik o'lchamda ancha zich va o'qishli, CRM
+     esa ma'lumotga to'la. Ikkalasi birga — brend ovozi + o'qishlilik. */
+  --font-display: 'Poppins', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-brand: var(--font-display);
+
+  /* Asosiy urg'u — endi brend ko'ki */
+  --primary: var(--selo-blue);
+  --primary-hover: #1D4ED8;
+  --primary-light: rgba(37, 99, 235, 0.08);
+  --cobalt: var(--selo-blue);
+  --brand: var(--selo-blue);
+  --brand-hover: #1D4ED8;
+  --brand-soft: rgba(37, 99, 235, 0.08);
+  --brand-glow: rgba(37, 99, 235, 0.18);
+  --info: var(--selo-blue);
+  --accent: var(--selo-blue);
+
+  /* Fon — sof oq emas, biroz sovuq. Kartochkalar oq bo'lgani uchun
+     ular fonidan tabiiy ajralib turadi, chegara qalinlashtirmasdan. */
+  --bg-app: #F6F8FC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-hover: #F1F5F9;
+  --bg-primary: #F6F8FC;
+  --bg-secondary: #F1F5F9;
+  --surface-base: #F6F8FC;
+  --surface-card: #FFFFFF;
+
+  /* Matn */
+  --text-primary: var(--selo-ink);
+  --text-secondary: #52627A;
+  --text-tertiary: #7C8AA0;
+
+  /* Chegaralar — bittagina, yupqa va sokin */
+  --border-subtle: #E4E9F2;
+  --border: #E4E9F2;
+  --border-strong: #CFD8E6;
+
+  /* Soyalar — deyarli sezilmas. Ierarxiya soya bilan emas, oq sirt va
+     fon farqi bilan beriladi. */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.07);
+
+  /* Burchaklar — logotipdagi ilova ikonkasi (yumaloq kvadrat) ruhida */
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+/* ─── 2. TO'Q REJIM ────────────────────────────────────────────────
+   Brend qo'llanmasining 07-varianti: to'q ko'k-siyoh fon, oq logotip.
+   Ko'k urg'u yorug'roq olinadi — to'q fonda #2563EB o'qilmaydi. */
+[data-theme="dark"] {
+  --primary: #60A5FA;
+  --primary-hover: #93C5FD;
+  --primary-light: rgba(96, 165, 250, 0.14);
+  --cobalt: #60A5FA;
+  --brand: #60A5FA;
+  --brand-hover: #93C5FD;
+  --brand-soft: rgba(96, 165, 250, 0.14);
+  --brand-glow: rgba(96, 165, 250, 0.22);
+  --info: #60A5FA;
+  --accent: #60A5FA;
+
+  --bg-app: #0B1220;
+  --bg-surface: #111C2E;
+  --bg-surface-hover: #18263B;
+  --bg-primary: #0B1220;
+  --bg-secondary: #18263B;
+  --surface-base: #0B1220;
+  --surface-card: #111C2E;
+
+  --text-primary: #E9EEF7;
+  --text-secondary: #9AA9BF;
+  --text-tertiary: #7A8AA3;
+
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* ─── 3. TIPOGRAFIKA ───────────────────────────────────────────────
+   Sarlavhalar Poppins'da — brend ovozi. Matn Inter'da — o'qishlilik. */
+body { font-family: var(--font-text); }
+
+h1, h2, h3, h4, h5,
+.page-title, .card-title, .section-title, .modal-header h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Raqamlar ustunda tekis tursin — moliyaviy jadvalda bu shart. */
+.stat-value, .kpi-value, .stat-number,
+td, th, .money, .amount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Katta summalar — Poppins, chunki ular sahifaning "sarlavhasi" */
+.stat-value, .kpi-value, .stat-number {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* Bo'lim yorliqlari — kichik, katta harf, keng oraliq */
+.section-label, .stat-label, .sidebar-section-title {
+  font-family: var(--font-text);
+  letter-spacing: 0.04em;
+}
+
+/* ─── 4. SHISHA EFFEKTNI OLIB TASHLASH ─────────────────────────────
+   custom.css tokenlarida "flat, no blur" deb yozilgan, lekin pastroqda
+   !important bilan blur(20px) qo'yilgan — ikkisi bir-biriga zid.
+   Xiralashtirilgan yarim shaffof sirt ma'lumotga to'la jadval ustida
+   matnni o'qishni qiyinlashtiradi. Sirt endi qattiq oq. */
+.card, .stat-card, .modal-content, .modal-box,
+.kanban-column, .deals-tbl-wrap, .table-wrap {
+  background: var(--surface-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* Hover — ko'tarilib ketmasin, faqat chegara jonlansin.
+   Kartochka sakrashi ro'yxatni "qaltirab" ko'rsatadi. */
+.card:hover, .stat-card:hover {
+  transform: none !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+/* ─── 5. RANGIN PLITKALARNI TARTIBGA SOLISH ────────────────────────
+   MUAMMO: har bir ko'rsatkich ikonkasi boshqa rangda edi (ko'k, yashil,
+   binafsha, pushti, feruza…) — sakkiz xil rang, hech qaysisi hech
+   nimani anglatmasdi. Ko'z rangga ma'no izlaydi va topa olmaydi.
+
+   YECHIM: standart holat — sokin, brend ko'kining xira varianti.
+   Rang FAQAT ma'no tashiganda ishlatiladi:
+     yashil = kirim / foyda,  qizil = chiqim / qarz,  sariq = kutilmoqda.
+   Qolgan hamma joyda bir xil neytral plitka. */
+.stat-icon {
+  background: var(--brand-soft) !important;
+  color: var(--primary) !important;
+  border-radius: 10px !important;
+}
+.stat-icon.blue, .stat-icon.indigo, .stat-icon.purple,
+.stat-icon.pink, .stat-icon.teal {
+  background: var(--brand-soft) !important;
+  color: var(--primary) !important;
+}
+/* Semantik — bu uchtasi ma'no tashiydi, shuning uchun qoladi */
+.stat-icon.green  { background: rgba(16, 185, 129, 0.10) !important; color: #059669 !important; }
+.stat-icon.red    { background: rgba(239, 68, 68, 0.10)  !important; color: #DC2626 !important; }
+.stat-icon.orange { background: rgba(245, 158, 11, 0.12) !important; color: #B45309 !important; }
+
+[data-theme="dark"] .stat-icon {
+  background: rgba(96, 165, 250, 0.14) !important;
+  color: #93C5FD !important;
+}
+[data-theme="dark"] .stat-icon.green  { background: rgba(16, 185, 129, 0.16) !important; color: #6EE7B7 !important; }
+[data-theme="dark"] .stat-icon.red    { background: rgba(239, 68, 68, 0.16)  !important; color: #FCA5A5 !important; }
+[data-theme="dark"] .stat-icon.orange { background: rgba(245, 158, 11, 0.16) !important; color: #FCD34D !important; }
+
+/* ─── 6. SIDEBAR — TEGILMAYDI ──────────────────────────────────────
+   Yon menyu o'zining tugallangan dizayniga ega: to'q ko'k gradient
+   (#071333), har bir bo'lim alohida kartochka (.sidebar-section-card)
+   va har bir bo'limga o'z rangidagi ikonka plitkasi.
+
+   Brend qatlamining dastlabki versiyasi bu yerni ham "soddalashtirgan"
+   edi: fonni yassi #0F172A ga o'tkazib, ikonka plitkalarini
+   rangsizlantirgan. Natijada kartochkalarga bo'linish va ranglar
+   yo'qolgan — mijoz aynan shu ko'rinishni saqlashni so'radi.
+
+   Bu yerdagi ranglar boshqa joydagi "rangin plitkalar" muammosidan
+   farq qiladi: sidebar'da rang bo'limni TANIB OLISH uchun xizmat
+   qiladi (ko'k = sotuv, yashil = moliya, binafsha = integratsiya) va
+   har kuni bir xil joyda turadi. Tahlildagi kartochkalarda esa rang
+   tasodifiy edi. Shuning uchun sidebar o'z holicha qoldiriladi.
+   ═════════════════════════════════════════════════════════════════ */
+
+/* ─── 7. TUGMALAR ──────────────────────────────────────────────────
+   Bitta asosiy tugma — to'q ko'k, boshqasi sokin. Gradient yo'q:
+   gradient tugmani "bezak" qiladi, biz esa uni harakat deb ko'rsatmoqchimiz. */
+.btn {
+  font-family: var(--font-text);
+  font-weight: 600;
+  border-radius: 10px;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn-primary {
+  background: var(--primary) !important;
+  border: 1px solid var(--primary) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+.btn-primary:hover { background: var(--primary-hover) !important; border-color: var(--primary-hover) !important; }
+.btn-secondary, .btn-ghost {
+  background: var(--surface-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+}
+.btn-secondary:hover, .btn-ghost:hover {
+  background: var(--bg-surface-hover) !important;
+  color: var(--text-primary) !important;
+}
+
+/* ─── 8. MAYDONLAR ────────────────────────────────────────────────
+   Fokus halqasi brend ko'kida — klaviatura bilan ishlaganda qayerda
+   turganingiz aniq ko'rinsin. */
+.form-control, .filter-select, input, select, textarea {
+  font-family: var(--font-text);
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.form-control:focus, .filter-select:focus,
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+.form-label {
+  font-family: var(--font-text);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+/* ─── 9. YUQORI PANEL ─────────────────────────────────────────────── */
+.topbar, .top-bar, .header-bar {
+  background: var(--surface-card) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ─── 10. JADVALLAR ───────────────────────────────────────────────
+   Zebra yo'q — o'rniga yupqa ajratgich. Sarlavha qatori sokin. */
+table th {
+  font-family: var(--font-text);
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle);
+}
+table td { border-bottom: 1px solid var(--border-subtle); }
+table tbody tr:hover { background: var(--bg-surface-hover); }
+
+/* ─── 11. NISHONLAR ──────────────────────────────────────────────── */
+.badge, .nav-badge-pill, .pill {
+  font-family: var(--font-text);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+}
+
+/* ─── 12. HARAKAT ────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ─── 13. KO'RSATKICH KARTOCHKALARI — QAYTA TUZILDI ────────────────
+
+   MUAMMO. Kartochkalar dashboard JS'ida inline uslub bilan chiziladi,
+   ranglar ham o'sha yerda qattiq yozilgan (#8B5CF6 binafsha, #10B981
+   yashil, #EF4444 qizil…). Natijada:
+     • sakkiz xil rang, biri ham izchil ma'no tashimaydi —
+       "Zakazlar" yashil, "Tan narx" binafsha, "Harajatlar" qizil;
+     • yorliq va raqam deyarli bir xil o'lchamda (12.5px va 19px),
+       shuning uchun ko'z nimaga qarashni bilmaydi;
+     • ikonka plitkasi (40px, to'yingan rang) raqamdan kuchliroq
+       ko'rinadi — bezak ma'lumotdan ustun turibdi.
+
+   YECHIM. Ierarxiya teskarisiga o'giriladi:
+     RAQAM  → eng katta, Poppins, sahifadagi eng qora element
+     yorliq → kichik, katta harf, sokin kulrang
+     ikonka → kichrayadi va xiralashadi, faqat "belgisi" bo'lib qoladi
+
+   Rang endi FAQAT pul yo'nalishini bildiradi:
+     yashil = kirim/foyda,  qizil = chiqim/qarz.
+   Qolgani neytral qora — shunda yashil va qizil haqiqatan ko'zga tashlanadi.
+
+   Inline uslublarni yengish uchun !important kerak (CSS !important
+   oddiy inline qoidadan kuchliroq). Bu — mavjud JS'ga tegmasdan
+   dizaynni yangilashning eng xavfsiz yo'li. */
+
+.stat-card {
+  padding: 18px 20px !important;
+  border-radius: var(--radius-lg) !important;
+  min-height: 112px !important;
+}
+
+/* Ikonka — plitkasiz, kichik va sokin belgi */
+.stat-card .stat-icon {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 13px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--text-tertiary) !important;
+  margin-top: 0 !important;
+  opacity: .85;
+}
+
+/* Yorliq — kichik, katta harf, sokin */
+.stat-card .stat-label {
+  font-family: var(--font-text) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: var(--text-tertiary) !important;
+}
+
+/* Raqam — kartochkaning bosh qahramoni */
+.stat-card .stat-value {
+  font-family: var(--font-display) !important;
+  font-size: 27px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+  margin-top: 6px !important;
+  color: var(--text-primary) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Izoh qatori */
+.stat-card .stat-sub {
+  font-size: 11.5px !important;
+  margin-top: 6px !important;
+  color: var(--text-tertiary) !important;
+}
+
+/* SEMANTIK RANG — faqat pul yo'nalishi.
+   Yashil: kirim/foyda.  Qizil: chiqim/qarz.
+   Ikonka rangi ham shu ikkitasida jonlanadi, qolganida sokin qoladi. */
+.stat-card:has(.stat-icon.green) .stat-value { color: #059669 !important; }
+.stat-card:has(.stat-icon.red)   .stat-value { color: #DC2626 !important; }
+.stat-card .stat-icon.green { color: #059669 !important; opacity: 1; }
+.stat-card .stat-icon.red   { color: #DC2626 !important; opacity: 1; }
+
+[data-theme="dark"] .stat-card:has(.stat-icon.green) .stat-value { color: #34D399 !important; }
+[data-theme="dark"] .stat-card:has(.stat-icon.red)   .stat-value { color: #F87171 !important; }
+[data-theme="dark"] .stat-card .stat-icon.green { color: #34D399 !important; }
+[data-theme="dark"] .stat-card .stat-icon.red   { color: #F87171 !important; }
+
+/* "Ko'rish" havolalari — kartochkadagi eng kuchsiz element bo'lsin,
+   ular harakat emas, shunchaki yo'l ko'rsatkich. */
+.stat-card .btn-ghost {
+  color: var(--text-tertiary) !important;
+  font-weight: 500 !important;
+  background: transparent !important;
+  border: none !important;
+}
+.stat-card .btn-ghost:hover { color: var(--primary) !important; }
+
+/* ─── 14. SAHIFA SARLAVHASI ───────────────────────────────────────
+   Salomlashuvdagi emoji olib tashlandi: boshqaruv panelining birinchi
+   qatori — bu kompaniyaning moliyaviy holati, kulgichga joy yo'q. */
+.page-title, .dashboard-greeting h1, h1.page-title {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em !important;
+}
+.page-title .wave-emoji,
+.dashboard-greeting .wave-emoji { display: none !important; }
+
+/* ─── 15. BO'LIM SARLAVHALARI ─────────────────────────────────────
+   Har bir blok oldida rangli ikonka bor edi — yana bir rang manbai.
+   Endi ular ham sokin, brend ko'kida. */
+.card-title i, .section-title i, .card-header i {
+  color: var(--primary) !important;
+  opacity: .9;
+}
+
+/* ─── 16. KANAL KARTOCHKALARI (Target / Instagram / Telegram …) ────
+   Bu qatorda ham har kanal o'z rangida edi. Kanal nomi allaqachon
+   yozib qo'yilgan — rang qo'shimcha ma'lumot bermaydi, faqat shovqin.
+   Ular ham sokin holatga keltiriladi. */
+#kpiRow2 .stat-icon {
+  background: var(--brand-soft) !important;
+  color: var(--primary) !important;
+  opacity: 1;
+}
+#kpiRow2 .stat-value { font-size: 22px !important; }
+
+/* ─── 17. SAHIFA SARLAVHASI ───────────────────────────────────────── */
+#greetingText {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+}
+
+/* ─── 18. TO'Q REJIM — SIRTLARNI TO'G'RILASH ──────────────────────
+   premium.css da `[data-theme="dark"] .stat-card { background:
+   rgba(40,53,75,0.78) !important }` bor. Uning aniqligi (0,2,0)
+   mening `.stat-card` (0,1,0) qoidamdan yuqori, shuning uchun
+   ikkalasi ham !important bo'lsa ham o'sha g'olib chiqardi —
+   natijada to'q rejimda sirtlar yarim shaffof bo'lib, fon bilan
+   aralashib kulrang tusga kirardi.
+
+   `html[data-theme="dark"]` (0,2,1) bilan aniqlikni bir pog'ona
+   oshiramiz. Sirtlar endi qattiq — matn tiniq o'qiladi. */
+html[data-theme="dark"] body { background: var(--bg-app) !important; }
+html[data-theme="dark"] .app-wrapper,
+html[data-theme="dark"] .page-content { background: transparent !important; }
+
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .modal-content,
+html[data-theme="dark"] .modal-box,
+html[data-theme="dark"] .kanban-column,
+html[data-theme="dark"] .deals-tbl-wrap,
+html[data-theme="dark"] .table-wrap {
+  background: var(--surface-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-subtle) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+html[data-theme="dark"] .card:hover,
+html[data-theme="dark"] .stat-card:hover {
+  background: var(--bg-surface-hover) !important;
+  transform: none !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-theme="dark"] .topbar,
+html[data-theme="dark"] .top-bar,
+html[data-theme="dark"] .header-bar {
+  background: var(--surface-card) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  backdrop-filter: none !important;
+}
+
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .filter-select,
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background: var(--bg-surface-hover) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme="dark"] table tbody tr:hover { background: var(--bg-surface-hover) !important; }
+
+/* ─── 19. "MA'LUMOT SOZLASH" — QALAMCHA VA O'Z MAYDONLARI ─────────
+   Qalamcha sukut holatida deyarli ko'rinmaydi: u har kuni bosiladigan
+   tugma emas. Sichqoncha qatorga kelganda jonlanadi. */
+.df-pen {
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  width: 26px; height: 26px;
+  border-radius: 7px;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity .15s ease, background .15s ease, color .15s ease;
+  flex-shrink: 0;
+}
+[data-df-label]:hover ~ .df-pen,
+.df-pen:focus-visible { opacity: 1; }
+div:hover > .df-pen { opacity: 1; }
+.df-pen:hover { background: var(--brand-soft); color: var(--primary); }
+.df-pen.df-del { opacity: .55; }
+.df-pen.df-del:hover { background: rgba(239,68,68,.12); color: var(--danger); }

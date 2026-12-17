@@ -1,0 +1,802 @@
+<%- include('../layouts/header', {
+  title: 'SMS rassilka',
+  activePage: 'sms',
+  user: user
+}) %>
+
+<style>
+  .sms-tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 20px;
+    overflow-x: auto;
+  }
+  .sms-tab {
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+  .sms-tab:hover { color: var(--accent); }
+  .sms-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .sms-pane { display: none; }
+  .sms-pane.active { display: block; }
+
+  .sms-card {
+    background: var(--bg-surface, var(--bg-primary));
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .sms-card h3 {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sms-sub { font-size: 12.5px; color: var(--text-tertiary); margin: 0 0 14px; }
+  .sms-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin: 12px 0 6px; display: block; }
+  .sms-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .sms-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .sms-chip {
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px dashed var(--accent);
+    background: transparent;
+    color: var(--accent);
+    border-radius: 20px;
+    cursor: pointer;
+  }
+  .sms-chip:hover { background: rgba(0,122,255,0.08); }
+  .sms-counter { font-size: 12px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+  .sms-counter b { color: var(--text-primary); }
+  .sms-counter.warn b { color: #F59E0B; }
+
+  .sms-checklist {
+    max-height: 190px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    background: var(--bg-secondary);
+  }
+  .sms-checklist label { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; color: var(--text-primary); cursor: pointer; }
+  .sms-checklist .grp { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--text-tertiary); margin: 6px 0 2px; }
+  .sms-empty { font-size: 12.5px; color: var(--text-tertiary); padding: 6px 0; }
+
+  .sms-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .sms-badge.draft     { background: rgba(142,142,147,0.15); color: var(--text-secondary); }
+  .sms-badge.sending,
+  .sms-badge.queued    { background: rgba(0,122,255,0.12); color: #3B82F6; }
+  .sms-badge.done,
+  .sms-badge.delivered { background: rgba(16,185,129,0.12); color: #10B981; }
+  .sms-badge.sent      { background: rgba(56,189,248,0.12); color: #0EA5E9; }
+  .sms-badge.failed    { background: rgba(239,68,68,0.12); color: #EF4444; }
+  .sms-badge.cancelled { background: rgba(245,158,11,0.12); color: #F59E0B; }
+
+  .sms-progress { height: 8px; border-radius: 6px; background: var(--bg-secondary); overflow: hidden; display: flex; min-width: 120px; }
+  .sms-progress span { display: block; height: 100%; }
+  .sms-progress .p-del  { background: #10B981; }
+  .sms-progress .p-sent { background: #38BDF8; }
+  .sms-progress .p-fail { background: #EF4444; }
+
+  .sms-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sms-table th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--text-tertiary); padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .sms-table td { padding: 10px; border-bottom: 1px solid var(--border); color: var(--text-primary); vertical-align: middle; }
+  .sms-table .muted { color: var(--text-tertiary); font-size: 12px; }
+  .sms-table .txt { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sms-table-wrap { overflow-x: auto; }
+
+  .sms-sample { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-top: 8px; background: var(--bg-secondary); }
+  .sms-sample .who { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px; }
+  .sms-sample .body { font-size: 13px; color: var(--text-primary); white-space: pre-wrap; word-break: break-word; }
+
+  .sms-help { font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.25); border-radius: 10px; padding: 12px 14px; }
+  .sms-help ul { margin: 6px 0 0 18px; padding: 0; }
+  .sms-stat { font-size: 22px; font-weight: 800; color: var(--text-primary); }
+  .sms-pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; font-size: 12.5px; color: var(--text-tertiary); }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1 style="display:flex; align-items:center; gap:10px;">
+      <i class="fas fa-sms" style="color:#FBBF24; font-size:24px;"></i> SMS rassilka
+    </h1>
+    <p>Mijozlarga ommaviy va yakka SMS — Eskiz.uz orqali</p>
+  </div>
+  <div class="page-header-actions">
+    <span id="smsConnBadge" class="sms-badge draft"><i class="fas fa-circle" style="font-size:7px;"></i> Tekshirilmoqda...</span>
+  </div>
+</div>
+
+<div class="sms-tabs" role="tablist">
+  <button class="sms-tab" data-tab="campaigns" id="tabBtnCampaigns" style="display:none;"><i class="fas fa-paper-plane"></i> Rassilkalar</button>
+  <button class="sms-tab" data-tab="new" id="tabBtnNew" style="display:none;"><i class="fas fa-plus"></i> Yangi rassilka</button>
+  <button class="sms-tab" data-tab="history" id="tabBtnHistory"><i class="fas fa-clock-rotate-left"></i> Tarix</button>
+  <% if (user && user.role === 'admin') { %>
+  <button class="sms-tab" data-tab="settings" id="tabBtnSettings"><i class="fas fa-gear"></i> Sozlamalar</button>
+  <% } %>
+</div>
+
+<!-- ═════════ RASSILKALAR ═════════ -->
+<div class="sms-pane" id="pane-campaigns">
+  <div class="sms-card">
+    <div class="sms-row" style="justify-content:space-between; margin-bottom:10px;">
+      <h3><i class="fas fa-list"></i> Rassilkalar</h3>
+      <button class="btn btn-secondary btn-sm" id="btnReloadCampaigns"><i class="fas fa-rotate"></i> Yangilash</button>
+    </div>
+    <div class="sms-table-wrap">
+      <table class="sms-table">
+        <thead>
+          <tr><th>Nomi</th><th>Holati</th><th>Jarayon</th><th>Yuborildi / Yetkazildi / Xato</th><th>Sana</th><th></th></tr>
+        </thead>
+        <tbody id="campaignsBody">
+          <tr><td colspan="6" class="muted">Yuklanmoqda...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sms-card" id="campaignDetail" style="display:none;">
+    <div class="sms-row" style="justify-content:space-between;">
+      <h3 id="cdTitle"></h3>
+      <button class="btn btn-secondary btn-sm" id="btnCloseDetail"><i class="fas fa-times"></i> Yopish</button>
+    </div>
+    <p class="sms-sub" id="cdText" style="white-space:pre-wrap;"></p>
+    <div class="sms-table-wrap">
+      <table class="sms-table">
+        <thead><tr><th>Telefon</th><th>Matn</th><th>Holati</th><th>Izoh</th></tr></thead>
+        <tbody id="cdBody"></tbody>
+      </table>
+    </div>
+    <div class="sms-pager" id="cdPager"></div>
+  </div>
+</div>
+
+<!-- ═════════ YANGI RASSILKA ═════════ -->
+<div class="sms-pane" id="pane-new">
+  <div class="sms-grid2">
+    <div class="sms-card">
+      <h3><i class="fas fa-pen"></i> Xabar</h3>
+      <p class="sms-sub">O'zgaruvchilar har bir mijoz uchun almashtiriladi.</p>
+
+      <label class="sms-label" for="ncName">Rassilka nomi</label>
+      <input type="text" id="ncName" class="form-control" maxlength="120" placeholder="Masalan: Yangi yil aksiyasi">
+
+      <label class="sms-label" for="ncText">SMS matni</label>
+      <div class="sms-row" style="margin-bottom:8px;">
+        <button type="button" class="sms-chip" data-var="{ism}">{ism}</button>
+        <button type="button" class="sms-chip" data-var="{shahar}">{shahar}</button>
+        <button type="button" class="sms-chip" data-var="{telefon}">{telefon}</button>
+      </div>
+      <textarea id="ncText" class="form-control" rows="6" maxlength="1000" placeholder="Hurmatli {ism}, ..."></textarea>
+      <div class="sms-row" style="justify-content:space-between; margin-top:6px;">
+        <span class="sms-counter" id="ncCounter"><b>0</b> / 1000 belgi · <b>0</b> SMS</span>
+        <span class="sms-counter" id="ncEncoding"></span>
+      </div>
+      <div class="sms-help" style="margin-top:12px;">
+        <i class="fas fa-triangle-exclamation" style="color:#F59E0B;"></i>
+        Eskiz har bir SMS matnini <b>moderatsiya</b> qiladi: matn Eskiz kabinetida shablon sifatida tasdiqlanmagan bo'lsa, yuborilmaydi.
+        Kirill harflari yoki <b>ʻ ‘ ’</b> belgilari SMS hajmini 160 dan 70 belgiga tushiradi — oddiy <b>'</b> ishlating.
+      </div>
+    </div>
+
+    <div class="sms-card">
+      <h3><i class="fas fa-filter"></i> Qabul qiluvchilar</h3>
+      <p class="sms-sub">Hech narsa tanlanmasa — telefoni bor barcha mijozlar. Rassilkadan voz kechganlar va takroriy raqamlar avtomatik chiqariladi.</p>
+
+      <label class="sms-label">Sdelka bosqichi</label>
+      <div class="sms-checklist" id="ncStages"><div class="sms-empty">Yuklanmoqda...</div></div>
+
+      <label class="sms-label">Sdelka manbasi</label>
+      <div class="sms-checklist" id="ncSources" style="max-height:120px;"><div class="sms-empty">Yuklanmoqda...</div></div>
+
+      <label class="sms-label">Shahar</label>
+      <div class="sms-checklist" id="ncCities" style="max-height:140px;"><div class="sms-empty">Yuklanmoqda...</div></div>
+    </div>
+  </div>
+
+  <div class="sms-card">
+    <div class="sms-row" style="justify-content:space-between;">
+      <h3><i class="fas fa-eye"></i> Ko'rib chiqish</h3>
+      <div class="sms-row">
+        <button class="btn btn-secondary" id="btnPreview"><i class="fas fa-eye"></i> Ko'rib chiqish</button>
+        <button class="btn btn-secondary" id="btnSaveDraft"><i class="fas fa-save"></i> Qoralama saqlash</button>
+        <button class="btn btn-primary" id="btnSendNow"><i class="fas fa-paper-plane"></i> Yuborish</button>
+      </div>
+    </div>
+    <div id="ncPreview" class="sms-sub" style="margin-top:10px;">Qabul qiluvchilar sonini va namunani ko'rish uchun "Ko'rib chiqish" tugmasini bosing.</div>
+  </div>
+</div>
+
+<!-- ═════════ TARIX ═════════ -->
+<div class="sms-pane" id="pane-history">
+  <div class="sms-card">
+    <div class="sms-row" style="justify-content:space-between; margin-bottom:10px;">
+      <h3><i class="fas fa-clock-rotate-left"></i> Yuborilgan SMS'lar</h3>
+      <div class="sms-row">
+        <select id="hStatus" class="form-control" style="width:auto; height:34px; font-size:12.5px;">
+          <option value="">Barcha holatlar</option>
+          <option value="queued">Navbatda</option>
+          <option value="sent">Yuborildi</option>
+          <option value="delivered">Yetkazildi</option>
+          <option value="failed">Xato</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" id="btnSingleOpen" style="display:none;"><i class="fas fa-comment-sms"></i> Bitta SMS</button>
+      </div>
+    </div>
+    <div class="sms-table-wrap">
+      <table class="sms-table">
+        <thead><tr><th>Sana</th><th>Kimga</th><th>Matn</th><th>Holati</th><th>Rassilka</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="5" class="muted">Yuklanmoqda...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sms-pager" id="historyPager"></div>
+  </div>
+</div>
+
+<% if (user && user.role === 'admin') { %>
+<!-- ═════════ SOZLAMALAR (admin) ═════════ -->
+<div class="sms-pane" id="pane-settings">
+  <div class="sms-grid2">
+    <div class="sms-card">
+      <h3><i class="fas fa-key"></i> Eskiz.uz hisobi</h3>
+      <p class="sms-sub">notify.eskiz.uz kabinetingizga kirish ma'lumotlari. Parol faqat serverda saqlanadi va hech qachon sahifada yoki API javobida ko'rsatilmaydi.</p>
+
+      <label class="sms-label" for="esEmail">Email (login)</label>
+      <input type="email" id="esEmail" class="form-control" autocomplete="off" placeholder="sizning@email.uz">
+
+      <label class="sms-label" for="esPassword">Parol (yoki Eskiz "secret key")</label>
+      <input type="password" id="esPassword" class="form-control" autocomplete="new-password" placeholder="">
+
+      <label class="sms-label" for="esSender">Jo'natuvchi nomi (sender)</label>
+      <input type="text" id="esSender" class="form-control" maxlength="15" placeholder="4546 (standart)">
+
+      <div class="sms-row" style="margin-top:14px;">
+        <button class="btn btn-primary" id="btnSaveSettings"><i class="fas fa-save"></i> Saqlash va tekshirish</button>
+        <button class="btn btn-secondary" id="btnDisconnect"><i class="fas fa-unlink"></i> Uzish</button>
+      </div>
+      <div id="esStatus" class="sms-sub" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="sms-card">
+      <h3><i class="fas fa-vial"></i> Test SMS va balans</h3>
+      <p class="sms-sub">Sozlama to'g'riligini tekshirish uchun o'zingizning raqamingizga SMS yuboring.</p>
+
+      <div class="sms-row">
+        <div>
+          <div class="sms-sub" style="margin:0;">Balans</div>
+          <div class="sms-stat" id="esBalance">—</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btnBalance"><i class="fas fa-rotate"></i> Yangilash</button>
+      </div>
+
+      <label class="sms-label" for="esTestPhone">Telefon raqami</label>
+      <input type="tel" id="esTestPhone" class="form-control" placeholder="+998 90 123 45 67">
+      <label class="sms-label" for="esTestText">Matn</label>
+      <input type="text" id="esTestText" class="form-control" maxlength="1000" value="Bu Eskiz dan test">
+      <div class="sms-row" style="margin-top:12px;">
+        <button class="btn btn-primary" id="btnTestSms"><i class="fas fa-paper-plane"></i> Test SMS yuborish</button>
+      </div>
+
+      <div class="sms-help" style="margin-top:14px;">
+        <b>Muhim:</b>
+        <ul>
+          <li>Eskiz har bir SMS matnini <b>moderatsiya</b> qiladi. Matn avval Eskiz kabinetida (<i>Shablonlar</i>) tasdiqlanishi kerak — aks holda SMS yuborilmaydi.</li>
+          <li><b>Test akkaunt</b> faqat Eskiz'ning tayyor test matnini (masalan, "Bu Eskiz dan test") yubora oladi.</li>
+          <li>O'z jo'natuvchi nomingiz (sender) bo'lmasa, maydonni bo'sh qoldiring — standart "4546" ishlatiladi.</li>
+          <li id="esCallbackNote">Yetkazilganlik holati (Yetkazildi / Yetkazilmadi) faqat server ommaviy manzili (PUBLIC_BASE_URL) sozlangan bo'lsa keladi.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+<% } %>
+
+<!-- Tasdiqlash oynasi -->
+<div id="smsConfirmModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:460px; width:95%;">
+    <div class="modal-header">
+      <h2 style="font-size:15px;"><i class="fas fa-paper-plane" style="color:var(--accent);"></i> Rassilkani yuborish</h2>
+      <button class="modal-close" data-close="smsConfirmModal">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 20px;">
+      <div id="smsConfirmBody" style="font-size:13.5px; line-height:1.6;"></div>
+      <div class="sms-row" style="justify-content:flex-end; margin-top:16px;">
+        <button class="btn btn-secondary" data-close="smsConfirmModal">Bekor qilish</button>
+        <button class="btn btn-primary" id="smsConfirmOk"><i class="fas fa-paper-plane"></i> Ha, yuborish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bitta SMS oynasi -->
+<div id="smsSingleModal" class="modal-overlay hidden">
+  <div class="modal-box" style="max-width:460px; width:95%;">
+    <div class="modal-header">
+      <h2 style="font-size:15px;"><i class="fas fa-comment-sms" style="color:var(--accent);"></i> Bitta SMS yuborish</h2>
+      <button class="modal-close" data-close="smsSingleModal">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 20px;">
+      <label class="sms-label" for="ssPhone" style="margin-top:0;">Telefon raqami</label>
+      <input type="tel" id="ssPhone" class="form-control" placeholder="+998 90 123 45 67">
+      <label class="sms-label" for="ssText">Matn</label>
+      <textarea id="ssText" class="form-control" rows="4" maxlength="1000"></textarea>
+      <div class="sms-counter" id="ssCounter" style="margin-top:6px;"></div>
+      <div class="sms-row" style="justify-content:flex-end; margin-top:14px;">
+        <button class="btn btn-secondary" data-close="smsSingleModal">Bekor qilish</button>
+        <button class="btn btn-primary" id="ssSend"><i class="fas fa-paper-plane"></i> Yuborish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // Barcha dinamik qiymatlar escHtml() orqali chiqariladi (public/js/main.js).
+  // Inline onclick'ga ma'lumot yozilmaydi — data-* + addEventListener.
+  const IS_ADMIN = <%- JSON.stringify(!!(user && user.role === 'admin')) %>;
+  const STATUS_LABEL = {
+    draft: 'Qoralama', sending: 'Yuborilmoqda', done: 'Yakunlandi', failed: 'Xato', cancelled: 'Bekor qilindi',
+    queued: 'Navbatda', sent: 'Yuborildi', delivered: 'Yetkazildi'
+  };
+  const MAX_LEN = 1000;
+  let meta = { can: {} };
+  let campaigns = [];
+  let histPage = 1;
+  let detailId = null, detailPage = 1;
+  let pollTimer = null;
+  let lastPreview = null;
+
+  const $ = (id) => document.getElementById(id);
+  const toast = (m, t) => (typeof showToast === 'function' ? showToast(m, t) : alert(m));
+
+  async function api(url, opts) {
+    const o = Object.assign({ headers: {} }, opts || {});
+    if (o.body && typeof o.body !== 'string') {
+      o.headers['Content-Type'] = 'application/json';
+      o.body = JSON.stringify(o.body);
+    }
+    const r = await fetch(url, o);
+    let j = null;
+    try { j = await r.json(); } catch (_) { j = null; }
+    if (!r.ok) throw new Error((j && j.message) || ('Xatolik (' + r.status + ')'));
+    return j;
+  }
+
+  function badge(status) {
+    return '<span class="sms-badge ' + safeClass(status) + '">' + escHtml(STATUS_LABEL[status] || status) + '</span>';
+  }
+  function fmtDt(d) {
+    if (!d) return '—';
+    try { return new Date(d).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+    catch (_) { return '—'; }
+  }
+  function maskPhone(p) {
+    const d = String(p || '').replace(/\D/g, '');
+    return d.length > 4 ? '***' + d.slice(-4) : '***';
+  }
+
+  // ── Segment hisoblagich (serverdagi smsSegments bilan bir xil qoida) ──
+  const GSM_BASIC = new Set(Array.from('@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'));
+  const GSM_EXT = new Set(Array.from('^{}\\[~]|€\f'));
+  function segments(text) {
+    const s = String(text || '');
+    if (!s) return { encoding: 'gsm7', length: 0, segments: 0 };
+    let gsm = true, u = 0;
+    for (const ch of s) {
+      if (GSM_BASIC.has(ch)) u += 1; else if (GSM_EXT.has(ch)) u += 2; else { gsm = false; break; }
+    }
+    if (gsm) return { encoding: 'gsm7', length: u, segments: u <= 160 ? 1 : Math.ceil(u / 153) };
+    return { encoding: 'ucs2', length: s.length, segments: s.length <= 70 ? 1 : Math.ceil(s.length / 67) };
+  }
+  function renderCounter(textEl, counterEl, encEl) {
+    const t = textEl.value;
+    const seg = segments(t);
+    counterEl.innerHTML = '<b>' + t.length + '</b> / ' + MAX_LEN + ' belgi · <b>' + seg.segments + '</b> SMS';
+    counterEl.classList.toggle('warn', seg.segments > 1);
+    if (encEl) {
+      encEl.textContent = seg.encoding === 'ucs2'
+        ? 'Kirill / maxsus belgi: 1 SMS = 70 belgi'
+        : 'Lotin: 1 SMS = 160 belgi';
+    }
+  }
+
+  // ── Tablar ──
+  function showTab(name) {
+    document.querySelectorAll('.sms-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.sms-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+    try { localStorage.setItem('smsTab', name); } catch (_) {}
+    if (name === 'campaigns') loadCampaigns();
+    if (name === 'history') loadHistory();
+    if (name === 'settings') loadSettings(true);
+  }
+  function tabVisible(name) {
+    const b = document.querySelector('.sms-tab[data-tab="' + name + '"]');
+    return !!b && b.style.display !== 'none';
+  }
+
+  // ── Meta (huquqlar, manbalar, shaharlar) ──
+  async function loadMeta() {
+    try { meta = await api('/api/sms/meta'); } catch (e) { toast(e.message, 'error'); meta = { can: {} }; }
+    const can = meta.can || {};
+    if (can.campaign) { $('tabBtnCampaigns').style.display = ''; $('tabBtnNew').style.display = ''; }
+    if (can.send) $('btnSingleOpen').style.display = '';
+    setConnBadge(meta.configured);
+    if (can.campaign) {
+      fillChecklist($('ncSources'), (meta.sources || []).map(s => ({ value: s, label: s })), 'src', "Sdelkalarda manba yo'q");
+      fillChecklist($('ncCities'), (meta.cities || []).map(c => ({ value: c, label: c })), 'city', "Mijozlarda shahar ko'rsatilmagan");
+      loadStages();
+    }
+  }
+  function setConnBadge(ok) {
+    const b = $('smsConnBadge');
+    b.className = 'sms-badge ' + (ok ? 'done' : 'failed');
+    b.innerHTML = '<i class="fas fa-circle" style="font-size:7px;"></i> ' + (ok ? 'Eskiz ulangan' : 'Eskiz ulanmagan');
+  }
+  function fillChecklist(box, items, name, emptyText) {
+    if (!items.length) { box.innerHTML = '<div class="sms-empty">' + escHtml(emptyText) + '</div>'; return; }
+    box.innerHTML = items.map(it => it.group
+      ? '<div class="grp">' + escHtml(it.group) + '</div>'
+      : '<label><input type="checkbox" name="' + escHtml(name) + '" value="' + escHtml(it.value) + '"> ' + escHtml(it.label) + '</label>'
+    ).join('');
+  }
+  async function loadStages() {
+    try {
+      const pipes = await api('/api/pipelines');
+      const items = [];
+      (pipes || []).forEach(p => {
+        if (!p.stages || !p.stages.length) return;
+        if (pipes.length > 1) items.push({ group: p.name });
+        p.stages.forEach(s => items.push({ value: String(s.id), label: s.name }));
+      });
+      fillChecklist($('ncStages'), items, 'stage', "Bosqichlar yo'q");
+    } catch (e) {
+      $('ncStages').innerHTML = '<div class="sms-empty">Bosqichlarni yuklab bo\'lmadi</div>';
+    }
+  }
+  function checked(name) {
+    return Array.from(document.querySelectorAll('input[name="' + name + '"]:checked')).map(i => i.value);
+  }
+  function currentFilter() {
+    const f = {};
+    const st = checked('stage').map(Number).filter(Boolean);
+    const src = checked('src'), city = checked('city');
+    if (st.length) f.stageIds = st;
+    if (src.length) f.sources = src;
+    if (city.length) f.cities = city;
+    return f;
+  }
+
+  // ── Rassilkalar ro'yxati ──
+  function progressBar(c) {
+    const t = Math.max(c.total || 0, 1);
+    const del = c.delivered || 0, sentOnly = Math.max((c.sent || 0) - del, 0), fail = c.failed || 0;
+    return '<div class="sms-progress" title="' + escHtml((c.sent || 0) + fail) + ' / ' + escHtml(c.total || 0) + '">' +
+      '<span class="p-del" style="width:' + (del / t * 100).toFixed(1) + '%"></span>' +
+      '<span class="p-sent" style="width:' + (sentOnly / t * 100).toFixed(1) + '%"></span>' +
+      '<span class="p-fail" style="width:' + (fail / t * 100).toFixed(1) + '%"></span></div>' +
+      '<div class="muted">' + escHtml((c.sent || 0) + fail) + ' / ' + escHtml(c.total || 0) + '</div>';
+  }
+  function campaignRow(c) {
+    const acts = [];
+    acts.push('<button class="btn btn-secondary btn-sm" data-act="open" data-id="' + escHtml(c.id) + '"><i class="fas fa-eye"></i></button>');
+    if (c.status === 'draft') acts.push('<button class="btn btn-primary btn-sm" data-act="send" data-id="' + escHtml(c.id) + '"><i class="fas fa-paper-plane"></i> Yuborish</button>');
+    if (c.status === 'draft' || c.status === 'sending') acts.push('<button class="btn btn-secondary btn-sm" data-act="cancel" data-id="' + escHtml(c.id) + '"><i class="fas fa-ban"></i></button>');
+    return '<tr data-cid="' + escHtml(c.id) + '">' +
+      '<td><b>' + escHtml(c.name) + '</b><div class="muted txt">' + escHtml(c.text) + '</div></td>' +
+      '<td>' + badge(c.status) + '</td>' +
+      '<td>' + progressBar(c) + '</td>' +
+      '<td>' + escHtml(c.sent || 0) + ' / <span style="color:#10B981">' + escHtml(c.delivered || 0) + '</span> / <span style="color:#EF4444">' + escHtml(c.failed || 0) + '</span></td>' +
+      '<td class="muted">' + escHtml(fmtDt(c.startedAt || c.createdAt)) + '</td>' +
+      '<td style="text-align:right; white-space:nowrap;">' + acts.join(' ') + '</td></tr>';
+  }
+  async function loadCampaigns() {
+    if (!(meta.can || {}).campaign) return;
+    try {
+      const d = await api('/api/sms/campaigns?limit=50');
+      campaigns = d.campaigns || [];
+      $('campaignsBody').innerHTML = campaigns.length
+        ? campaigns.map(campaignRow).join('')
+        : '<tr><td colspan="6" class="muted">Hali rassilka yo\'q — "Yangi rassilka" bo\'limida yarating.</td></tr>';
+      schedulePoll();
+    } catch (e) {
+      $('campaignsBody').innerHTML = '<tr><td colspan="6" class="muted">' + escHtml(e.message) + '</td></tr>';
+    }
+  }
+  // WebSocket uzilib qolsa ham "Yuborilmoqda" holati yangilanib tursin
+  function schedulePoll() {
+    clearTimeout(pollTimer);
+    if (campaigns.some(c => c.status === 'sending')) pollTimer = setTimeout(loadCampaigns, 10000);
+  }
+  function applyProgress(ev) {
+    const c = campaigns.find(x => x.id === ev.campaignId);
+    if (!c) { loadCampaigns(); return; }
+    ['sent', 'failed', 'delivered', 'status', 'total'].forEach(k => { if (ev[k] !== undefined) c[k] = ev[k]; });
+    const tr = document.querySelector('tr[data-cid="' + Number(ev.campaignId) + '"]');
+    if (tr) tr.outerHTML = campaignRow(c);
+    if (detailId === ev.campaignId && ev.status !== 'sending') loadDetail();
+    schedulePoll();
+  }
+
+  $('campaignsBody').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    const c = campaigns.find(x => x.id === id);
+    if (b.dataset.act === 'open') { detailId = id; detailPage = 1; loadDetail(); }
+    if (b.dataset.act === 'send' && c) confirmSend(c, null);
+    if (b.dataset.act === 'cancel') {
+      if (!confirm('Rassilka bekor qilinsinmi? Hali yuborilmagan SMS\'lar yuborilmaydi.')) return;
+      try { await api('/api/sms/campaigns/' + id + '/cancel', { method: 'POST' }); toast('Rassilka bekor qilindi', 'success'); loadCampaigns(); }
+      catch (err) { toast(err.message, 'error'); }
+    }
+  });
+  $('btnReloadCampaigns').addEventListener('click', loadCampaigns);
+  $('btnCloseDetail').addEventListener('click', () => { detailId = null; $('campaignDetail').style.display = 'none'; });
+
+  async function loadDetail() {
+    if (!detailId) return;
+    try {
+      const d = await api('/api/sms/campaigns/' + detailId + '?page=' + detailPage + '&limit=50');
+      $('campaignDetail').style.display = '';
+      $('cdTitle').innerHTML = '<i class="fas fa-paper-plane"></i> ' + escHtml(d.campaign.name) + ' ' + badge(d.campaign.status);
+      $('cdText').textContent = d.campaign.text;
+      $('cdBody').innerHTML = (d.messages || []).length ? d.messages.map(m =>
+        '<tr><td>' + escHtml(maskPhone(m.phone)) + '</td><td class="txt" title="' + escHtml(m.text) + '">' + escHtml(m.text) + '</td><td>' + badge(m.status) + '</td><td class="muted">' + escHtml(m.error || '') + '</td></tr>'
+      ).join('') : '<tr><td colspan="4" class="muted">Hali xabar yo\'q (qoralama)</td></tr>';
+      renderPager($('cdPager'), d.pagination, (p) => { detailPage = p; loadDetail(); });
+      $('campaignDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) { toast(e.message, 'error'); }
+  }
+
+  function renderPager(box, pg, go) {
+    if (!pg || pg.totalPages <= 1) { box.innerHTML = pg ? escHtml(pg.total) + ' ta' : ''; return; }
+    box.innerHTML = escHtml(pg.total) + ' ta · ' + escHtml(pg.page) + ' / ' + escHtml(pg.totalPages) +
+      ' <button class="btn btn-secondary btn-sm" data-p="' + escHtml(pg.page - 1) + '"' + (pg.hasPrev ? '' : ' disabled') + '><i class="fas fa-chevron-left"></i></button>' +
+      ' <button class="btn btn-secondary btn-sm" data-p="' + escHtml(pg.page + 1) + '"' + (pg.hasNext ? '' : ' disabled') + '><i class="fas fa-chevron-right"></i></button>';
+    box.querySelectorAll('button[data-p]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.p))));
+  }
+
+  // ── Yangi rassilka ──
+  const ncText = $('ncText');
+  ncText.addEventListener('input', () => renderCounter(ncText, $('ncCounter'), $('ncEncoding')));
+  document.querySelectorAll('.sms-chip[data-var]').forEach(ch => ch.addEventListener('click', () => {
+    const v = ch.dataset.var;
+    const s = ncText.selectionStart || ncText.value.length, e = ncText.selectionEnd || s;
+    ncText.value = ncText.value.slice(0, s) + v + ncText.value.slice(e);
+    ncText.focus();
+    ncText.selectionStart = ncText.selectionEnd = s + v.length;
+    renderCounter(ncText, $('ncCounter'), $('ncEncoding'));
+  }));
+
+  async function runPreview() {
+    const text = ncText.value;
+    if (!text.trim()) { toast('SMS matnini yozing', 'warning'); return null; }
+    const box = $('ncPreview');
+    box.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Hisoblanmoqda...';
+    try {
+      const p = await api('/api/sms/preview', { method: 'POST', body: { filter: currentFilter(), text } });
+      lastPreview = p;
+      box.innerHTML =
+        '<div class="sms-row" style="gap:24px;">' +
+          '<div><div class="sms-sub" style="margin:0;">Qabul qiluvchilar</div><div class="sms-stat">' + escHtml(p.count) + '</div></div>' +
+          '<div><div class="sms-sub" style="margin:0;">1 xabar</div><div class="sms-stat">' + escHtml(p.segments) + ' SMS</div></div>' +
+          '<div><div class="sms-sub" style="margin:0;">Jami SMS (taxminan)</div><div class="sms-stat">' + escHtml(p.totalSegments) + '</div></div>' +
+        '</div>' +
+        (p.capped ? '<div class="sms-help" style="margin-top:10px;">Bitta rassilka ' + escHtml(meta.maxRecipients || 10000) + ' ta qabul qiluvchi bilan cheklangan — qolganlari uchun filtrni toraytiring.</div>' : '') +
+        ((p.sample || []).map(s =>
+          '<div class="sms-sample"><div class="who">' + escHtml(s.name || '—') + ' · ' + escHtml(s.phone) + '</div><div class="body">' + escHtml(s.text) + '</div></div>'
+        ).join('') || '<div class="sms-sub" style="margin-top:8px;">Filtr bo\'yicha mijoz topilmadi.</div>');
+      return p;
+    } catch (e) {
+      box.textContent = e.message;
+      return null;
+    }
+  }
+  $('btnPreview').addEventListener('click', runPreview);
+
+  async function createDraft() {
+    const name = $('ncName').value.trim();
+    if (!name) { toast('Rassilka nomini kiriting', 'warning'); $('ncName').focus(); return null; }
+    if (!ncText.value.trim()) { toast('SMS matnini yozing', 'warning'); ncText.focus(); return null; }
+    const d = await api('/api/sms/campaigns', { method: 'POST', body: { name, text: ncText.value, filter: currentFilter() } });
+    return d.campaign;
+  }
+  function resetForm() {
+    $('ncName').value = ''; ncText.value = '';
+    document.querySelectorAll('#pane-new input[type=checkbox]').forEach(i => { i.checked = false; });
+    renderCounter(ncText, $('ncCounter'), $('ncEncoding'));
+    $('ncPreview').textContent = 'Qabul qiluvchilar sonini va namunani ko\'rish uchun "Ko\'rib chiqish" tugmasini bosing.';
+    lastPreview = null;
+  }
+  $('btnSaveDraft').addEventListener('click', async () => {
+    try {
+      const c = await createDraft();
+      if (!c) return;
+      toast('Qoralama saqlandi', 'success');
+      resetForm();
+      showTab('campaigns');
+    } catch (e) { toast(e.message, 'error'); }
+  });
+  $('btnSendNow').addEventListener('click', async () => {
+    const p = await runPreview();
+    if (!p) return;
+    if (!p.count) { toast("Filtr bo'yicha mijoz topilmadi", 'warning'); return; }
+    confirmSend(null, p);
+  });
+
+  // Yuborishdan oldin: nechta odam, nechta SMS — aniq raqam bilan tasdiqlash
+  let pendingSend = null;
+  async function confirmSend(campaign, preview) {
+    let p = preview;
+    if (!p && campaign) {
+      try { p = await api('/api/sms/preview', { method: 'POST', body: { filter: campaign.filter || {}, text: campaign.text } }); }
+      catch (e) { toast(e.message, 'error'); return; }
+    }
+    pendingSend = { campaign };
+    $('smsConfirmBody').innerHTML =
+      '<p><b>' + escHtml(p.count) + '</b> ta mijozga SMS yuboriladi.</p>' +
+      '<p>Har bir xabar: <b>' + escHtml(p.segments) + '</b> SMS · Jami taxminan <b>' + escHtml(p.totalSegments) + '</b> SMS.</p>' +
+      '<p class="sms-sub" style="margin:8px 0 0;">Yuborilgandan keyin to\'xtatish mumkin, lekin ketib bo\'lgan SMS\'larni qaytarib bo\'lmaydi.</p>';
+    $('smsConfirmModal').classList.remove('hidden');
+  }
+  $('smsConfirmOk').addEventListener('click', async () => {
+    const btn = $('smsConfirmOk');
+    btn.disabled = true;
+    try {
+      let c = pendingSend && pendingSend.campaign;
+      if (!c) { c = await createDraft(); if (!c) return; resetForm(); }
+      await api('/api/sms/campaigns/' + c.id + '/send', { method: 'POST' });
+      toast('Rassilka boshlandi', 'success');
+      $('smsConfirmModal').classList.add('hidden');
+      showTab('campaigns');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      pendingSend = null;
+    }
+  });
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).classList.add('hidden')));
+  document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); }));
+
+  // ── Tarix ──
+  async function loadHistory() {
+    const st = $('hStatus').value;
+    try {
+      const d = await api('/api/sms/messages?page=' + histPage + '&limit=30' + (st ? '&status=' + encodeURIComponent(st) : ''));
+      const rows = d.messages || [];
+      $('historyBody').innerHTML = rows.length ? rows.map(m =>
+        '<tr><td class="muted">' + escHtml(fmtDt(m.createdAt)) + '</td>' +
+        '<td>' + escHtml(m.clientName || '—') + '<div class="muted">' + escHtml(maskPhone(m.phone)) + '</div></td>' +
+        '<td class="txt" title="' + escHtml(m.text) + '">' + escHtml(m.text) + '</td>' +
+        '<td>' + badge(m.status) + (m.error ? '<div class="muted" style="max-width:260px;">' + escHtml(m.error) + '</div>' : '') + '</td>' +
+        '<td class="muted">' + escHtml(m.campaign ? m.campaign.name : 'Yakka SMS') + '</td></tr>'
+      ).join('') : '<tr><td colspan="5" class="muted">SMS tarixi bo\'sh</td></tr>';
+      renderPager($('historyPager'), d.pagination, (p) => { histPage = p; loadHistory(); });
+    } catch (e) {
+      $('historyBody').innerHTML = '<tr><td colspan="5" class="muted">' + escHtml(e.message) + '</td></tr>';
+    }
+  }
+  $('hStatus').addEventListener('change', () => { histPage = 1; loadHistory(); });
+
+  // ── Bitta SMS ──
+  $('btnSingleOpen').addEventListener('click', () => {
+    $('ssPhone').value = ''; $('ssText').value = '';
+    renderCounter($('ssText'), $('ssCounter'));
+    $('smsSingleModal').classList.remove('hidden');
+  });
+  $('ssText').addEventListener('input', () => renderCounter($('ssText'), $('ssCounter')));
+  $('ssSend').addEventListener('click', async () => {
+    const btn = $('ssSend');
+    btn.disabled = true;
+    try {
+      await api('/api/sms/send', { method: 'POST', body: { phone: $('ssPhone').value, text: $('ssText').value } });
+      toast('SMS yuborildi', 'success');
+      $('smsSingleModal').classList.add('hidden');
+      histPage = 1; loadHistory();
+    } catch (e) { toast(e.message, 'error'); loadHistory(); }
+    finally { btn.disabled = false; }
+  });
+
+  // ── Sozlamalar (admin) ──
+  async function loadSettings(withBalance) {
+    if (!IS_ADMIN) return;
+    try {
+      const s = await api('/api/sms/settings' + (withBalance ? '?balance=1' : ''));
+      $('esEmail').value = s.email || '';
+      $('esPassword').value = '';
+      $('esPassword').placeholder = s.has_password ? 'saqlangan' : 'Eskiz paroli';
+      $('esSender').value = s.sender || '';
+      $('esStatus').innerHTML = s.connected
+        ? '<span class="sms-badge done">Ulangan</span>'
+        : (s.configured ? '<span class="sms-badge failed">Login o\'tmagan — ma\'lumotlarni tekshiring</span>' : '<span class="sms-badge draft">Ulanmagan</span>');
+      if (withBalance) $('esBalance').textContent = (s.balance === null || s.balance === undefined) ? '—' : Number(s.balance).toLocaleString('uz-UZ');
+      $('esCallbackNote').style.display = s.callbackConfigured ? 'none' : '';
+      setConnBadge(s.connected);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  async function saveSettings(body) {
+    const btn = $('btnSaveSettings');
+    btn.disabled = true;
+    try {
+      const r = await api('/api/sms/settings', { method: 'PATCH', body });
+      toast(r.message, r.connected || !r.email ? 'success' : 'warning');
+      await loadSettings(true);
+      meta.configured = !!r.email;
+    } catch (e) { toast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+  }
+  if (IS_ADMIN) {
+    $('btnSaveSettings').addEventListener('click', () => saveSettings({
+      email: $('esEmail').value.trim(),
+      password: $('esPassword').value,
+      sender: $('esSender').value.trim()
+    }));
+    $('btnDisconnect').addEventListener('click', () => {
+      if (!confirm("Eskiz uzilsinmi? Login, parol va token o'chiriladi.")) return;
+      saveSettings({ email: '', password: '', sender: '' });
+    });
+    $('btnBalance').addEventListener('click', () => loadSettings(true));
+    $('btnTestSms').addEventListener('click', async () => {
+      const btn = $('btnTestSms');
+      btn.disabled = true;
+      try {
+        await api('/api/sms/test', { method: 'POST', body: { phone: $('esTestPhone').value, text: $('esTestText').value } });
+        toast('Test SMS yuborildi', 'success');
+      } catch (e) { toast(e.message, 'error'); }
+      finally { btn.disabled = false; }
+    });
+  }
+
+  // ── Jonli yangilanish (WebSocket) ──
+  function connectWs() {
+    let ws;
+    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host); }
+    catch (_) { return; }
+    ws.onmessage = (evt) => {
+      try {
+        const d = JSON.parse(evt.data);
+        if (d && d.type === 'sms_campaign_progress') applyProgress(d);
+      } catch (_) {}
+    };
+    ws.onclose = () => setTimeout(connectWs, 4000);
+    ws.onerror = () => ws.close();
+  }
+
+  // ── Ishga tushirish ──
+  document.querySelectorAll('.sms-tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('DOMContentLoaded', async () => {
+    renderCounter(ncText, $('ncCounter'), $('ncEncoding'));
+    await loadMeta();
+    let want = location.hash ? location.hash.slice(1) : null;
+    if (!want) { try { want = localStorage.getItem('smsTab'); } catch (_) {} }
+    const order = [want, 'campaigns', 'history'].filter(Boolean);
+    showTab(order.find(tabVisible) || 'history');
+    const active = document.querySelector('.sms-tab.active');
+    if (IS_ADMIN && (!active || active.dataset.tab !== 'settings')) loadSettings(false);
+    connectWs();
+  });
+})();
+</script>
+
+<%- include('../layouts/footer') %>

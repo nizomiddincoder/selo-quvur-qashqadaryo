@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <%# CSRF: bu meta-tag /public/js/main.js dagi global fetch-injector uchun
+      asosiy manba — u bo'lmasa JS faqat XSRF-TOKEN cookie'siga tayanadi,
+      bu esa sahifa ochilgan zahoti bir nechta so'rov parallel ketganda
+      (masalan Tahlil sahifasidagi 10+ dashboard API chaqiruvi) tokenning
+      "poyga holati"ga (race condition) moyilroq bo'lishiga olib keladi —
+      sahifa yuklangan paytdagi tokenni serverdan to'g'ridan-to'g'ri olish
+      buni kamaytiradi. %>
+  <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+  <%# Asosiy valyuta va Markaziy bank kursi (src/services/currency.js).
+      JSON <script> ichida: "<" belgisi qochiriladi (XSS yo'q). %>
+  <%# Server vaqti (ms): taymerlar kompyuter soati noto'g'ri bo'lsa ham to'g'ri
+      hisoblasin — brauzer o'z soati bilan farqni (offset) bir marta hisoblaydi. %>
+  <script>window.SELO_SERVER_NOW = <%= Date.now() %>; window.SELO_CLOCK_OFFSET = window.SELO_SERVER_NOW - Date.now();
+  window.SELO_SIGNALS = <%- JSON.stringify(typeof dealSignalsCfg !== 'undefined' && dealSignalsCfg ? dealSignalsCfg : null) %>;
+  window.SELO_WH = <%- JSON.stringify(typeof warehouseCfg !== 'undefined' && warehouseCfg ? warehouseCfg : null).replace(/</g, '\\u003c') %>;
+  // O'zbekcha sana: oy nomi brauzer ICU'siga bog'liq emas. (toLocaleDateString
+  // ('uz-UZ', {month:'long'}) Safari/Electron/ba'zi Android'da "M12" chiqarardi.)
+  //   uzDate(d, { month: 'long', year: true, time: true, tz: 'Asia/Tashkent' }) → "4-dekabr 2026 18:49"
+  window.uzDate = function (d, o) {
+    o = o || {}; d = d instanceof Date ? d : new Date(d);
+    if (isNaN(d)) return '';
+    var p = {};
+    try { new Intl.DateTimeFormat('en-GB', { timeZone: o.tz, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).forEach(function (x) { p[x.type] = x.value; }); }
+    catch (e) { p = { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hour: String(d.getHours()).padStart(2, '0'), minute: String(d.getMinutes()).padStart(2, '0') }; }
+    var L = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
+    var S = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek'];
+    var m = Number(p.month) - 1;
+    var s = Number(p.day) + '-' + (o.month === 'short' ? S[m] : L[m]);
+    if (o.year) s += ' ' + p.year;
+    if (o.time) s += ' ' + (p.hour === '24' ? '00' : p.hour) + ':' + p.minute;
+    return s;
+  };</script>
+  <script>window.SELO_FX = <%- JSON.stringify(typeof fx !== 'undefined' && fx ? fx : { enabled: false, currency: 'UZS', symbol: "so'm", decimals: 0, rates: {}, symbols: { UZS: "so'm", USD: '$', EUR: '€' } }).replace(/</g, '\\u003c') %>;
+  // Pul formatlash — butun sahifalar uchun yagona joy.
+  //   fmtCur(12000000)          → "12 000 000 so'm"  (asosiy valyuta)
+  //   fmtCur(1250.5, 'USD')     → "1 250,5 $"
+  //   fxSym('EUR')              → "€"
+  // Asosiy valyuta Sozlamalarda tanlanadi; hisobot raqamlarini server shu
+  // valyutaga Markaziy bank kursi bilan o'tkazib beradi.
+  (function () {
+    var FX = window.SELO_FX || {};
+    var SYM = FX.symbols || { UZS: "so'm", USD: '$', EUR: '€' };
+    window.fxCurrency = function () { return FX.enabled ? (FX.currency || 'UZS') : 'UZS'; };
+    window.fxSym = function (ccy) { return SYM[ccy || window.fxCurrency()] || ccy || "so'm"; };
+    window.fmtCur = function (amount, ccy) {
+      var c = ccy || window.fxCurrency();
+      var n = Number(amount) || 0;
+      var maxDec = c === 'UZS' ? 0 : 2;
+      return n.toLocaleString('uz-UZ', { minimumFractionDigits: 0, maximumFractionDigits: maxDec }) + ' ' + window.fxSym(c);
+    };
+  })();
+  </script>
+  <%# Sarlavha — korxona nomi bilan (Sozlamalar → Kompaniya), "Selo CRM" qattiq yozilmaydi %>
+  <% const __brand = (typeof companyBrand !== 'undefined' && companyBrand && companyBrand.name) ? companyBrand.name : 'Selo CRM'; %>
+  <title><%= typeof title !== 'undefined' ? String(title).replace(/\s+[—-]\s+Selo CRM\s*$/, '') + ' — ' + __brand : __brand %></title>
+  <!-- Favicon & Brand Icons -->
+  <link rel="icon" type="image/png" href="/img/logo-icon.png?v=22">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=22">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32x32.png?v=22">
+  <link rel="icon" type="image/png" sizes="16x16" href="/img/favicon-16x16.png?v=22">
+  <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png?v=22">
+  <link rel="shortcut icon" href="/favicon.ico?v=22">
+  <link rel="manifest" href="/site.webmanifest?v=22">
+  <%# iOS "Bosh ekranga qo'shish" uchun. Yangi iOS manifest'dagi
+      display:standalone ni o'zi tushunadi, eskiroq versiyalar esa aynan shu
+      teglarni talab qiladi — ularsiz ilova to'liq ekranda emas, Safari
+      ichida ochiladi. %>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Selo">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0F172A">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <%# Chart.js faqat Tahlil sahifasida yuklanadi (views/dashboard/index.ejs) —
+      ilgari 205 KB kutubxona har sahifada sinxron yuklanardi (audit U-03) %>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/custom.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>">
+  <link rel="stylesheet" href="/css/premium.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>">
+  <%# Brend qatlami ENG OXIRIDA — tokenlarni brend palitrasiga ko'chiradi %>
+  <link rel="stylesheet" href="/css/brand.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>">
+  <%# mobile.css ENG OXIRIDA turishi shart. Ichidagi hamma qoida
+      @media (max-width: ...) bilan o'ralgan, ya'ni kompyuter
+      ko'rinishiga umuman yetib bormaydi; telefonda esa yuqoridagi
+      uchala faylning (jumladan brand.css ning global !important
+      qoidalarining) ustidan yozadi. %>
+  <link rel="stylesheet" href="/css/mobile.css?v=<%= typeof assetVersion !== 'undefined' ? assetVersion : '1' %>">
+  <!-- Theme flicker oldini olish uchun early script -->
+  <script>
+    (function() {
+      const t = localStorage.getItem('crm-theme') || 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      
+      // (Soxta "RU tarjima" — regex bilan DOM matnini almashtirish — olib
+      // tashlandi, audit S-05. Haqiqiy i18n alohida ish.)
+    })();
+  </script>
+</head>
+<body>
+<!-- Ambient Liquid Background Mesh -->
+<div class="liquid-ambient-wrapper" aria-hidden="true">
+  <div class="liquid-blob liquid-blob-1"></div>
+  <div class="liquid-blob liquid-blob-2"></div>
+  <div class="liquid-blob liquid-blob-3"></div>
+</div>
+<div class="mobile-overlay" id="mobileOverlay" onclick="toggleMobileMenu()"></div>
+<div class="app-wrapper">
+  <%- include('./sidebar', { user: typeof user !== 'undefined' ? user : null, activePage: typeof activePage !== 'undefined' ? activePage : '' }) %>
+  <div class="main-area">
+    <%- include('./topbar', { user: typeof user !== 'undefined' ? user : null }) %>
+    <%# Demo/sinov muddati banneri — Tenant.trialEndsAt (res.locals.tenantPlan, src/server.js) %>
+    <% const _tp = (typeof tenantPlan !== 'undefined' && tenantPlan) ? tenantPlan : null; %>
+    <% if (_tp && _tp.trialEndsAt) { %>
+      <% if (_tp.trialExpired) { %>
+      <div class="trial-banner trial-banner-expired" role="alert" style="display:flex; align-items:center; gap:10px; padding:9px 18px; font-size:13px; font-weight:600; background:rgba(229,72,77,0.1); color:#E5484D; border-bottom:1px solid rgba(229,72,77,0.25);">
+        <i class="fas fa-lock"></i>
+        <span>Sinov muddati tugadi — tizim faqat o'qish rejimida. Ma'lumotlaringiz saqlangan.</span>
+        <% if (user && user.role === 'admin') { %><a href="/settings#tariff" style="margin-left:auto; color:inherit; text-decoration:underline;">Tarifni faollashtirish</a><% } else { %><span style="margin-left:auto; opacity:.8;">Administratorga murojaat qiling</span><% } %>
+      </div>
+      <% } else if (_tp.daysLeft !== null && _tp.daysLeft <= 14) { %>
+      <div class="trial-banner" style="display:flex; align-items:center; gap:10px; padding:7px 18px; font-size:12.5px; font-weight:600; background:rgba(37,99,235,0.08); color:var(--primary, #2563EB); border-bottom:1px solid rgba(37,99,235,0.2);">
+        <i class="fas fa-hourglass-half"></i>
+        <span>Sinov muddati: <%= _tp.daysLeft %> kun qoldi (<%= _tp.label %> tarifi).</span>
+        <% if (user && user.role === 'admin') { %><a href="/settings#tariff" style="margin-left:auto; color:inherit; text-decoration:underline;">Tarif</a><% } %>
+      </div>
+      <% } %>
+    <% } %>
+    <div class="page-content">
+
+<%# toggleMobileMenu public/js/main.js da — bu yerdagi nusxa olib
+    tashlandi (uchta zid ta'rifdan biri edi). %>

@@ -1,0 +1,70 @@
+{
+  "name": "selo-crm-premium",
+  "version": "1.0.0",
+  "description": "Production-Ready CRM for Selo Sales & Logistics",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "test": "node tests/run_all.js",
+    "test:security": "node tests/accessControl.test.js && node tests/accessControl2.test.js && node tests/ssrf.test.js",
+    "admin:reset-password": "node reset-password.js",
+    "db:clear": "node scripts/reset-data.js",
+    "db:reset": "prisma migrate reset",
+    "db:studio": "prisma studio",
+    "db:backup": "node scripts/backup_database.js",
+    "db:restore": "node scripts/restore_database.js",
+    "build": "node scripts/prisma-generate.js",
+    "prestart": "node scripts/migrate-deploy.js",
+    "postinstall": "node scripts/prisma-generate.js",
+    "sync:edition": "node scripts/sync-edition.js",
+    "db:migrate": "node scripts/migrate-deploy.js",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:status": "prisma migrate status",
+    "db": "node scripts/pg-embedded.js",
+    "dev:local": "node scripts/dev-local.js",
+    "seed:demo": "node scripts/seed-quvur-demo.js",
+    "test:local": "node scripts/test-local.js"
+  },
+  "keywords": [
+    "crm",
+    "sales",
+    "logistics",
+    "nodejs"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@prisma/client": "^5.7.0",
+    "@supabase/supabase-js": "^2.108.2",
+    "bcryptjs": "^2.4.3",
+    "compression": "^1.8.1",
+    "connect-pg-simple": "^10.0.0",
+    "cookie-signature": "^1.0.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "express-rate-limit": "^8.5.2",
+    "express-session": "^1.17.3",
+    "fast-xml-parser": "^5.11.0",
+    "helmet": "^7.1.0",
+    "hpp": "^0.2.3",
+    "joi": "^17.11.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.4.0",
+    "pg": "^8.22.0",
+    "prisma": "^5.7.0",
+    "telegram": "^2.26.22",
+    "web-push": "^3.6.7",
+    "ws": "^8.21.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^19.0.0-beta.20",
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": "20.x"
+  }
+}

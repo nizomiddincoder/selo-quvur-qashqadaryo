@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ro'yxatdan o'tish — Selo CRM</title>
+  <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+  <link rel="icon" type="image/png" href="/img/logo-icon.png?v=15">
+  <link rel="shortcut icon" href="/favicon.ico?v=15">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>(function(){const t=localStorage.getItem('crm-theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
+  <style>
+    /* Login sahifasi (views/auth/login.ejs) bilan bir xil ranglar va maydon uslubi */
+    :root {
+      --brand: #2563EB; --brand-hover: #1D4ED8; --brand-soft: rgba(37, 99, 235, 0.08);
+      --page-bg: #FAFAFB; --dot-color: rgba(15, 23, 42, 0.06);
+      --card-bg: #FFFFFF; --card-border: #E7E7EC; --input-bg: #FAFAFB; --input-border: #E2E2E8;
+      --text-900: #17171C; --text-700: #3F3F47; --text-500: #75757F; --text-400: #9C9CA6;
+      --danger: #E5484D; --danger-bg: #FDECEC; --danger-border: rgba(229, 72, 77, 0.25);
+      --ok: #16A34A; --ok-bg: rgba(22, 163, 74, 0.08);
+      --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 32px -8px rgba(16, 24, 40, 0.08);
+    }
+    [data-theme="dark"] {
+      --page-bg: #0B0B0E; --dot-color: rgba(255, 255, 255, 0.045);
+      --card-bg: #141417; --card-border: #232328; --input-bg: #1B1B1F; --input-border: #2A2A30;
+      --text-900: #F4F4F6; --text-700: #D2D2D8; --text-500: #8E8E98; --text-400: #67676F;
+      --danger: #FF6369; --danger-bg: rgba(255, 99, 105, 0.1); --danger-border: rgba(255, 99, 105, 0.25);
+      --ok: #4ADE80; --ok-bg: rgba(74, 222, 128, 0.1);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 40px -8px rgba(0, 0, 0, 0.5);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: var(--page-bg);
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--text-900);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px 16px;
+    }
+    .reg-card {
+      width: 100%; max-width: 520px;
+      background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+      box-shadow: var(--shadow-card); padding: 30px 28px;
+    }
+    .card-logo { text-align: center; margin-bottom: 14px; }
+    .card-logo img { height: 32px; width: auto; max-width: 125px; object-fit: contain; display: block; margin: 0 auto; }
+    .form-header { margin-bottom: 18px; text-align: center; }
+    .form-title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; margin-bottom: 4px; }
+    .form-subtitle { font-size: 13px; color: var(--text-500); line-height: 1.5; }
+    .alert-banner {
+      display: none; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px;
+      background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger);
+      font-size: 12.5px; font-weight: 500; margin-bottom: 14px; line-height: 1.4;
+    }
+    .alert-banner.show { display: flex; }
+    .alert-banner.ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+    @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-group { margin-bottom: 14px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-700); margin-bottom: 5px; }
+    .input-wrapper { position: relative; display: flex; align-items: center; }
+    .input-icon { position: absolute; left: 14px; color: var(--text-400); font-size: 13.5px; pointer-events: none; }
+    .form-input {
+      width: 100%; padding: 10px 14px 10px 38px; background: var(--input-bg);
+      border: 1px solid var(--input-border); border-radius: 10px; font-size: 13.5px; color: var(--text-900);
+      font-family: inherit; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .form-input::placeholder { color: var(--text-400); }
+    .form-input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+    .form-input.error { border-color: var(--danger); }
+    .pw-toggle-btn { position: absolute; right: 12px; background: none; border: none; color: var(--text-400); cursor: pointer; font-size: 13px; padding: 4px; line-height: 1; }
+    .pw-toggle-btn:hover { color: var(--text-700); }
+    .hint { font-size: 11.5px; color: var(--text-500); margin-top: 5px; line-height: 1.4; }
+    .check-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--input-border); border-radius: 10px; background: var(--input-bg); cursor: pointer; }
+    .check-row input { margin-top: 3px; accent-color: var(--brand); }
+    .check-row b { display: block; font-size: 13px; font-weight: 600; }
+    .check-row span { font-size: 11.5px; color: var(--text-500); }
+    /* Honeypot — odam ko'rmaydi (display:none emas: ba'zi botlar uni ham tekshiradi) */
+    .hp-field { position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0; }
+    .submit-button {
+      width: 100%; padding: 11px; margin-top: 4px; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, #2563EB, #1D4ED8); color: #FFF; font-size: 14px; font-weight: 700;
+      font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.25); transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .submit-button:hover { transform: translateY(-1px); box-shadow: 0 8px 24px -2px rgba(37, 99, 235, 0.42); }
+    .submit-button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+    .spinner-ring { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #FFF; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .footer-link { text-align: center; font-size: 12.5px; color: var(--text-500); margin-top: 16px; }
+    .footer-link a { color: var(--brand); font-weight: 600; text-decoration: none; }
+    .trial-note { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--text-500); background: var(--brand-soft); border-radius: 10px; padding: 9px 12px; margin-bottom: 16px; }
+    .trial-note i { color: var(--brand); }
+  </style>
+</head>
+<body>
+  <div class="reg-card">
+    <div class="card-logo"><img src="/img/logo-light.png" alt="Selo CRM"></div>
+    <div class="form-header">
+      <h1 class="form-title">Korxonangizni ro'yxatdan o'tkazing</h1>
+      <p class="form-subtitle">14 kunlik bepul sinov — karta kerak emas. Siz korxonaning administratori bo'lasiz.</p>
+    </div>
+    <div class="trial-note"><i class="fas fa-circle-info"></i><span>Sinov Standart tarifda: sdelkalar, mijozlar, vazifalar, nasiya, ombor, xarajatlar va aloqa kanallari.</span></div>
+
+    <div class="alert-banner" id="errorBox"><i class="fas fa-circle-exclamation"></i><span id="errorText"></span></div>
+
+    <form id="regForm" novalidate autocomplete="on">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label" for="companyName">Korxona nomi</label>
+          <div class="input-wrapper"><i class="fas fa-building input-icon"></i>
+            <input type="text" id="companyName" name="companyName" class="form-input" placeholder="Masalan: Baraka savdo" required maxlength="100" autofocus autocomplete="organization"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="fullName">Ismingiz</label>
+          <div class="input-wrapper"><i class="fas fa-user input-icon"></i>
+            <input type="text" id="fullName" name="fullName" class="form-input" placeholder="Ism Familiya" required maxlength="100" autocomplete="name"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="phone">Telefon</label>
+          <div class="input-wrapper"><i class="fas fa-phone input-icon"></i>
+            <input type="tel" id="phone" name="phone" class="form-input" placeholder="+998 90 123 45 67" maxlength="20" autocomplete="tel"></div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label" for="email">Email (login)</label>
+          <div class="input-wrapper"><i class="fas fa-envelope input-icon"></i>
+            <input type="email" id="email" name="email" class="form-input" placeholder="nomi@company.uz" required maxlength="254" autocomplete="username"></div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label" for="password">Parol</label>
+          <div class="input-wrapper"><i class="fas fa-lock input-icon"></i>
+            <input type="password" id="password" name="password" class="form-input" placeholder="Kamida 8 belgi" required maxlength="128" autocomplete="new-password">
+            <button type="button" class="pw-toggle-btn" onclick="togglePassword()" tabindex="-1"><i class="fas fa-eye" id="pwIcon"></i></button></div>
+          <div class="hint">Kamida 8 belgi, katta va kichik harf, raqam va maxsus belgi (!@#$%).</div>
+        </div>
+        <div class="form-group full">
+          <label class="check-row" for="withDemo">
+            <input type="checkbox" id="withDemo" name="withDemo" checked>
+            <div><b>Namuna ma'lumotlar bilan boshlash</b><span>Bir nechta mijoz, sdelka, vazifa va xarajat — tizimni darhol ko'rib chiqish uchun. Keyin o'chirib tashlash mumkin.</span></div>
+          </label>
+        </div>
+      </div>
+      <!-- Honeypot: odam to'ldirmaydi -->
+      <div class="hp-field" aria-hidden="true"><label for="website">Website</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+
+      <button type="submit" class="submit-button" id="regBtn"><i class="fas fa-rocket" id="btnIcon"></i><span id="btnText">Boshlash</span></button>
+    </form>
+
+    <div class="footer-link">Hisobingiz bormi? <a href="/login">Kirish</a></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('regForm');
+    const errorBox = document.getElementById('errorBox');
+    const errorText = document.getElementById('errorText');
+    function showError(text, ok) { errorText.textContent = text; errorBox.classList.toggle('ok', !!ok); errorBox.classList.add('show'); }
+    function hideError() { errorBox.classList.remove('show', 'ok'); }
+    function togglePassword() {
+      const i = document.getElementById('password'); const ic = document.getElementById('pwIcon');
+      const show = i.type === 'password'; i.type = show ? 'text' : 'password';
+      ic.className = show ? 'fas fa-eye-slash' : 'fas fa-eye';
+    }
+    function csrfToken() {
+      const m = document.querySelector('meta[name="csrf-token"]');
+      if (m && m.content) return m.content;
+      const c = document.cookie.split('; ').find(x => x.startsWith('XSRF-TOKEN='));
+      return c ? decodeURIComponent(c.split('=')[1]) : '';
+    }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); hideError();
+      const body = {
+        companyName: form.companyName.value.trim(),
+        fullName: form.fullName.value.trim(),
+        email: form.email.value.trim(),
+        phone: form.phone.value.trim(),
+        password: form.password.value,
+        withDemo: form.withDemo.checked,
+        website: form.website.value
+      };
+      if (!body.companyName) return showError('Korxona nomini kiriting');
+      if (!body.fullName) return showError('Ismingizni kiriting');
+      if (!body.email) return showError('Email manzilingizni kiriting');
+      if (!body.password) return showError('Parol kiriting');
+      const btn = document.getElementById('regBtn'), icon = document.getElementById('btnIcon'), txt = document.getElementById('btnText');
+      btn.disabled = true; icon.className = 'spinner-ring'; txt.textContent = 'Korxona yaratilmoqda...';
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() },
+          body: JSON.stringify(body)
+        });
+        let data = {}; try { data = await res.json(); } catch (_) {}
+        if (!res.ok) {
+          showError(data.message || "Ro'yxatdan o'tishda xatolik yuz berdi");
+          btn.disabled = false; icon.className = 'fas fa-rocket'; txt.textContent = 'Boshlash';
+          return;
+        }
+        txt.textContent = 'Tayyor! Kirilmoqda...';
+        window.location.href = data.redirect || '/';
+      } catch (err) {
+        showError("Server bilan bog'lanishda xatolik yuz berdi");
+        btn.disabled = false; icon.className = 'fas fa-rocket'; txt.textContent = 'Boshlash';
+      }
+    });
+  </script>
+</body>
+</html>

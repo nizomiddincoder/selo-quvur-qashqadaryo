@@ -1,0 +1,2579 @@
+<%- include('../layouts/header', {
+  title: 'Ombor',
+  activePage: 'warehouse',
+  user: user
+}) %>
+
+<style>
+
+  .wh-pill-tab {
+    padding: 8px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .wh-pill-tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    box-shadow: 0 4px 12px rgba(99,102,241,0.25);
+  }
+
+  /* "Omborni sozlash" modalidagi biznes-turi kartalari */
+  .wh-preset-card {
+    text-align: left;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .wh-preset-card:hover { border-color: var(--accent); background: rgba(99,102,241,0.06); }
+  .wh-preset-card.wh-preset-active {
+    border-color: var(--accent);
+    background: rgba(99,102,241,0.12);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+  }
+  .wh-preset-card .pc-top { display:flex; align-items:center; gap:8px; font-weight:800; font-size:13.5px; }
+  .wh-preset-card .pc-top i { width:26px; height:26px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; background:rgba(99,102,241,0.1); color:var(--accent); font-size:12px; }
+  .wh-preset-card .pc-hint { font-size:11.5px; color:var(--text-tertiary); margin-top:5px; }
+  .wh-preset-card .pc-mode { font-size:11px; font-weight:700; color:var(--text-secondary); margin-top:6px; }
+  .wh-impact { border-radius:12px; padding:12px 14px; font-size:12.5px; line-height:1.55; margin-bottom:14px; }
+  .wh-impact.warn { background:rgba(245,158,11,0.09); border:1px solid rgba(245,158,11,0.35); color:var(--text-primary); }
+  .wh-impact.info { background:rgba(99,102,241,0.07); border:1px solid rgba(99,102,241,0.25); color:var(--text-primary); }
+  .wh-impact .vals { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0; }
+  .wh-impact .vals span { background:var(--bg-primary); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-size:11.5px; font-weight:700; }
+  .wh-impact label { display:flex; gap:8px; align-items:flex-start; cursor:pointer; font-weight:700; margin-top:6px; }
+  .wh-vtag { display:inline-flex; align-items:center; font-size:10px; color:var(--text-tertiary); margin-right:2px; }
+  .wh-chip-row { display:flex; flex-wrap:wrap; gap:6px; }
+  .wh-chip { border:1px solid var(--border); background:var(--bg-primary); color:var(--text-secondary); font-size:12px; font-weight:700; padding:6px 11px; border-radius:99px; cursor:pointer; }
+  .wh-chip.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+  /* Inventarizatsiya */
+  .wh-cnt-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:16px 18px; border-bottom:1px solid var(--border); }
+  .wh-cnt-head h3 { margin:0; font-size:16px; font-weight:800; color:var(--text-primary); display:flex; align-items:center; gap:8px; }
+  .wh-cnt-sum { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:10px; padding:14px 18px; border-bottom:1px solid var(--border); }
+  .wh-cnt-sum > div { background:var(--bg-secondary); border:1px solid var(--border); border-radius:10px; padding:10px 12px; }
+  .wh-cnt-sum .k { font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; color:var(--text-tertiary); }
+  .wh-cnt-sum .v { font-size:20px; font-weight:800; margin-top:3px; color:var(--text-primary); }
+  .wh-cnt-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--border); }
+  .wh-cnt-input { width:96px; height:34px; text-align:center; font-weight:800; font-size:14px; border-radius:8px; border:1.5px solid var(--border); background:var(--bg-primary); color:var(--text-primary); }
+  .wh-cnt-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(99,102,241,.15); }
+  .wh-cnt-input.diff-minus { border-color:#ef4444; }
+  .wh-cnt-input.diff-plus { border-color:#10b981; }
+  .wh-diff { font-weight:800; }
+  .wh-diff.minus { color:#ef4444; } .wh-diff.plus { color:#10b981; } .wh-diff.zero { color:var(--text-tertiary); }
+  .wh-status { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; }
+  .wh-status.draft { background:rgba(245,158,11,0.13); color:#b45309; }
+  .wh-status.applied { background:rgba(16,185,129,0.13); color:#059669; }
+  @media (max-width: 760px) { .wh-cnt-sum { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+
+  /* Table styling */
+  .wh-table-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.03);
+  }
+
+  .wh-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .wh-table th {
+    background: var(--bg-secondary);
+    padding: 14px 18px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .color-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 0 2px rgba(0,0,0,0.1);
+  }
+
+  .step-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+  }
+  .step-btn:hover {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Modal Backdrop blur */
+  .modal-overlay {
+    backdrop-filter: blur(8px);
+    background: rgba(0,0,0,0.4);
+  }
+  .modal-box {
+    border-radius: 18px;
+    box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+  }
+
+  /* Rang/ombor taklif ro'yxati (autocomplete) — Sdelka sahifasidagi uslubga mos */
+  .wh-suggest-dropdown {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+    background: var(--surface-card, var(--bg-primary));
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    z-index: 1000;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  [data-theme="dark"] .wh-suggest-dropdown {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+  .wh-suggest-option {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .wh-suggest-option:hover {
+    background: var(--brand-soft, rgba(99,102,241,0.08));
+    color: var(--accent);
+  }
+  [data-theme="dark"] .wh-suggest-option:hover {
+    background: rgba(99, 102, 241, 0.15);
+    color: #818cf8;
+  }
+  .wh-suggest-empty {
+    padding: 10px 12px; font-size: 12.5px; color: var(--text-tertiary); text-align: center;
+  }
+
+  /* Harakatlar tarixi — filtr paneli */
+  .wh-log-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    align-items: end;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+  }
+  .wh-log-filters .form-label { font-size: 11px; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 4px; display:block; }
+  .wh-log-filters .form-control { font-size: 12.5px; padding: 7px 10px; }
+  .wh-log-footer {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 18px; border-top: 1px solid var(--border);
+    font-size: 12.5px; color: var(--text-secondary);
+  }
+  .wh-action-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 84px; height: 26px; padding: 0 10px;
+    border-radius: 8px; font-size: 11px; font-weight: 800; white-space: nowrap;
+  }
+  .wh-deal-link {
+    color: var(--accent); font-weight: 800; text-decoration: none; font-size: 12px;
+    padding: 1px 6px; border-radius: 6px; background: rgba(99,102,241,0.1);
+  }
+  .wh-deal-link:hover { text-decoration: underline; }
+  .wh-price-input {
+    width: 120px; text-align: right; font-weight: 700; font-size: 12.5px; padding: 4px 8px; border-radius: 8px;
+  }
+  /* ═══ Ombor — sodda ko'rinish (whv-*) ═══ */
+  .whv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px;}
+  .whv-head h1{font-size:22px;font-weight:800;margin:0;display:flex;align-items:center;gap:10px;color:var(--text-primary);}
+  .whv-head h1 i{color:var(--accent);font-size:19px;}
+  .whv-head p{font-size:13px;color:var(--text-tertiary);margin:4px 0 0;max-width:620px;line-height:1.5;}
+  .whv-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .whv-actions .btn{border-radius:10px;font-weight:700;height:38px;}
+  .whv-more{position:relative;}
+  .whv-menu{position:absolute;z-index:60;min-width:270px;padding:6px;border-radius:12px;background:var(--bg-primary);border:1px solid var(--border);box-shadow:0 12px 32px rgba(15,23,42,.14);}
+  .whv-menu[hidden]{display:none;}
+  .whv-actions [hidden]{display:none !important;}
+  #whvMoreMenu{right:0;top:calc(100% + 6px);}
+  .whv-menu button{display:flex;align-items:flex-start;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--text-primary);text-align:left;cursor:pointer;font-size:13px;}
+  .whv-menu button:hover,.whv-menu button:focus-visible{background:var(--bg-secondary);outline:none;}
+  .whv-menu button > i{width:16px;margin-top:2px;color:var(--text-tertiary);text-align:center;}
+  .whv-menu button span{display:flex;flex-direction:column;}
+  .whv-menu button b{font-weight:700;}
+  .whv-menu button small{font-size:11.5px;color:var(--text-tertiary);margin-top:1px;}
+  .whv-menu button.danger,.whv-menu button.danger > i{color:#DC2626;}
+  .whv-menu hr{border:0;border-top:1px solid var(--border);margin:4px 2px;}
+  .whv-row-menu{position:fixed;min-width:200px;}
+  .whv-row-menu button{align-items:center;padding:8px 10px;}
+
+  .whv-banner{display:flex;align-items:center;gap:14px;background:var(--brand-soft,rgba(99,102,241,.08));border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:14px;padding:14px 18px;margin-bottom:16px;}
+  .whv-banner.hidden{display:none;}
+  .whv-banner > i{font-size:20px;color:var(--accent);}
+  .whv-banner b{display:block;font-size:14px;color:var(--text-primary);}
+  .whv-banner span{font-size:12.5px;color:var(--text-secondary);}
+
+  .whv-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+  .whv-tiles.n3{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .whv-tile{padding:14px 16px;border-radius:14px;background:var(--bg-primary);border:1px solid var(--border);min-width:0;text-align:left;font:inherit;color:inherit;}
+  button.whv-tile{cursor:pointer;}
+  button.whv-tile:hover{border-color:color-mix(in srgb,var(--c) 45%,var(--border));}
+  .whv-tile-l{font-size:12px;font-weight:600;color:var(--text-secondary);display:flex;align-items:center;gap:7px;}
+  .whv-tile-l i{color:var(--c);font-size:12px;width:14px;text-align:center;}
+  .whv-tile-v{font-size:22px;font-weight:800;color:var(--text-primary);margin-top:4px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .whv-tile-v small{font-size:13px;font-weight:700;color:var(--text-tertiary);margin-left:3px;}
+  .whv-tile.warn .whv-tile-v{color:#B45309;}
+  .whv-tile.bad .whv-tile-v{color:#DC2626;}
+  [data-theme="dark"] .whv-tile.warn .whv-tile-v{color:#FBBF24;}
+  [data-theme="dark"] .whv-tile.bad .whv-tile-v{color:#F87171;}
+  .whv-tile-s{font-size:12px;color:var(--text-tertiary);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .whv-tile-s a{color:#B45309;font-weight:700;cursor:pointer;text-decoration:none;}
+  [data-theme="dark"] .whv-tile-s a{color:#FBBF24;}
+
+  .whv-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+  .whv-tabs{display:inline-flex;gap:2px;padding:3px;border-radius:11px;background:var(--bg-secondary);border:1px solid var(--border);}
+  .whv-tabs .wh-pill-tab{border:0;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;box-shadow:none;}
+  .whv-tabs .wh-pill-tab.active{background:var(--bg-primary);color:var(--text-primary);box-shadow:0 1px 3px rgba(15,23,42,.1);}
+  .whv-tabs .wh-pill-tab:not(.active):hover{background:transparent;color:var(--text-primary);box-shadow:none;}
+  .whv-bar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .whv-filters{display:flex;gap:4px;align-items:center;}
+  .whv-f{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 11px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .whv-f:hover{background:var(--bg-secondary);}
+  .whv-f .dot{width:7px;height:7px;border-radius:50%;background:var(--c);}
+  .whv-f .n{font-size:11.5px;color:var(--text-tertiary);font-weight:700;}
+  .whv-f.on{background:var(--brand-soft,rgba(99,102,241,.1));color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent);}
+  .whv-f.on .n{color:var(--accent);}
+  .whv-search{position:relative;}
+  .whv-search i{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--text-tertiary);}
+  .whv-search input{height:34px;width:220px;border-radius:9px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-primary);padding:0 10px 0 31px;font-size:13px;}
+
+  .whv-card{background:var(--bg-primary);border:1px solid var(--border);border-radius:14px;overflow:hidden;}
+  /* Ombor ko'p bo'lsa jadval torroq ekranda yonga suriladi */
+  .whv-scroll{overflow-x:auto;}
+  .whv-tbl td.c-name{min-width:190px;}
+  .whv-tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+  .whv-tbl th{padding:10px 14px;font-size:11.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--text-tertiary);background:var(--bg-secondary);border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;}
+  .whv-tbl th .q{display:inline-flex;width:14px;height:14px;border-radius:50%;align-items:center;justify-content:center;font-size:9px;font-weight:800;background:var(--bg-primary);border:1px solid var(--border);color:var(--text-tertiary);margin-left:4px;cursor:help;vertical-align:1px;}
+  .whv-tbl td{padding:11px 14px;font-size:13px;color:var(--text-primary);border-bottom:1px solid var(--border);vertical-align:middle;}
+  .whv-tbl .n{text-align:right;white-space:nowrap;}
+  .whv-tbl tbody tr:last-child td{border-bottom:0;}
+  .whv-tbl tr.grp{cursor:pointer;}
+  .whv-tbl tbody tr:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent);}
+  .whv-tbl tr.var td{background:color-mix(in srgb,var(--bg-secondary) 45%,transparent);}
+  .whv-tbl tr.var[hidden]{display:none;}
+  .whv-z{color:var(--text-tertiary);}
+  .whv-free{font-weight:800;}
+  .whv-band{color:#B45309;font-weight:700;}
+  [data-theme="dark"] .whv-band{color:#FBBF24;}
+  .whv-name{display:flex;align-items:center;gap:10px;min-width:0;}
+  .whv-name .chev{width:12px;color:var(--text-tertiary);font-size:10px;transition:transform .15s;}
+  .whv-name .chev.open{transform:rotate(90deg);}
+  .whv-name .chev-sp{width:12px;flex:none;}
+  .whv-name b{font-weight:700;}
+  .whv-name small{display:block;font-size:11.5px;color:var(--text-tertiary);font-weight:500;margin-top:1px;}
+  .whv-var{display:flex;align-items:center;gap:8px;padding-left:22px;}
+  .whv-st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text-secondary);white-space:nowrap;}
+  .whv-st i{width:7px;height:7px;border-radius:50%;background:var(--c);}
+  .whv-st.low{color:#B45309;} .whv-st.out{color:#DC2626;}
+  [data-theme="dark"] .whv-st.low{color:#FBBF24;} [data-theme="dark"] .whv-st.out{color:#F87171;}
+  /* Bosiladigan qoldiq (tahrirlash ruxsati bilan) */
+  .whv-edit{border:0;background:transparent;font:inherit;color:inherit;padding:2px 6px;margin:-2px -6px;border-radius:6px;cursor:pointer;border-bottom:1px dashed transparent;}
+  .whv-edit:hover{background:var(--bg-secondary);border-bottom-color:var(--text-tertiary);}
+  .whv-edit.whv-z{color:var(--text-tertiary);}
+  .whv-acts{display:flex;justify-content:flex-end;gap:4px;white-space:nowrap;}
+  .whv-btn{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-primary);color:var(--text-secondary);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}
+  .whv-btn:hover{color:var(--accent);border-color:var(--accent);}
+  .whv-btn.icon{width:30px;padding:0;justify-content:center;}
+  .whv-state{padding:42px 16px !important;text-align:center;color:var(--text-tertiary);}
+  .whv-state b{display:block;font-size:15px;color:var(--text-primary);margin-bottom:6px;}
+  .whv-steps{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:16px 0 14px;}
+  .whv-steps div{max-width:200px;padding:10px 12px;border-radius:10px;background:var(--bg-secondary);font-size:12.5px;text-align:left;color:var(--text-secondary);}
+  .whv-steps div b{display:block;font-size:12.5px;margin:0 0 2px;}
+  .whv-legend{padding:10px 14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-tertiary);line-height:1.6;}
+  .whv-legend b{color:var(--text-secondary);font-weight:700;}
+  .whv-legend:empty{display:none;}
+
+  @media (max-width:1100px){
+    .whv-tiles,.whv-tiles.n3{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+  @media (max-width:760px){
+    .whv-head p{display:none;}
+    .whv-actions{width:100%;}
+    .whv-actions > .btn,.whv-actions > .whv-more{flex:1 1 calc(50% - 4px);}
+    .whv-actions .btn{width:100%;justify-content:center;}
+    .whv-tile{padding:11px 12px;}
+    .whv-tile-v{font-size:17px;white-space:normal;}
+    .whv-tile-v small{font-size:12px;}
+    .whv-tile-s{white-space:normal;line-height:1.35;}
+    .whv-bar,.whv-bar-right{width:100%;}
+    .whv-tabs{width:100%;overflow-x:auto;}
+    .whv-tabs .wh-pill-tab{flex:1;white-space:nowrap;}
+    .whv-filters{width:100%;overflow-x:auto;}
+    .whv-search{flex:1;}
+    .whv-search input{width:100%;}
+    /* Jadval — kartochkalar: nom va holat, ostida Omborda / Band / Sotish mumkin */
+    .whv-tbl thead{display:none;}
+    .whv-tbl,.whv-tbl tbody{display:block;}
+    .whv-tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;padding:12px 14px;border-bottom:1px solid var(--border);}
+    .whv-tbl tr[hidden]{display:none;}
+    .whv-tbl td{padding:0;border:0 !important;min-width:0;background:none !important;}
+    .whv-tbl td.c-name{grid-column:1 / 3;grid-row:1;min-width:0;}
+    .whv-tbl td.c-st{grid-column:3;grid-row:1;justify-self:end;}
+    .whv-tbl td.c-wh{display:none;}
+    .whv-tbl td.n{text-align:left;}
+    .whv-tbl td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;font-weight:600;color:var(--text-tertiary);margin-bottom:1px;}
+    .whv-tbl td.c-acts{grid-column:1 / -1;}
+    .whv-tbl td.c-acts .whv-acts{justify-content:flex-start;}
+    .whv-tbl td.whv-state{grid-column:1 / -1;}
+    .whv-var{padding-left:0;}
+    .whv-name .chev-sp{display:none;}
+  }
+</style>
+
+<main class="main-content">
+
+  <!-- Sarlavha: asosiy amallar ko'rinadi, kam ishlatiladiganlari "Yana" menyusida -->
+  <div class="whv-head">
+    <div>
+      <h1><i class="fas fa-warehouse"></i> Ombor</h1>
+      <p>Qaysi mahsulotdan qancha bor va qanchasini sotish mumkin. Sdelka "sotildi" bo'lganda tovar ombordan o'zi yechiladi.</p>
+    </div>
+    <div class="whv-actions">
+      <button data-perm="warehouse.fill" class="btn btn-primary" onclick="openFillModal()" title="Yangi kelgan tovarni omborga qo'shish">
+        <i class="fas fa-plus"></i> Kirim
+      </button>
+      <button data-perm="warehouse.transfer" class="btn btn-secondary" id="whvTransferBtn" onclick="openTransferModal()" title="Tovarni bir ombordan boshqasiga o'tkazish" hidden>
+        <i class="fas fa-right-left"></i> Ko'chirish
+      </button>
+      <button data-perm="warehouse.edit" class="btn btn-secondary" onclick="openWriteoffModal()" title="Brak, yo'qolgan yoki muddati o'tgan tovarni qoldiqdan ayirish">
+        <i class="fas fa-minus"></i> Hisobdan chiqarish
+      </button>
+      <div class="whv-more">
+        <button type="button" class="btn btn-secondary" id="whvMoreBtn" onclick="whvToggleMore(event)" aria-haspopup="true" aria-expanded="false">
+          Yana <i class="fas fa-chevron-down" style="font-size:10px;"></i>
+        </button>
+        <div class="whv-menu" id="whvMoreMenu" role="menu" hidden>
+          <button data-perm="warehouse.inventory" role="menuitem" onclick="whvCloseMenus(); switchTab('counts', document.getElementById('tabBtnCounts')); openNewCountModal()">
+            <i class="fas fa-clipboard-check"></i><span><b>Inventarizatsiya</b><small>Omborda sanab, hisob bilan solishtirish</small></span>
+          </button>
+          <button data-perm="warehouse.catalog" role="menuitem" onclick="whvCloseMenus(); openProductModal()">
+            <i class="fas fa-tags"></i><span><b>Mahsulotlar va narxlar</b><small>Katalog, tan narx</small></span>
+          </button>
+          <button data-perm="warehouse.edit" role="menuitem" onclick="whvCloseMenus(); openWarehouseAdminModal()">
+            <i class="fas fa-building"></i><span><b>Omborlar</b><small>Filial va skladlarni qo'shish, nomlash</small></span>
+          </button>
+<% if (user && user.role !== 'operator') { %>
+          <button role="menuitem" onclick="whvCloseMenus(); exportCsv('inventory')">
+            <i class="fas fa-file-arrow-down"></i><span><b>Qoldiqni yuklab olish</b><small>Excel ochadigan CSV fayl</small></span>
+          </button>
+<% } %>
+<% if (user && user.role === 'admin') { %>
+          <button role="menuitem" onclick="whvCloseMenus(); openWhCfgModal()">
+            <i class="fas fa-sliders"></i><span><b>Ombor sozlamalari</b><small>Rang/o'lcham, birlik, "kam qoldi" chegarasi</small></span>
+          </button>
+<% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hech qanday ombor sozlanmagan bo'lsa — onboarding taklifi -->
+  <div id="noWarehouseBanner" class="hidden whv-banner">
+    <i class="fas fa-building"></i>
+    <div style="flex:1">
+      <b>Hali birorta ombor qo'shilmagan</b>
+      <span>Tovar kiritishdan oldin kamida bitta ombor qo'shing, masalan "Asosiy sklad" yoki "Do'kon-1".</span>
+    </div>
+    <button data-perm="warehouse.edit" class="btn btn-primary" onclick="openWarehouseAdminModal()">
+      <i class="fas fa-plus"></i> Ombor qo'shish
+    </button>
+  </div>
+
+  <!-- Ko'rsatkichlar -->
+  <div class="whv-tiles" id="statsCards"></div>
+
+  <!-- Bo'limlar, holat filtri va qidiruv -->
+  <div class="whv-bar">
+    <div class="whv-tabs" role="tablist">
+      <button class="wh-pill-tab active" role="tab" onclick="switchTab('inventory', this)">Qoldiq</button>
+      <button class="wh-pill-tab" role="tab" id="tabBtnCounts" onclick="switchTab('counts', this)">
+        Inventarizatsiya <span id="countsBadge" class="wh-status draft" style="display:none; margin-left:4px;"></span>
+      </button>
+      <button class="wh-pill-tab" role="tab" onclick="switchTab('logs', this)">Harakatlar tarixi</button>
+    </div>
+    <div class="whv-bar-right">
+      <div id="inventoryFilterGroup" class="whv-filters"></div>
+      <div class="whv-search">
+        <i class="fas fa-search"></i>
+        <input type="search" id="whSearch" placeholder="Mahsulot nomi" oninput="filterInventoryList()" aria-label="Qidirish">
+      </div>
+    </div>
+  </div>
+
+  <!-- Qoldiq jadvali -->
+  <div id="tab-inventory">
+    <div class="whv-card">
+      <div class="whv-scroll">
+        <table class="whv-tbl">
+          <thead><tr></tr></thead>
+          <tbody id="inventoryBody">
+            <tr><td colspan="9" class="whv-state"><i class="fas fa-spinner fa-spin"></i> Yuklanmoqda…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="whv-legend" id="whvLegend"></div>
+    </div>
+  </div>
+  <div class="whv-menu whv-row-menu" id="whvRowMenu" role="menu" hidden></div>
+
+  <!-- Inventarizatsiya (sanoq) — src/services/stockCount.js -->
+  <div id="tab-counts" style="display:none">
+    <div class="wh-table-card" id="countsPanel">
+      <div style="padding:40px; text-align:center;"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- Logs Table Card -->
+  <div id="tab-logs" style="display:none">
+    <div class="wh-table-card">
+      <!-- Filtr paneli -->
+      <div class="wh-log-filters">
+        <div>
+          <label class="form-label" for="lf-warehouse">Ombor</label>
+          <select id="lf-warehouse" class="form-control"><option value="">Barchasi</option></select>
+        </div>
+        <div>
+          <label class="form-label" for="lf-product">Mahsulot</label>
+          <input type="text" id="lf-product" class="form-control" placeholder="Nomi bo'yicha qidirish" onkeydown="if(event.key==='Enter') applyLogFilters()">
+        </div>
+        <div>
+          <label class="form-label" for="lf-action">Amal turi</label>
+          <select id="lf-action" class="form-control">
+            <option value="">Barchasi</option>
+            <option value="fill">Kirim</option>
+            <option value="ship">Sotuv</option>
+            <option value="return">Qaytarish</option>
+            <option value="transfer">Ko'chirish</option>
+            <option value="writeoff">Hisobdan chiqarish</option>
+            <option value="inventory">Inventarizatsiya</option>
+            <option value="adjust">Tuzatish</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="lf-from">Sana (dan)</label>
+          <input type="date" id="lf-from" class="form-control">
+        </div>
+        <div>
+          <label class="form-label" for="lf-to">Sana (gacha)</label>
+          <input type="date" id="lf-to" class="form-control">
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="applyLogFilters()" style="font-weight:700;"><i class="fas fa-filter"></i> Qo'llash</button>
+          <button class="btn btn-ghost btn-sm" onclick="resetLogFilters()" style="font-weight:600;">Tozalash</button>
+<% if (user && user.role !== 'operator') { %>
+          <button class="btn btn-ghost btn-sm" onclick="exportCsv('logs')" style="font-weight:600;" title="Tanlangan filtr bo'yicha tarixni CSV faylga yuklab olish"><i class="fas fa-file-csv"></i> CSV</button>
+<% } %>
+        </div>
+      </div>
+      <table class="wh-table">
+        <thead>
+          <tr>
+            <th style="text-align:left;">Sana va Vaqt</th>
+            <th style="text-align:left;">Mahsulot<span data-wh-variant-th> va <span data-wh-variant-label>Rang</span></span></th>
+            <th style="text-align:center;">Ombor</th>
+            <th style="text-align:center;">Miqdor</th>
+            <th style="text-align:center;">Harakat</th>
+            <th style="text-align:left;">Izoh / Mas'ul</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody">
+          <tr><td colspan="6" style="text-align:center; padding:40px; color:var(--text-tertiary)"><div class="spinner"></div></td></tr>
+        </tbody>
+      </table>
+      <div class="wh-log-footer">
+        <span id="logsTotalText">Jami 0 ta yozuv</span>
+        <button class="btn btn-ghost btn-sm" id="logsMoreBtn" onclick="loadLogs(false)" style="font-weight:700; display:none;">
+          <i class="fas fa-angle-double-down"></i> Yana yuklash
+        </button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- AQLIY QUICK STOCK EDITOR MODAL -->
+<div class="modal-overlay hidden" id="quickStockModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2><i class="fas fa-edit" style="color:var(--accent); margin-right:8px"></i> Qoldiqni tuzatish</h2>
+      <button class="modal-close" onclick="closeQuickStockModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:16px; text-align:center;">
+        <div id="qs-product-title" style="font-size:15px; font-weight:800; color:var(--text-primary);">Mahsulot Nomi</div>
+        <div style="font-size:12px; color:var(--text-secondary); margin-top:4px; display:flex; align-items:center; justify-content:center; gap:8px;">
+          <span id="qs-color-badge" class="color-dot"></span>
+          <span id="qs-color-name"></span>
+          <span id="qs-warehouse-name" style="font-weight:700; color:var(--accent);">Ombor</span>
+        </div>
+      </div>
+
+      <!-- Quick Stepper Controls -->
+      <div style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:18px;">
+        <button class="step-btn" onclick="stepQuickStock(-10)">-10</button>
+        <button class="step-btn" onclick="stepQuickStock(-1)">-1</button>
+        <input type="number" id="qs-stock-input" class="form-control" style="width:100px; height:44px; text-align:center; font-size:20px; font-weight:800; color:var(--accent); border-radius:12px;" min="0">
+        <button class="step-btn" onclick="stepQuickStock(1)">+1</button>
+        <button class="step-btn" onclick="stepQuickStock(10)">+10</button>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Tahrirlash Izohi / Sababi</label>
+        <input type="text" id="qs-notes-input" class="form-control" style="font-size:12.5px;" placeholder="Masalan: Inventarizatsiya yoki zavoddan keldi...">
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:10px; margin-top:20px;">
+        <button class="btn btn-ghost" onclick="closeQuickStockModal()">Bekor qilish</button>
+        <button class="btn btn-primary" onclick="submitQuickStockEdit()" id="btnSaveQuickStock" style="font-weight:700;">
+          <i class="fas fa-save"></i> Saqlash
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OMBORNI BIZNESGA MOSLASH MODALI (sodda, bir bosishda) -->
+<div class="modal-overlay hidden" id="whCfgModal">
+  <div class="modal-box" style="max-width:540px">
+    <div class="modal-header">
+      <h2><i class="fas fa-sliders" style="color:var(--accent); margin-right:8px"></i> Omborni sozlash</h2>
+      <button class="modal-close" onclick="closeWhCfgModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px; color:var(--text-secondary); margin:0 0 14px; line-height:1.5;">
+        <b>Nima sotasiz?</b> Bittasini tanlang — ombor, sdelka formasi va sotuvda zaxira yechish
+        shu rejimda ishlaydi.
+      </p>
+      <div id="whCfgPresets" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px;"></div>
+      <div id="whCfgImpact"></div>
+
+      <details style="margin-bottom:14px; border-top:1px solid var(--border); padding-top:12px;">
+        <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--text-secondary);">
+          <i class="fas fa-gear" style="margin-right:6px;"></i>Qo'shimcha sozlash (ixtiyoriy)
+        </summary>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Variant nomi</label>
+            <input type="text" id="whcfg-variant-label" class="form-control" maxlength="24" placeholder="Rang / O'lcham / Model">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">O'lchov birligi</label>
+            <input type="text" id="whcfg-unit" class="form-control" list="whcfg-unit-list" maxlength="16" placeholder="dona">
+            <datalist id="whcfg-unit-list"></datalist>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">"Kam qolgan" chegarasi</label>
+            <input type="number" id="whcfg-low" class="form-control" min="0" max="100000" placeholder="2">
+          </div>
+          <div class="form-group" style="margin:0; display:flex; align-items:flex-end;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text-secondary);">
+              <input type="checkbox" id="whcfg-variant-enabled" style="width:16px; height:16px;" onchange="whCfgVariantToggle()">
+              Variant ishlatilsin (rang / o'lcham / model)
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn btn-ghost" onclick="closeWhCfgModal()">Bekor qilish</button>
+        <button class="btn btn-primary" id="whCfgSaveBtn" onclick="saveWhCfg()"><i class="fas fa-check"></i> Saqlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QUICK ADD VARIANT MODAL -->
+<div class="modal-overlay hidden" id="addVariantModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2><i class="fas fa-palette" style="color:var(--accent); margin-right:8px"></i> <span data-wh-variant-label>Rang</span> qo'shish</h2>
+      <button class="modal-close" onclick="closeAddVariantModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Mahsulot Nomi <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="av-product-name" class="form-control" readonly style="font-weight:700; background:var(--bg-secondary);">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Yangi <span data-wh-variant-label>Rang</span> nomi <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="av-color-name" class="form-control" placeholder="Masalan: Qora, Tillo, Qizil, Brak...">
+      </div>
+
+      <div id="av-stock-fields" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <!-- Har bir ombor uchun zaxira maydoni dinamik qo'shiladi -->
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:10px; margin-top:20px;">
+        <button class="btn btn-ghost" onclick="closeAddVariantModal()">Bekor qilish</button>
+        <button class="btn btn-primary" onclick="submitAddVariant()" id="btnSaveAddVariant" style="font-weight:700;">
+          <i class="fas fa-plus"></i> Variantni Qo'shish
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FILL MODAL -->
+<div class="modal-overlay hidden" id="fillModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2><i class="fas fa-plus-circle" style="color:#10B981; margin-right:8px"></i> Kirim — tovar qabul qilish</h2>
+      <button class="modal-close" onclick="closeFillModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Ombor <span style="color:var(--danger)">*</span></label>
+        <select id="fill-warehouse" class="form-control" onchange="onFillWarehouseChange(this)">
+          <option value="">— Omborni tanlang —</option>
+        </select>
+        <input type="text" id="fill-warehouse-new" class="form-control hidden" style="margin-top:8px;" placeholder="Yangi ombor / filial nomi (masalan: Namangan ombori)">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mahsulot nomi <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="fill-product" class="form-control" autocomplete="off" list="product-datalist"
+          placeholder="Mahsulot nomini yozing yoki ro'yxatdan tanlang" oninput="refreshFillColorSuggestions()">
+      </div>
+      <datalist id="product-datalist"></datalist>
+      <div class="form-group" style="position:relative;" data-wh-variant-block>
+        <label class="form-label"><span data-wh-variant-label>Rang</span> <span id="fill-stock-badge" style="font-weight:700; margin-left:4px;"></span></label>
+        <input type="text" id="fill-color" class="form-control" autocomplete="off" placeholder="Ixtiyoriy"
+          oninput="refreshFillColorSuggestions()"
+          onfocus="refreshFillColorSuggestions(); document.getElementById('fillColorDropdown').classList.remove('hidden')"
+          onblur="setTimeout(() => document.getElementById('fillColorDropdown')?.classList.add('hidden'), 200)">
+        <div id="fillColorDropdown" class="wh-suggest-dropdown hidden"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Miqdor (<span data-wh-unit-label>dona</span>) <span style="color:var(--danger)">*</span></label>
+        <input type="number" id="fill-qty" class="form-control" min="1" placeholder="Masalan: 10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Izoh</label>
+        <input type="text" id="fill-notes" class="form-control" placeholder="Masalan: Zavoddan yangi partiya keldi">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+        <button class="btn btn-ghost" onclick="closeFillModal()">Bekor qilish</button>
+        <button class="btn btn-primary" onclick="submitFill()" id="btnSubmitFill">Kirim qilish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSFER MODAL -->
+<div class="modal-overlay hidden" id="transferModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2><i class="fas fa-exchange-alt" style="color:var(--accent); margin-right:8px"></i> Omborlararo Ko'chirish</h2>
+      <button class="modal-close" onclick="closeTransferModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+        <div class="form-group">
+          <label class="form-label">Qayerdan <span style="color:var(--danger)">*</span></label>
+          <select id="tr-from" class="form-control" onchange="onTransferFromChange()"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Qayerga <span style="color:var(--danger)">*</span></label>
+          <select id="tr-to" class="form-control" onchange="refreshTransferColorSuggestions()"></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mahsulot nomi <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="tr-product" class="form-control" autocomplete="off" list="product-datalist"
+          placeholder="Mahsulot nomini yozing yoki ro'yxatdan tanlang" oninput="refreshTransferColorSuggestions()">
+      </div>
+      <div class="form-group" style="position:relative;" data-wh-variant-block>
+        <label class="form-label"><span data-wh-variant-label>Rang</span> <span id="tr-stock-badge" style="font-weight:700; margin-left:4px;"></span></label>
+        <input type="text" id="tr-color" class="form-control" autocomplete="off" placeholder="Ixtiyoriy"
+          oninput="refreshTransferColorSuggestions()"
+          onfocus="refreshTransferColorSuggestions(); document.getElementById('transferColorDropdown').classList.remove('hidden')"
+          onblur="setTimeout(() => document.getElementById('transferColorDropdown')?.classList.add('hidden'), 200)">
+        <div id="transferColorDropdown" class="wh-suggest-dropdown hidden"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Miqdor (<span data-wh-unit-label>dona</span>) <span style="color:var(--danger)">*</span></label>
+        <input type="number" id="tr-qty" class="form-control" min="1" placeholder="Masalan: 5">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Izoh</label>
+        <input type="text" id="tr-notes" class="form-control" placeholder="Masalan: Kuryer orqali yuborildi">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+        <button class="btn btn-ghost" onclick="closeTransferModal()">Bekor qilish</button>
+        <button class="btn btn-primary" onclick="submitTransfer()" id="btnSubmitTransfer">Ko'chirish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PRODUCT CATALOG MODAL -->
+<div class="modal-overlay hidden" id="productModal">
+  <div class="modal-box" style="max-width:540px">
+    <div class="modal-header">
+      <h2><i class="fas fa-tags" style="color:var(--accent); margin-right:8px"></i> Mahsulot Turlari Katalogi</h2>
+      <button class="modal-close" onclick="closeProductModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div data-perm="warehouse.catalog" style="display:flex; gap:8px; margin-bottom:16px;">
+        <input type="text" id="newCatName" class="form-control" placeholder="Yangi mahsulot turi nomi (masalan: Bo'yin massajor)..." onkeydown="if(event.key==='Enter') addProductCategory()">
+        <button class="btn btn-primary" onclick="addProductCategory()" style="flex-shrink:0; font-weight:700;">Qo'shish</button>
+      </div>
+      <p style="font-size:12px; color:var(--text-tertiary); margin:0 0 10px;">Tan narx (so'm) — qatordagi maydonga yozing, Enter yoki boshqa joyga bosganda saqlanadi.</p>
+
+      <div style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:12px; padding:8px;" id="productCatalogList">
+        <!-- Catalog List -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HISOBDAN CHIQARISH -->
+<div class="modal-overlay hidden" id="writeoffModal">
+  <div class="modal-box" style="max-width:460px">
+    <div class="modal-header">
+      <h2><i class="fas fa-trash-arrow-up" style="color:#ef4444; margin-right:8px"></i> Hisobdan chiqarish</h2>
+      <button class="modal-close" onclick="closeWriteoffModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Ombor <span style="color:var(--danger)">*</span></label>
+        <select id="wo-warehouse" class="form-control" onchange="refreshWriteoffStock()"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mahsulot <span style="color:var(--danger)">*</span></label>
+        <input type="text" id="wo-product" class="form-control" list="product-datalist" autocomplete="off" placeholder="Mahsulot nomi" oninput="refreshWriteoffStock()">
+      </div>
+      <div class="form-group" data-wh-variant-block>
+        <label class="form-label" data-wh-variant-label>Rang</label>
+        <select id="wo-color" class="form-control" onchange="refreshWriteoffStock()"><option value="">—</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Miqdor (<span data-wh-unit-label>dona</span>) <span style="color:var(--danger)">*</span> <span id="wo-stock" style="font-weight:700; margin-left:6px;"></span></label>
+        <input type="number" id="wo-qty" class="form-control" min="1" step="1" placeholder="Masalan: 2">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Sabab</label>
+        <div class="wh-chip-row" id="wo-reasons">
+          <button type="button" class="wh-chip on" data-reason="Brak">Brak</button>
+          <button type="button" class="wh-chip" data-reason="Yo'qolgan">Yo'qolgan</button>
+          <button type="button" class="wh-chip" data-reason="Muddati o'tgan">Muddati o'tgan</button>
+          <button type="button" class="wh-chip" data-reason="Shikastlangan">Shikastlangan</button>
+          <button type="button" class="wh-chip" data-reason="O'z ehtiyoji">O'z ehtiyoji</button>
+          <button type="button" class="wh-chip" data-reason="Boshqa">Boshqa</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Izoh</label>
+        <input type="text" id="wo-notes" class="form-control" maxlength="300" placeholder="Masalan: tashishda singan">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn btn-ghost" onclick="closeWriteoffModal()">Bekor qilish</button>
+        <button class="btn btn-primary" id="btnSubmitWriteoff" onclick="submitWriteoff()" style="background:#ef4444; border-color:#ef4444;"><i class="fas fa-check"></i> Hisobdan chiqarish</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- YANGI INVENTARIZATSIYA -->
+<div class="modal-overlay hidden" id="newCountModal">
+  <div class="modal-box" style="max-width:440px">
+    <div class="modal-header">
+      <h2><i class="fas fa-clipboard-check" style="color:var(--accent); margin-right:8px"></i> Yangi inventarizatsiya</h2>
+      <button class="modal-close" onclick="closeNewCountModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:var(--text-secondary); margin:0 0 14px; line-height:1.55;">
+        Ombordagi har bir tovar ro'yxatga "hisobda" soni bilan tushadi. Siz sanagan sonni yozasiz —
+        tizim kamomad va ortiqchani o'zi hisoblaydi. <b>Qo'llash</b>ni bosmaguncha zaxira o'zgarmaydi;
+        sanoqni bir necha bosqichda davom ettirish mumkin.
+      </p>
+      <div class="form-group">
+        <label class="form-label">Qaysi ombor sanaladi? <span style="color:var(--danger)">*</span></label>
+        <select id="nc-warehouse" class="form-control"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Izoh</label>
+        <input type="text" id="nc-notes" class="form-control" maxlength="500" placeholder="Masalan: oy oxiri sanog'i">
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
+        <button class="btn btn-ghost" onclick="closeNewCountModal()">Bekor qilish</button>
+        <button class="btn btn-primary" id="btnCreateCount" onclick="createCount()"><i class="fas fa-play"></i> Boshlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OMBORLARNI BOSHQARISH MODAL -->
+<div class="modal-overlay hidden" id="warehouseAdminModal">
+  <div class="modal-box" style="max-width:540px">
+    <div class="modal-header">
+      <h2><i class="fas fa-building" style="color:var(--accent); margin-right:8px"></i> Omborlar / Filiallar</h2>
+      <button class="modal-close" onclick="closeWarehouseAdminModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12.5px; color:var(--text-tertiary); margin:0 0 14px;">Bu yerda o'z omborlaringizni (do'kon, sklad, filial) o'zingiz nomlab qo'shasiz — nechta bo'lishi va nima deb atalishi to'liq sizga bog'liq.</p>
+      <div data-perm="warehouse.edit" style="display:flex; gap:8px; margin-bottom:16px;">
+        <input type="text" id="newWarehouseName" class="form-control" placeholder="Yangi ombor nomi (masalan: Asosiy sklad)..." onkeydown="if(event.key==='Enter') addWarehouseAdmin()">
+        <button class="btn btn-primary" onclick="addWarehouseAdmin()" style="flex-shrink:0; font-weight:700;">Qo'shish</button>
+      </div>
+
+      <div style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:12px; padding:8px;" id="warehouseAdminList">
+        <!-- Omborlar ro'yxati -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let _inventoryData = [];
+  let _warehouses = [];
+  let _productCatalog = [];
+  let _stockFilter = 'all';
+  let _canCost = false;        // tannarx ko'rinadimi (warehouse.catalog)
+  let _openCounts = 0;         // ochiq (qoralama) inventarizatsiyalar
+
+  // Harakatlar tarixi — sahifalab yuklanadi (/api/warehouse/logs). Eski server
+  // shakli (oddiy massiv) ham qabul qilinadi.
+  const _logsState = { items: [], page: 0, pages: 1, total: 0, limit: 50, loading: false };
+
+  // Ruxsat tekshiruvi — sidebar'dagi global seloCan (yo'q bo'lsa hamma narsa ruxsat)
+  const _can = (key) => (typeof window.seloCan === 'function' ? window.seloCan(key) : true);
+
+  // Band (rezerv) — hali ombordan yechilmagan ochiq sdelkalar. Server bermasa 0.
+  const _reservedOf = (o) => Math.max(0, Number(o && o.reservedTotal) || 0);
+  const _freeOf = (o) => Math.max(0, (Number(o && o.total) || 0) - _reservedOf(o));
+
+  // Tarixdagi amal turlari — yorliq va rang faqat action bo'yicha
+  const LOG_ACTIONS = {
+    fill:     { label: 'Kirim',      color: '#10B981', bg: 'rgba(16,185,129,0.12)' },
+    writeoff: { label: 'Hisobdan chiqarish', color: '#DC2626', bg: 'rgba(239,68,68,0.12)' },
+    inventory:{ label: 'Inventarizatsiya',   color: '#0891B2', bg: 'rgba(8,145,178,0.12)' },
+    ship:     { label: 'Sotuv',      color: '#2563EB', bg: 'rgba(37,99,235,0.12)' },
+    return:   { label: 'Qaytarish',  color: '#7C3AED', bg: 'rgba(124,58,237,0.12)' },
+    transfer: { label: "Ko'chirish", color: '#EA580C', bg: 'rgba(234,88,12,0.12)' },
+    adjust:   { label: 'Tuzatish',   color: '#6B7280', bg: 'rgba(107,114,128,0.14)' }
+  };
+
+  function _fmtSum(n) {
+    const v = Math.round(Number(n) || 0);
+    return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  // Ombor ko'rinishi sozlamasi — biznesga qarab moslashadi. Yuklanmaguncha
+  // yoki xato bo'lsa, standart (Rang / dona / ≤2) bilan hozirgidek ishlaydi.
+  let _whCfg = { variantEnabled: true, variantLabel: 'Rang', variantKind: 'color', unit: 'dona', lowStockThreshold: 2 };
+  let _whSummary = null;  // omborda bor variant qiymatlari (sozlash oynasi uchun)
+  let _whPresets = {};   // biznes turi shablonlari (serverdan)
+  let _whUnits = [];      // tavsiya birliklar
+  const _whLow = () => (Number(_whCfg.lowStockThreshold) >= 0 ? Number(_whCfg.lowStockThreshold) : 2);
+
+  async function loadWarehouseConfig() {
+    try {
+      const d = await apiFetch('/api/settings/warehouse-config');
+      if (d && d.config) _whCfg = Object.assign(_whCfg, d.config);
+      if (d && d.presets) _whPresets = d.presets;
+      if (d && d.units) _whUnits = d.units;
+    } catch (e) { /* standart bilan davom etamiz */ }
+    applyWarehouseConfigUI();
+  }
+
+  // Statik yorliqlarni sozlamaga moslaydi (JS chizadigan joylar _whCfg'ni
+  // to'g'ridan-to'g'ri o'qiydi). Variant o'chirilgan bo'lsa — rang/variant
+  // maydonlari va tugmalari butunlay yashiriladi.
+  function applyWarehouseConfigUI() {
+    const vlab = _whCfg.variantLabel || 'Rang';
+    const unit = _whCfg.unit || 'dona';
+    const low = _whLow();
+    const on = _whCfg.variantEnabled !== false;
+    const setText = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+
+    // Variant (rang/o'lcham/model) yorliqlari
+    document.querySelectorAll('[data-wh-variant-label]').forEach(el => { el.textContent = vlab; });
+    // "N ta"/birlik yorliqlari
+    document.querySelectorAll('[data-wh-unit-label]').forEach(el => { el.textContent = unit; });
+    // "Kam qolganlar (≤N)" yozuvlari
+    document.querySelectorAll('[data-wh-low-label]').forEach(el => { el.textContent = '≤' + low; });
+
+    // Variant o'chirilgan bo'lsa — rang/variant bilan bog'liq bloklarni yashirish
+    document.querySelectorAll('[data-wh-variant-block]').forEach(el => { el.style.display = on ? '' : 'none'; });
+    document.querySelectorAll('[data-wh-variant-th]').forEach(el => { el.style.display = on ? '' : 'none'; });
+
+    // Qidiruv maydoni izohini ham moslash
+    const search = document.getElementById('whSearch');
+    if (search) search.placeholder = on
+      ? 'Mahsulot yoki ' + vlab.toLowerCase()
+      : 'Mahsulot nomi';
+
+    // Sozlama kelgach — jadval sarlavhasi, statistika va ro'yxatni HAR DOIM
+    // qayta chizamiz (ombor bo'sh bo'lsa ham), shunda "Rang→O'lcham", chegara
+    // va boshqa yorliqlar darhol va izchil yangilanadi.
+    if (typeof renderTableHeader === 'function') renderTableHeader();
+    if (typeof renderStats === 'function') renderStats();
+    if (typeof renderInventory === 'function') renderInventory();
+  }
+
+  // ── OMBORNI BIZNESGA MOSLASH (sodda modal, ombor sahifasidan) ──
+  function openWhCfgModal() {
+    // Preset kartalari
+    const wrap = document.getElementById('whCfgPresets');
+    if (wrap) {
+      wrap.innerHTML = Object.keys(_whPresets).map(k => {
+        const p = _whPresets[k];
+        const active = _whCfg.preset === k ? ' wh-preset-active' : '';
+        return `<button type="button" class="wh-preset-card${active}" data-wh-preset="${_esc(k)}" onclick="whCfgPickPreset(${_jsArg(k)})">
+          <div class="pc-top"><i class="fas ${_esc(p.icon || 'fa-box')}"></i>${_esc(p.label)}</div>
+          ${p.hint ? `<div class="pc-hint">${_esc(p.hint)}</div>` : ''}
+          <div class="pc-mode">${p.variantEnabled === false ? 'Variantsiz' : ('Variant: ' + _esc(p.variantLabel))} · ${_esc(p.unit)}</div>
+        </button>`;
+      }).join('') || '<div style="color:var(--text-tertiary); font-size:12.5px;">Shablon yo\'q</div>';
+    }
+    // Birliklar taklifi
+    const dl = document.getElementById('whcfg-unit-list');
+    if (dl) dl.innerHTML = _whUnits.map(u => `<option value="${_esc(u)}"></option>`).join('');
+    // Joriy qiymatlar
+    document.getElementById('whcfg-variant-label').value = _whCfg.variantLabel || 'Rang';
+    document.getElementById('whcfg-unit').value = _whCfg.unit || 'dona';
+    document.getElementById('whcfg-low').value = (_whCfg.lowStockThreshold != null ? _whCfg.lowStockThreshold : 2);
+    document.getElementById('whcfg-variant-enabled').checked = _whCfg.variantEnabled !== false;
+    whCfgVariantToggle();
+    document.getElementById('whCfgModal').removeAttribute('data-picked');
+    document.getElementById('whCfgImpact').innerHTML = '';
+    document.getElementById('whCfgModal').classList.remove('hidden');
+    // Omborda bugun qaysi variant qiymatlari bor — rejim almashtirishning ta'siri shundan
+    apiFetch('/api/warehouse/variant-summary').then(d => { _whSummary = d; renderWhCfgImpact(); }).catch(() => {});
+  }
+
+  // Tanlangan rejim nimani o'zgartiradi — saqlashdan OLDIN ko'rsatiladi
+  function renderWhCfgImpact() {
+    const box = document.getElementById('whCfgImpact');
+    if (!box) return;
+    const on = document.getElementById('whcfg-variant-enabled').checked;
+    const label = document.getElementById('whcfg-variant-label').value.trim() || 'Variant';
+    const sum = _whSummary;
+    if (!sum || !sum.rowCount) { box.innerHTML = ''; return; }
+    const vals = sum.values.slice(0, 12).map(v => `<span>${_esc(v.value)} · ${v.products}</span>`).join('') + (sum.values.length > 12 ? `<span>+${sum.values.length - 12}</span>` : '');
+    if (!on) {
+      box.innerHTML = `<div class="wh-impact warn"><b><i class="fas fa-triangle-exclamation" style="color:#d97706"></i> ${sum.productCount} ta mahsulotda variantlar bor:</b>
+        <div class="vals">${vals}</div>
+        Variantsiz rejimda har mahsulotning har ombordagi qoldig'i <b>bitta songa yig'iladi</b> (jami o'zgarmaydi), formalarda variant maydoni yo'qoladi.
+        <label><input type="checkbox" id="whcfg-merge" checked disabled> Variantlarni birlashtirish (majburiy)</label></div>`;
+    } else if (_whCfg.variantEnabled !== false && label.toLowerCase() !== String(_whCfg.variantLabel || '').toLowerCase()) {
+      box.innerHTML = `<div class="wh-impact info"><b>Omborda eski qiymatlar bor:</b>
+        <div class="vals">${vals}</div>
+        Ular endi «${_esc(label)}» deb ko'rinadi. Agar bular eski rejimdan qolgan bo'lsa, birlashtirib tozalang — har mahsulot bitta qoldiq bo'ladi, keyin yangi ${_esc(label.toLowerCase())}larni qo'shasiz.
+        <label><input type="checkbox" id="whcfg-merge"> Eski qiymatlarni birlashtirib tozalash</label></div>`;
+    } else {
+      box.innerHTML = '';
+    }
+  }
+  function closeWhCfgModal() { document.getElementById('whCfgModal').classList.add('hidden'); }
+
+  // Preset tanlansa — qo'shimcha maydonlarni shu shablonga qo'yamiz va belgilaymiz.
+  function whCfgPickPreset(key) {
+    const p = _whPresets[key];
+    if (!p) return;
+    document.getElementById('whcfg-variant-enabled').checked = p.variantEnabled !== false;
+    document.getElementById('whcfg-variant-label').value = p.variantLabel || 'Rang';
+    document.getElementById('whcfg-unit').value = p.unit || 'dona';
+    whCfgVariantToggle();
+    document.querySelectorAll('[data-wh-preset]').forEach(el =>
+      el.classList.toggle('wh-preset-active', el.getAttribute('data-wh-preset') === key));
+    document.getElementById('whCfgModal').setAttribute('data-picked', key);
+    renderWhCfgImpact();
+  }
+
+  function whCfgVariantToggle() {
+    const on = document.getElementById('whcfg-variant-enabled').checked;
+    const inp = document.getElementById('whcfg-variant-label');
+    if (inp) { inp.disabled = !on; inp.style.opacity = on ? '1' : '0.4'; }
+    renderWhCfgImpact();
+  }
+
+  async function saveWhCfg() {
+    const btn = document.getElementById('whCfgSaveBtn');
+    const picked = document.getElementById('whCfgModal').getAttribute('data-picked') || _whCfg.preset || undefined;
+    const label = document.getElementById('whcfg-variant-label').value.trim() || 'Rang';
+    const pr = _whPresets[picked];
+    // Nom qo'lda o'zgartirilgan bo'lsa — preset emas, "o'z variantim"
+    const custom = pr && pr.variantEnabled !== false && label.toLowerCase() !== String(pr.variantLabel || '').toLowerCase();
+    const mergeEl = document.getElementById('whcfg-merge');
+    const body = {
+      preset: custom ? 'custom' : picked,
+      variantKind: custom ? 'custom' : (pr ? pr.kind : _whCfg.variantKind),
+      variantEnabled: document.getElementById('whcfg-variant-enabled').checked,
+      variantLabel: label,
+      unit: document.getElementById('whcfg-unit').value.trim() || 'dona',
+      lowStockThreshold: Number(document.getElementById('whcfg-low').value) || 0,
+      mergeVariants: !!(mergeEl && mergeEl.checked)
+    };
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+    try {
+      const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+      const r = await fetch('/api/settings/warehouse-config', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: JSON.stringify(body)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 409 && d.needMerge) { _whSummary = d.summary; renderWhCfgImpact(); _toast(d.message, 'warning'); return; }
+      if (!r.ok) throw new Error(r.status === 403 ? 'Faqat administrator sozlay oladi' : (d.message || 'Xato'));
+      if (d && d.config) _whCfg = Object.assign(_whCfg, d.config);
+      window.SELO_WH = _whCfg;
+      applyWarehouseConfigUI();  // sahifa darhol yangi ko'rinishga o'tadi
+      _toast(d.merged ? `Ombor sozlandi · ${d.merged} ta variant birlashtirildi` : 'Ombor sozlandi', 'success');
+      closeWhCfgModal();
+      if (d.merged) loadData();
+    } catch (e) {
+      _toast(e.message || 'Xato', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-check"></i> Saqlash';
+    }
+  }
+
+  let _activeQsData = null; // Quick Stock active item data
+
+  async function apiFetch(url, opts = {}) {
+    opts.headers = opts.headers || {};
+    const token = document.querySelector('meta[name="csrf-token"]')?.content ||
+                  document.cookie.split('; ').find(row => row.startsWith('XSRF-TOKEN='))?.split('=')[1] || '';
+    if (token && !opts.headers['X-CSRF-Token'] && !opts.headers['x-csrf-token']) {
+      opts.headers['X-CSRF-Token'] = decodeURIComponent(token);
+    }
+    const r = await fetch(url, opts);
+    if (!r.ok) {
+      let msg = 'Xatolik';
+      try { const j = await r.json(); msg = j.message || msg; } catch(e) { msg = await r.text(); }
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+
+  function _toast(msg, type) {
+    if (typeof showToast === 'function') { showToast(msg, type); return; }
+    const c = document.getElementById('toastContainer');
+    if (!c) { alert(msg); return; }
+    const t = document.createElement('div');
+    t.className = 'toast toast-' + (type || 'info');
+    t.innerHTML = '<span>' + _esc(msg) + '</span>';
+    t.style.cssText = 'margin-top:8px;padding:10px 16px;border-radius:8px;font-size:13px;color:#fff;background:' +
+      (type === 'error' ? '#FF3B30' : type === 'success' ? '#34C759' : '#007AFF');
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  function _esc(s) {
+    return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  // Inline handler argumenti uchun xavfsiz JS literal (onclick="fn(${_jsArg(x)})")
+  function _jsArg(v) {
+    return _esc(JSON.stringify(v == null ? '' : String(v)));
+  }
+
+  function _dateTime(d) {
+    if (!d) return '';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '';
+    const p2 = (n) => String(n).padStart(2, '0');
+    return p2(dt.getDate()) + '.' + p2(dt.getMonth() + 1) + '.' + dt.getFullYear() + ' ' + p2(dt.getHours()) + ':' + p2(dt.getMinutes());
+  }
+
+  function variantMarkHtml(v) {
+    if ((_whCfg.variantKind || 'custom') === 'color') return '<span class="color-dot" style="background-color:' + getColorHash(v) + '"></span>';
+    const ic = _whCfg.variantKind === 'size' ? 'fa-ruler' : _whCfg.variantKind === 'model' ? 'fa-microchip' : 'fa-tag';
+    return '<span class="wh-vtag"><i class="fas ' + ic + '"></i></span>';
+  }
+
+  function getColorHash(color) {
+    const c = String(color || '').toLowerCase().trim();
+    if (c.includes('brak') || c.includes('buzilgan')) return '#FF3B30';
+    if (c === 'qizil') return '#FF3B30';
+    if (c === 'ko\'k' || c === 'kok' || c === 'ko`k') return '#007AFF';
+    if (c === 'yashil') return '#34C759';
+    if (c === 'sariq') return '#FFCC00';
+    if (c === 'qora') return '#1C1C1E';
+    if (c === 'oq') return '#E5E5EA';
+    if (c === 'kulrang') return '#8E8E93';
+    if (c === 'tillo' || c === 'tilla') return '#D4AF37';
+    if (c === 'pushti') return '#FF2D55';
+    if (c === 'binafsha') return '#5856D6';
+    
+    let hash = 0;
+    for (let i = 0; i < c.length; i++) {
+      hash = c.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    const colors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#5856D6', '#AF52DE', '#FF2D55'];
+    return colors[Math.abs(hash) % colors.length];
+  }
+
+  // ── DATA LOADING ──
+  async function loadData() {
+    try {
+      const data = await apiFetch('/api/warehouse');
+      _inventoryData = data.inventory || [];
+      _warehouses = data.warehouses || [];
+      _canCost = !!data.canCost;
+      _openCounts = Number(data.openCounts) || 0;
+      if (data.config) { _whCfg = Object.assign(_whCfg, data.config); applyWarehouseConfigUI(); }
+      const cb = document.getElementById('countsBadge');
+      if (cb) { cb.style.display = _openCounts ? '' : 'none'; cb.textContent = _openCounts ? _openCounts + ' ochiq' : ''; }
+      renderWarehouseSelectOptions();
+      renderTableHeader();
+      renderInventory();
+      renderStats();
+      // Tarix: sahifalangan endpoint; ishlamasa — /api/warehouse qaytargan logs
+      loadLogs(true, Array.isArray(data.logs) ? data.logs : null);
+      updateProductSelect(); // datalistga ombordagi mahsulot nomlarini ham qo'shish
+      const banner = document.getElementById('noWarehouseBanner');
+      if (banner) banner.classList.toggle('hidden', _warehouses.length > 0);
+    } catch(e) {
+      _toast(e.message, 'error');
+    }
+  }
+
+  async function loadProducts() {
+    try {
+      const data = await apiFetch('/api/product-catalog');
+      _productCatalog = data || [];
+      updateProductSelect();
+      renderProductList();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  // Mahsulot nomlari endi erkin yoziladi — datalist faqat maslahat beradi.
+  // Ro'yxat: katalogdagi nomlar + omborda mavjud (zaxirasi bor) mahsulotlar.
+  function updateProductSelect() {
+    const names = new Set();
+    _productCatalog.forEach(p => { if (p && p.name) names.add(p.name); });
+    _inventoryData.forEach(it => { if (it && it.productName) names.add(it.productName); });
+    const dl = document.getElementById('product-datalist');
+    if (dl) dl.innerHTML = Array.from(names)
+      .sort((a, b) => a.localeCompare(b))
+      .map(n => '<option value="' + _esc(n) + '"></option>').join('');
+  }
+
+  // ── OMBOR (FILIAL) TANLASH — Fill/Transfer formalarida har doim haqiqiy ──
+  // ombor ro'yxatidan (backend'dan kelgan _warehouses) to'ldiriladi, shunda
+  // yangi filial paydo bo'lganda formalar avtomatik yangilanadi.
+  const NEW_WAREHOUSE_VALUE = '__new__';
+
+  function renderWarehouseSelectOptions() {
+    const list = _warehouses.length ? _warehouses : ['Asosiy ombor'];
+
+    const fillSel = document.getElementById('fill-warehouse');
+    if (fillSel) {
+      const prev = fillSel.value;
+      fillSel.innerHTML = '<option value="">— Omborni tanlang —</option>' +
+        list.map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('') +
+        '<option value="' + NEW_WAREHOUSE_VALUE + '">+ Yangi ombor / filial qo\'shish...</option>';
+      if (prev && list.includes(prev)) fillSel.value = prev;
+    }
+
+    // Tarix filtri — ombor ro'yxati (faqat haqiqiy omborlar)
+    const lfSel = document.getElementById('lf-warehouse');
+    if (lfSel) {
+      const prevLf = lfSel.value;
+      lfSel.innerHTML = '<option value="">Barchasi</option>' +
+        _warehouses.map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+      if (prevLf && _warehouses.includes(prevLf)) lfSel.value = prevLf;
+    }
+
+    const fromSel = document.getElementById('tr-from');
+    const toSel = document.getElementById('tr-to');
+    if (fromSel && toSel) {
+      const prevFrom = fromSel.value;
+      const prevTo = toSel.value;
+      const buildOptions = (excludeVal) => list
+        .filter(w => w !== excludeVal)
+        .map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+
+      fromSel.innerHTML = list.map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+      fromSel.value = list.includes(prevFrom) ? prevFrom : (list[0] || '');
+
+      toSel.innerHTML = buildOptions(fromSel.value);
+      if (list.includes(prevTo) && prevTo !== fromSel.value) {
+        toSel.value = prevTo;
+      }
+    }
+  }
+
+  // Fill modalida "+ Yangi ombor" tanlansa, qo'lda nom kiritish maydonini ko'rsatish
+  function onFillWarehouseChange(sel) {
+    const newInput = document.getElementById('fill-warehouse-new');
+    if (!newInput) return;
+    if (sel.value === NEW_WAREHOUSE_VALUE) {
+      newInput.classList.remove('hidden');
+      newInput.focus();
+    } else {
+      newInput.classList.add('hidden');
+      newInput.value = '';
+    }
+    refreshFillColorSuggestions();
+  }
+
+  // Transfer modalida "Qayerdan" o'zgarganda "Qayerga" ro'yxatidan bir xil
+  // omborni chiqarib tashlash (bir xil omborga ko'chirish mumkin emas)
+  function onTransferFromChange() {
+    const fromSel = document.getElementById('tr-from');
+    const toSel = document.getElementById('tr-to');
+    if (!fromSel || !toSel) return;
+    const list = _warehouses.length ? _warehouses : ['Asosiy ombor'];
+    const prevTo = toSel.value;
+    toSel.innerHTML = list
+      .filter(w => w !== fromSel.value)
+      .map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+    if (list.includes(prevTo) && prevTo !== fromSel.value) toSel.value = prevTo;
+    refreshTransferColorSuggestions();
+  }
+
+  // ── RANG TAKLIFLARI (AUTOCOMPLETE) — mavjud ranglar va zaxirani ko'rsatish,
+  // shu bilan yozuv xatosidan kelib chiqadigan "dublikat rang" muammosining oldini olish ──
+  async function fetchColorSuggestions(productName, warehouse) {
+    if (!productName) return { total: 0, variants: [] };
+    try {
+      const res = await apiFetch(`/api/warehouse/stock-for-product?productName=${encodeURIComponent(productName)}&warehouse=${encodeURIComponent(warehouse || '')}`);
+      const variants = res.variants || [];
+      const total = variants.reduce((s, v) => s + (v.stock || 0), 0);
+      return { total, variants };
+    } catch (e) {
+      return { total: 0, variants: [] };
+    }
+  }
+
+  function renderColorDropdown(dropdownEl, variants, onPick) {
+    if (!variants.length) {
+      dropdownEl.innerHTML = '<div class="wh-suggest-empty">Bu mahsulot uchun rang hali qo\'shilmagan — yangi nom kiriting</div>';
+      return;
+    }
+    dropdownEl.innerHTML = variants.map(v => {
+      const stockColor = v.stock > 0 ? '#10B981' : '#EF4444';
+      const stockLabel = v.stock > 0 ? v.stock + ' ta' : 'Tugagan';
+      return `<div class="wh-suggest-option" onclick="${onPick}(${_jsArg(v.color)})">
+        <span style="display:inline-flex; align-items:center; gap:6px;"><span class="color-dot" style="background-color:${getColorHash(v.color)}"></span>${_esc(v.color)}</span>
+        <span style="font-size:11px; font-weight:800; color:${stockColor};">${stockLabel}</span>
+      </div>`;
+    }).join('');
+  }
+
+  async function refreshFillColorSuggestions() {
+    const productName = document.getElementById('fill-product')?.value || '';
+    const warehouseSel = document.getElementById('fill-warehouse');
+    const warehouse = warehouseSel && warehouseSel.value !== NEW_WAREHOUSE_VALUE ? warehouseSel.value : '';
+    const dropdown = document.getElementById('fillColorDropdown');
+    const badge = document.getElementById('fill-stock-badge');
+    if (!dropdown) return;
+
+    const { total, variants } = await fetchColorSuggestions(productName, warehouse);
+    if (badge) {
+      badge.innerHTML = productName
+        ? `<span style="color:${total > 0 ? '#10B981' : '#EF4444'};">(${warehouse ? _esc(warehouse) + ': ' : ''}${Number(total) || 0} ta mavjud)</span>`
+        : '';
+    }
+    renderColorDropdown(dropdown, variants, 'selectFillColor');
+  }
+
+  function selectFillColor(color) {
+    document.getElementById('fill-color').value = color;
+    document.getElementById('fillColorDropdown').classList.add('hidden');
+  }
+
+  let _trColorStockMap = {}; // { "qora": 5, "oddiy": 12, ... } — tanlangan "qayerdan" ombordagi ranglar bo'yicha zaxira
+
+  async function refreshTransferColorSuggestions() {
+    const productName = document.getElementById('tr-product')?.value || '';
+    const warehouse = document.getElementById('tr-from')?.value || '';
+    const dropdown = document.getElementById('transferColorDropdown');
+    const badge = document.getElementById('tr-stock-badge');
+    if (!dropdown) return;
+
+    const { total, variants } = await fetchColorSuggestions(productName, warehouse);
+    _trColorStockMap = {};
+    variants.forEach(v => { _trColorStockMap[(v.color || 'oddiy').toLowerCase().trim()] = v.stock; });
+
+    if (badge) {
+      badge.innerHTML = productName
+        ? `<span style="color:${total > 0 ? '#10B981' : '#EF4444'};">(${warehouse ? _esc(warehouse) + ': ' : ''}${Number(total) || 0} ta mavjud)</span>`
+        : '';
+    }
+    renderColorDropdown(dropdown, variants, 'selectTransferColor');
+  }
+
+  function selectTransferColor(color) {
+    document.getElementById('tr-color').value = color;
+    document.getElementById('transferColorDropdown').classList.add('hidden');
+    const qtyInput = document.getElementById('tr-qty');
+    const available = _trColorStockMap[color.toLowerCase().trim()];
+    if (qtyInput && available != null) qtyInput.setAttribute('max', available);
+  }
+
+  // ── STATS CARDS ──
+  // ═══ QOLDIQ: ko'rsatkichlar, filtrlar, jadval ═══════════════════════
+  // Uchta so'z hamma joyda bir xil ma'noda:
+  //   Omborda      — hozir omborda bor tovar (jami);
+  //   Band         — ochiq sdelkalarga ajratilgan, sotilganda ombordan yechiladi;
+  //   Sotish mumkin — Omborda − Band.
+  // Bitta ombor bo'lsa, omborlar bo'yicha ustun va ko'rsatkichlar ko'rsatilmaydi
+  // (ilgari "Jami zaxira 9" va "Asosiy ombor 9" ikki marta chiqardi).
+  const NOEV = { stopPropagation() {}, preventDefault() {} };
+  const _unit = () => _whCfg.unit || 'dona';
+  const _vlab = () => _whCfg.variantLabel || 'Rang';
+  const _hasVariants = (item) => item.variants && (item.variants.length > 1 || (item.variants.length === 1 && item.variants[0].color !== 'oddiy'));
+
+  // Holat: Yetarli / Kam qoldi / Hammasi band / Tugadi
+  function _stockState(o) {
+    const total = Number(o && o.total) || 0;
+    const free = _freeOf(o);
+    if (free <= 0) return total > 0 ? { k: 'out', t: 'Hammasi band', c: '#F59E0B', cls: 'low' } : { k: 'out', t: 'Tugadi', c: '#EF4444', cls: 'out' };
+    if (free <= _whLow()) return { k: 'low', t: 'Kam qoldi', c: '#F59E0B', cls: 'low' };
+    return { k: 'ok', t: 'Yetarli', c: '#10B981', cls: '' };
+  }
+  // Mahsulot yoki uning biror varianti shu holatdami
+  const _anyState = (item, k) => _stockState(item).k === k || (_hasVariants(item) && item.variants.some(v => _stockState(v).k === k));
+
+  function renderStats() {
+    const box = document.getElementById('statsCards');
+    if (!box) return;
+    const unit = _esc(_unit());
+    const totalAll = _inventoryData.reduce((s, it) => s + (Number(it.total) || 0), 0);
+    const reservedAll = _inventoryData.reduce((s, it) => s + _reservedOf(it), 0);
+    const freeAll = _inventoryData.reduce((s, it) => s + _freeOf(it), 0);
+    const lowN = _inventoryData.filter(it => _anyState(it, 'low')).length;
+    const outN = _inventoryData.filter(it => _anyState(it, 'out')).length;
+    const multi = _warehouses.length >= 2;
+    const perWh = multi ? _warehouses.map(w => w + ': ' + _fmtSum(_inventoryData.reduce((s, it) => s + ((it.warehouses && it.warehouses[w]) || 0), 0))).join('\n') : '';
+    const stockValue = _canCost ? _inventoryData.reduce((s, it) => s + (Number(it.total) || 0) * (Number(it.price) || 0), 0) : 0;
+    const noPrice = _canCost ? _inventoryData.filter(it => (Number(it.total) || 0) > 0 && !(Number(it.price) > 0)).length : 0;
+
+    const tile = (o) => `<${o.btn ? 'button type="button"' : 'div'} class="whv-tile ${o.cls || ''}" style="--c:${o.c}" ${o.title ? `title="${_esc(o.title)}"` : ''} ${o.btn ? `onclick="${o.btn}"` : ''}>
+        <div class="whv-tile-l"><i class="fas ${o.i}"></i>${o.l}</div>
+        <div class="whv-tile-v">${o.v}</div>
+        <div class="whv-tile-s">${o.s}</div>
+      </${o.btn ? 'button' : 'div'}>`;
+
+    const tiles = [
+      tile({ i: 'fa-boxes-stacked', c: 'var(--accent)', l: 'Omborda bor', v: `${_fmtSum(totalAll)}<small>${unit}</small>`,
+        s: `${_inventoryData.length} xil mahsulot${multi ? `, ${_warehouses.length} ta omborda` : ''}`, title: perWh }),
+      tile({ i: 'fa-cart-shopping', c: '#10B981', l: 'Sotish mumkin', v: `${_fmtSum(freeAll)}<small>${unit}</small>`,
+        s: reservedAll ? `${_fmtSum(reservedAll)} ${unit} sdelkalarga band` : "Band qilingan tovar yo'q",
+        title: "Omborda bor tovardan ochiq sdelkalarga ajratilgani ayirilgan" }),
+      tile({ i: 'fa-triangle-exclamation', c: outN ? '#EF4444' : '#F59E0B', cls: outN ? 'bad' : lowN ? 'warn' : '',
+        l: 'Tugayapti', v: `${lowN + outN}<small>mahsulot</small>`,
+        s: (lowN || outN) ? [lowN ? `${lowN} tasi kam qoldi` : '', outN ? `${outN} tasi tugadi` : ''].filter(Boolean).join(', ') : 'Hammasi yetarli',
+        title: `"Kam qoldi" — sotish mumkin bo'lgani ${_whLow()} ${_unit()} yoki undan kam. Bosing — ro'yxatda faqat shular qoladi.`,
+        btn: (lowN || outN) ? "setStockFilter('need')" : '' })
+    ];
+    if (_canCost) tiles.push(tile({ i: 'fa-sack-dollar', c: '#059669', l: 'Ombor qiymati', v: `${_fmtSum(stockValue)}<small>so'm</small>`,
+      s: noPrice ? `<a onclick="openProductModal()">${noPrice} ta mahsulotga narx kiritilmagan</a>` : 'Tan narx bo\'yicha',
+      title: 'Omborda bor tovar × katalogdagi tan narx' }));
+    box.className = 'whv-tiles' + (tiles.length === 3 ? ' n3' : '');
+    box.innerHTML = tiles.join('');
+    renderStockFilters();
+    const tb = document.getElementById('whvTransferBtn');
+    if (tb) tb.hidden = !multi;
+  }
+
+  function renderStockFilters() {
+    const box = document.getElementById('inventoryFilterGroup');
+    if (!box) return;
+    const lowN = _inventoryData.filter(it => _anyState(it, 'low')).length;
+    const outN = _inventoryData.filter(it => _anyState(it, 'out')).length;
+    const on = (k) => _stockFilter === k || (_stockFilter === 'need' && k !== 'all');
+    const f = (k, label, n, c) => `<button type="button" class="whv-f${on(k) ? ' on' : ''}" style="${c ? '--c:' + c : ''}" onclick="setStockFilter('${k}')">${c ? '<span class="dot"></span>' : ''}${label}<span class="n">${n}</span></button>`;
+    box.innerHTML = f('all', 'Barchasi', _inventoryData.length) + f('low', 'Kam qoldi', lowN, '#F59E0B') + f('zero', 'Tugadi', outN, '#EF4444');
+  }
+
+  function renderTableHeader() {
+    const thead = document.querySelector('#tab-inventory thead tr');
+    if (!thead) return;
+    const multi = _warehouses.length >= 2;
+    const q = (t) => `<span class="q" title="${_esc(t)}">?</span>`;
+    thead.innerHTML = `<th>Mahsulot</th>` +
+      (multi ? _warehouses.map(w => `<th class="n c-wh">${_esc(w)}</th>`).join('') : '') +
+      `<th class="n">Omborda${q('Hozir omborda bor tovar')}</th>` +
+      `<th class="n">Band${q("Ochiq sdelkalarga ajratilgan. Sdelka sotilganda ombordan yechiladi, bekor bo'lsa — bo'shaydi")}</th>` +
+      `<th class="n">Sotish mumkin${q('Omborda − Band')}</th>` +
+      `<th>Holat</th><th></th>`;
+  }
+
+  // Qoldiq raqami: tahrirlash ruxsati bo'lsa bosiladi (qoldiqni tuzatish oynasi)
+  function _qtyHtml(val, pName, color, warehouse) {
+    const qty = Number(val) || 0;
+    if (!_can('warehouse.edit') || !warehouse) return qty ? _fmtSum(qty) : '<span class="whv-z">0</span>';
+    return `<button type="button" class="whv-edit${qty ? '' : ' whv-z'}" title="Qoldiqni tuzatish" onclick="openQuickStockModal(event, ${_jsArg(pName)}, ${_jsArg(color)}, ${_jsArg(warehouse)}, ${qty})">${_fmtSum(qty)}</button>`;
+  }
+
+  // Qator ⋯ menyusidagi amallar (ruxsatga qarab)
+  function _rowActs(kind, pName, color) {
+    const acts = [];
+    if (_warehouses.length >= 2 && _can('warehouse.transfer')) acts.push({ i: 'fa-right-left', t: "Boshqa omborga ko'chirish", f: () => openTransferModalForVariant(NOEV, pName, color) });
+    if (kind === 'product' && _can('warehouse.edit')) {
+      acts.push({ i: 'fa-pen', t: "Nomini o'zgartirish", f: () => renameProductPrompt(NOEV, pName) });
+      if (_whCfg.variantEnabled !== false) acts.push({ i: 'fa-plus', t: _vlab() + " qo'shish", f: () => openAddVariantModal(NOEV, pName) });
+    }
+    if (kind === 'variant' && _can('warehouse.edit')) acts.push({ i: 'fa-pen', t: "Nomini o'zgartirish", f: () => initiateColorRename(NOEV, null, pName, color) });
+    if (_can('warehouse.delete')) {
+      if (acts.length) acts.push({ sep: true });
+      acts.push({ i: 'fa-trash-can', t: kind === 'product' ? "Mahsulotni o'chirish" : _vlab() + "ni o'chirish", danger: true,
+        f: () => kind === 'product' ? deleteProductPrompt(NOEV, pName) : deleteColorVariant(NOEV, pName, color) });
+    }
+    return acts;
+  }
+  let _rowMenuActs = [];
+  function whvRowMenu(ev, kind, pName, color) {
+    ev.stopPropagation();
+    const menu = document.getElementById('whvRowMenu');
+    const btn = ev.currentTarget;
+    if (!menu.hidden && menu._anchor === btn) { whvCloseMenus(); return; }
+    whvCloseMenus();
+    _rowMenuActs = _rowActs(kind, pName, color);
+    menu.innerHTML = _rowMenuActs.map((a, i) => a.sep ? '<hr>' :
+      `<button type="button" role="menuitem" class="${a.danger ? 'danger' : ''}" onclick="whvRowAct(${i})"><i class="fas ${a.i}"></i><span>${_esc(a.t)}</span></button>`).join('');
+    menu.hidden = false;
+    menu._anchor = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect();
+    const mh = menu.offsetHeight, mw = menu.offsetWidth;
+    menu.style.left = Math.max(8, r.right - mw) + 'px';
+    menu.style.top = (r.bottom + 4 + mh > window.innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+    const first = menu.querySelector('button'); if (first) first.focus();
+  }
+  function whvRowAct(i) {
+    const a = _rowMenuActs[i];
+    whvCloseMenus();
+    if (a && a.f) a.f();
+  }
+  function whvToggleMore(ev) {
+    ev.stopPropagation();
+    const menu = document.getElementById('whvMoreMenu');
+    const open = menu.hidden;
+    whvCloseMenus();
+    if (open) {
+      menu.hidden = false;
+      document.getElementById('whvMoreBtn').setAttribute('aria-expanded', 'true');
+      const first = [...menu.querySelectorAll('button')].find(b => !b.hasAttribute('data-module-off'));
+      if (first) first.focus();
+    }
+  }
+  function whvCloseMenus() {
+    const rm = document.getElementById('whvRowMenu');
+    if (rm && !rm.hidden) { rm.hidden = true; if (rm._anchor) rm._anchor.setAttribute('aria-expanded', 'false'); rm._anchor = null; }
+    const mm = document.getElementById('whvMoreMenu');
+    if (mm && !mm.hidden) { mm.hidden = true; document.getElementById('whvMoreBtn').setAttribute('aria-expanded', 'false'); }
+  }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.whv-menu')) whvCloseMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') whvCloseMenus(); });
+  window.addEventListener('scroll', () => { const rm = document.getElementById('whvRowMenu'); if (rm && !rm.hidden) whvCloseMenus(); }, true);
+
+  function toggleVariants(idx, rowEl) {
+    const rows = document.querySelectorAll('.whv-v-' + idx);
+    const open = rows.length && rows[0].hidden;
+    rows.forEach(r => { r.hidden = !open; });
+    const chev = rowEl.querySelector('.chev');
+    if (chev) chev.classList.toggle('open', open);
+    rowEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function setStockFilter(filterType) {
+    _stockFilter = filterType;
+    renderStockFilters();
+    renderInventory();
+  }
+
+  function _actsCell(kind, pName, color) {
+    const fill = _can('warehouse.fill')
+      ? `<button type="button" class="whv-btn" onclick="openFillModalForVariant(event, ${_jsArg(pName)}, ${_jsArg(color)})" title="Shu tovardan kirim qilish"><i class="fas fa-plus"></i> Kirim</button>` : '';
+    const more = _rowActs(kind, pName, color).length
+      ? `<button type="button" class="whv-btn icon" aria-label="Boshqa amallar" aria-haspopup="true" aria-expanded="false" onclick="whvRowMenu(event, '${kind}', ${_jsArg(pName)}, ${_jsArg(color)})"><i class="fas fa-ellipsis"></i></button>` : '';
+    return `<td class="c-acts"><div class="whv-acts">${fill}${more}</div></td>`;
+  }
+
+  // Bitta qator (mahsulot yoki variant) — omborlar, Omborda, Band, Sotish mumkin, Holat
+  function _cellsHtml(o, pName, color, editable) {
+    const multi = _warehouses.length >= 2;
+    const wh = multi ? _warehouses.map(w => {
+      const v = (o.warehouses && o.warehouses[w]) || 0;
+      const b = (o.reserved && o.reserved[w]) || 0;
+      return `<td class="n c-wh" ${b ? `title="${b} tasi band"` : ''}>${editable ? _qtyHtml(v, pName, color, w) : (v ? _fmtSum(v) : '<span class="whv-z">0</span>')}</td>`;
+    }).join('') : '';
+    const total = Number(o.total) || 0;
+    const band = _reservedOf(o);
+    const st = _stockState(o);
+    const totalHtml = editable && !multi ? _qtyHtml(total, pName, color, _warehouses[0]) : (total ? _fmtSum(total) : '<span class="whv-z">0</span>');
+    return wh +
+      `<td class="n" data-l="Omborda">${totalHtml}</td>` +
+      `<td class="n" data-l="Band">${band ? `<span class="whv-band">${_fmtSum(band)}</span>` : '<span class="whv-z">—</span>'}</td>` +
+      `<td class="n" data-l="Sotish mumkin">${_freeOf(o) > 0 ? `<span class="whv-free">${_fmtSum(_freeOf(o))}</span>` : '<span class="whv-z">0</span>'}</td>` +
+      `<td class="c-st"><span class="whv-st ${st.cls}" style="--c:${st.c}"><i></i>${st.t}</span></td>`;
+  }
+
+  function renderInventory() {
+    const body = document.getElementById('inventoryBody');
+    const legend = document.getElementById('whvLegend');
+    if (!body) return;
+    const q = (document.getElementById('whSearch')?.value || '').toLowerCase().trim();
+    const cols = (_warehouses.length >= 2 ? _warehouses.length : 0) + 6;
+
+    if (!_inventoryData.length) {
+      const canFill = _can('warehouse.fill');
+      body.innerHTML = `<tr><td colspan="${cols}" class="whv-state">
+        <b>Omborda hali tovar yo'q</b>
+        Ombor uch qadamda ishlaydi:
+        <div class="whv-steps">
+          <div><b>1. Kirim</b>Kelgan tovarni "Kirim" tugmasi bilan qo'shing</div>
+          <div><b>2. Sdelka</b>Sdelkada mahsulot va ombor tanlansa, tovar band bo'ladi</div>
+          <div><b>3. Sotuv</b>Sdelka "sotildi" bo'lganda tovar ombordan o'zi yechiladi</div>
+        </div>
+        ${canFill ? '<button class="btn btn-primary" onclick="openFillModal()"><i class="fas fa-plus"></i> Birinchi kirimni qilish</button>' : ''}
+      </td></tr>`;
+      if (legend) legend.innerHTML = '';
+      return;
+    }
+
+    const list = _inventoryData.filter(item => {
+      if (q) {
+        const nameMatch = (item.productName || '').toLowerCase().includes(q);
+        const varMatch = item.variants && item.variants.some(v => (v.color || '').toLowerCase().includes(q));
+        if (!nameMatch && !varMatch) return false;
+      }
+      if (_stockFilter === 'low') return _anyState(item, 'low');
+      if (_stockFilter === 'zero') return _anyState(item, 'out');
+      if (_stockFilter === 'need') return _anyState(item, 'low') || _anyState(item, 'out');
+      return true;
+    });
+
+    if (!list.length) {
+      body.innerHTML = `<tr><td colspan="${cols}" class="whv-state"><b>Mos mahsulot topilmadi</b>${_stockFilter !== 'all' ? 'Bu holatdagi mahsulot yo\'q. Hammasini ko\'rish uchun «Barchasi»ni tanlang.' : 'Qidiruvni o\'zgartiring.'}</td></tr>`;
+    } else {
+      let html = '';
+      list.forEach((item, idx) => {
+        const hasV = _hasVariants(item);
+        const vlab = _vlab().toLowerCase();
+        // Filtr qo'yilgan bo'lsa, varianti mos kelgan mahsulot ochiq turadi
+        const autoOpen = hasV && (_stockFilter !== 'all' || (q && !(item.productName || '').toLowerCase().includes(q)));
+        const name = hasV
+          ? `<div class="whv-name"><i class="fas fa-chevron-right chev${autoOpen ? ' open' : ''}"></i><div><b>${_esc(item.productName)}</b><small>${item.variants.length} xil ${_esc(vlab)}</small></div></div>`
+          : `<div class="whv-name"><span class="chev-sp"></span><div><b>${_esc(item.productName)}</b></div></div>`;
+        html += `<tr class="${hasV ? 'grp' : ''}" ${hasV ? `onclick="if(!event.target.closest('button')) toggleVariants(${idx}, this)" aria-expanded="${autoOpen}"` : ''}>` +
+          `<td class="c-name">${name}</td>` +
+          _cellsHtml(item, item.productName, 'oddiy', !hasV) +
+          _actsCell('product', item.productName, 'oddiy') + `</tr>`;
+        if (hasV) {
+          item.variants.forEach(v => {
+            const show = autoOpen && (_stockFilter === 'all' || (_stockFilter === 'low' ? _stockState(v).k === 'low' : _stockFilter === 'zero' ? _stockState(v).k === 'out' : _stockState(v).k !== 'ok'));
+            html += `<tr class="var whv-v-${idx}" ${autoOpen && (show || _stockFilter === 'all') ? '' : 'hidden'}>` +
+              `<td class="c-name"><div class="whv-var">${variantMarkHtml(v.color)}<span>${_esc(v.color)}</span></div></td>` +
+              _cellsHtml(v, item.productName, v.color, true) +
+              _actsCell('variant', item.productName, v.color) + `</tr>`;
+          });
+        }
+      });
+      body.innerHTML = html;
+    }
+    if (legend) legend.innerHTML = `<b>Omborda</b> — hozir bor tovar. <b>Band</b> — ochiq sdelkalarga ajratilgan, sdelka sotilganda ombordan yechiladi. <b>Sotish mumkin</b> = Omborda − Band.` +
+      (_can('warehouse.edit') ? ' Qoldiqni tuzatish uchun raqamni bosing.' : '');
+  }
+
+  function filterInventoryList() {
+    renderInventory();
+  }
+
+  // ── MAHSULOT NOMINI TAHRIRLASH VA O'CHIRISH ──
+  async function renameProductPrompt(event, oldName) {
+    if (event) event.stopPropagation();
+    const newName = prompt(`'${oldName}' mahsuloti uchun yangi nom kiriting:`, oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+
+    try {
+      const data = await apiFetch('/api/warehouse/rename-product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ oldName, newName: newName.trim() })
+      });
+      showToast(data.message || 'Nom o\'zgartirildi', 'success');
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  async function deleteProductPrompt(event, productName) {
+    if (event) event.stopPropagation();
+    if (!confirm(`Haqiqatan ham '${productName}' mahsulotini va uning barcha zaxiralarini ombordan o'chirmoqchimisiz?`)) return;
+
+    try {
+      const data = await apiFetch('/api/warehouse/delete-product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productName })
+      });
+      showToast(data.message || 'Mahsulot o\'chirildi', 'success');
+      loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  // ── AQLIY QUICK STOCK MODAL ──
+  function openQuickStockModal(event, productName, color, warehouse, currentStock) {
+    if (event) event.stopPropagation();
+    _activeQsData = { productName, color, warehouse, currentStock: parseInt(currentStock) || 0 };
+
+    document.getElementById('qs-product-title').textContent = productName;
+    const plainV = !color || String(color).toLowerCase() === 'oddiy';
+    document.getElementById('qs-color-name').textContent = plainV ? '' : color;
+    document.getElementById('qs-color-name').style.display = plainV ? 'none' : '';
+    document.getElementById('qs-warehouse-name').textContent = warehouse;
+    const qsb = document.getElementById('qs-color-badge');
+    qsb.style.display = (!plainV && _whCfg.variantKind === 'color') ? '' : 'none';
+    qsb.style.backgroundColor = getColorHash(color);
+    document.getElementById('qs-stock-input').value = _activeQsData.currentStock;
+    document.getElementById('qs-notes-input').value = '';
+
+    document.getElementById('quickStockModal').classList.remove('hidden');
+  }
+
+  function closeQuickStockModal() {
+    document.getElementById('quickStockModal').classList.add('hidden');
+    _activeQsData = null;
+  }
+
+  function stepQuickStock(delta) {
+    const input = document.getElementById('qs-stock-input');
+    const val = Math.max(0, (parseInt(input.value) || 0) + delta);
+    input.value = val;
+  }
+
+  async function submitQuickStockEdit() {
+    if (!_activeQsData) return;
+    const input = document.getElementById('qs-stock-input');
+    const notesInput = document.getElementById('qs-notes-input');
+
+    const newStock = parseInt(input.value);
+    if (isNaN(newStock) || newStock < 0) {
+      _toast("To'g'ri miqdorni kiriting", 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveQuickStock');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+
+    try {
+      await apiFetch('/api/warehouse/update-stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productName: _activeQsData.productName,
+          color: _activeQsData.color,
+          warehouse: _activeQsData.warehouse,
+          stock: newStock,
+          notes: notesInput.value.trim() || undefined
+        })
+      });
+      _toast("Qoldiq tuzatildi", 'success');
+      closeQuickStockModal();
+      await loadData();
+    } catch(e) {
+      _toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Saqlash';
+    }
+  }
+
+  // ── QUICK ADD VARIANT MODAL ──
+  function openAddVariantModal(event, productName) {
+    if (event) event.stopPropagation();
+    document.getElementById('av-product-name').value = productName;
+    document.getElementById('av-color-name').value = '';
+
+    // Har bir mavjud ombor uchun alohida zaxira maydoni — omborlar soni
+    // o'zgarsa ham (masalan yangi filial qo'shilsa) forma o'zi moslashadi
+    const list = _warehouses.length ? _warehouses : ['Asosiy ombor'];
+    const container = document.getElementById('av-stock-fields');
+    container.innerHTML = list.map((w, i) => `
+      <div class="form-group">
+        <label class="form-label">${_esc(w)}dagi Zaxira</label>
+        <input type="number" class="form-control av-stock-input" data-warehouse="${_esc(w)}" value="0" min="0">
+      </div>
+    `).join('');
+
+    document.getElementById('addVariantModal').classList.remove('hidden');
+  }
+
+  function closeAddVariantModal() {
+    document.getElementById('addVariantModal').classList.add('hidden');
+  }
+
+  async function submitAddVariant() {
+    const pName = document.getElementById('av-product-name').value.trim();
+    const color = document.getElementById('av-color-name').value.trim();
+    const stockInputs = Array.from(document.querySelectorAll('.av-stock-input'));
+    const stocksByWarehouse = stockInputs.map(inp => ({
+      warehouse: inp.getAttribute('data-warehouse'),
+      qty: parseInt(inp.value) || 0
+    }));
+
+    if (!pName || !color) {
+      _toast("Iltimos, rang nomini kiriting", 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveAddVariant');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Qo\'shilmoqda...';
+
+    try {
+      const withStock = stocksByWarehouse.filter(s => s.qty > 0);
+      for (const s of withStock) {
+        await apiFetch('/api/warehouse/fill', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ warehouse: s.warehouse, productName: pName, color, qty: s.qty, notes: "Yangi rang qo'shildi" })
+        });
+      }
+      if (!withStock.length && stocksByWarehouse[0]) {
+        await apiFetch('/api/warehouse/update-stock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ warehouse: stocksByWarehouse[0].warehouse, productName: pName, color, stock: 0 })
+        });
+      }
+
+      _toast(`"${color}" rangi muvaffaqiyatli qo'shildi`, 'success');
+      closeAddVariantModal();
+      await loadData();
+    } catch(e) {
+      _toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-plus"></i> Variantni Qo\'shish';
+    }
+  }
+
+  // ── QUICK FILL & TRANSFER HELPERS ──
+  function openFillModalForVariant(event, productName, color) {
+    if (event) event.stopPropagation();
+    openFillModal();
+    const selProd = document.getElementById('fill-product');
+    if (selProd) selProd.value = productName;
+    document.getElementById('fill-color').value = color;
+    refreshFillColorSuggestions();
+  }
+
+  function openTransferModalForVariant(event, productName, color) {
+    if (event) event.stopPropagation();
+    openTransferModal();
+    document.getElementById('tr-product').value = productName;
+    document.getElementById('tr-color').value = color;
+    refreshTransferColorSuggestions();
+  }
+
+  // ── HARAKATLAR TARIXI (filtr + sahifalash) ──
+  function _logFilterParams() {
+    const g = (id) => (document.getElementById(id)?.value || '').trim();
+    const p = new URLSearchParams();
+    const warehouse = g('lf-warehouse'); if (warehouse) p.set('warehouse', warehouse);
+    const productName = g('lf-product'); if (productName) p.set('productName', productName);
+    const action = g('lf-action');       if (action) p.set('action', action);
+    const from = g('lf-from');           if (from) p.set('from', from);
+    const to = g('lf-to');               if (to) p.set('to', to);
+    return p;
+  }
+
+  // reset=true — 1-sahifadan boshlab qayta yuklash; false — keyingi sahifani qo'shish.
+  // fallbackLogs — /api/warehouse qaytargan eski ko'rinishdagi massiv (endpoint
+  // ishlamasa shuni ko'rsatamiz).
+  async function loadLogs(reset, fallbackLogs) {
+    if (_logsState.loading) return;
+    if (reset) { _logsState.page = 0; _logsState.items = []; }
+    if (!reset && _logsState.page >= _logsState.pages) return;
+
+    _logsState.loading = true;
+    const moreBtn = document.getElementById('logsMoreBtn');
+    if (moreBtn) { moreBtn.disabled = true; moreBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Yuklanmoqda...'; }
+    if (reset) {
+      const body = document.getElementById('logsBody');
+      if (body) body.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:40px; color:var(--text-tertiary)"><div class="spinner"></div></td></tr>';
+    }
+
+    const nextPage = _logsState.page + 1;
+    try {
+      const params = _logFilterParams();
+      params.set('page', String(nextPage));
+      params.set('limit', String(_logsState.limit));
+      const raw = await apiFetch('/api/warehouse/logs?' + params.toString());
+      // Eski shakl (oddiy massiv) ham qabul qilinadi
+      const r = Array.isArray(raw) ? { logs: raw, total: raw.length, page: 1, pages: 1 } : (raw || {});
+      const list = Array.isArray(r.logs) ? r.logs : [];
+      _logsState.items = reset ? list : _logsState.items.concat(list);
+      _logsState.page = Number(r.page) || nextPage;
+      _logsState.pages = Math.max(1, Number(r.pages) || 1);
+      _logsState.total = Number(r.total) || _logsState.items.length;
+    } catch (e) {
+      if (reset && Array.isArray(fallbackLogs)) {
+        _logsState.items = fallbackLogs;
+        _logsState.page = 1; _logsState.pages = 1; _logsState.total = fallbackLogs.length;
+      } else {
+        _toast(e.message || 'Tarixni yuklab bo\'lmadi', 'error');
+      }
+    } finally {
+      _logsState.loading = false;
+      if (moreBtn) { moreBtn.disabled = false; moreBtn.innerHTML = '<i class="fas fa-angle-double-down"></i> Yana yuklash'; }
+    }
+    renderLogs();
+  }
+
+  function applyLogFilters() { loadLogs(true); }
+
+  function resetLogFilters() {
+    ['lf-warehouse', 'lf-product', 'lf-action', 'lf-from', 'lf-to'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+    loadLogs(true);
+  }
+
+  // CSV eksport — oddiy yuklab olish havolasi (server Content-Disposition beradi)
+  function exportCsv(scope) {
+    const params = scope === 'logs' ? _logFilterParams() : new URLSearchParams();
+    params.set('scope', scope === 'logs' ? 'logs' : 'inventory');
+    const a = document.createElement('a');
+    a.href = '/api/warehouse/export.csv?' + params.toString();
+    a.setAttribute('download', '');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function logActionBadge(log) {
+    const meta = LOG_ACTIONS[String(log.action || '').toLowerCase()];
+    if (meta) {
+      return `<span class="wh-action-badge" style="background:${meta.bg}; color:${meta.color};">${meta.label}</span>`;
+    }
+    // action yo'q (juda eski yozuv) — yo'nalish bo'yicha neytral yorliq
+    const plus = Number(log.changeQty) > 0;
+    return `<span class="wh-action-badge" style="background:rgba(107,114,128,0.14); color:#6B7280;">${plus ? 'Kirim' : 'Chiqim'}</span>`;
+  }
+
+  function renderLogs() {
+    const body = document.getElementById('logsBody');
+    const totalEl = document.getElementById('logsTotalText');
+    const moreBtn = document.getElementById('logsMoreBtn');
+    if (!body) return;
+
+    const items = _logsState.items;
+    if (totalEl) totalEl.textContent = 'Jami ' + _fmtSum(_logsState.total) + ' ta yozuv' +
+      (items.length && items.length < _logsState.total ? ' (ko\'rsatilgan: ' + _fmtSum(items.length) + ')' : '');
+    if (moreBtn) moreBtn.style.display = (_logsState.page < _logsState.pages) ? '' : 'none';
+
+    if (!items.length) {
+      body.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text-tertiary)"><i class="fas fa-history" style="font-size:32px;margin-bottom:8px;display:block"></i>Hozircha tarix yo\'q</td></tr>';
+      return;
+    }
+    body.innerHTML = items.map(log => {
+      const qty = Number(log.changeQty) || 0;
+      const displayColor = log.color && log.color !== 'oddiy' ? ` (${_esc(log.color)})` : '';
+      const dealId = Number(log.dealId) || 0;
+      const dealLink = dealId
+        ? `<a class="wh-deal-link" href="/deals?openDealId=${dealId}" title="Sdelkani ochish">#${dealId}</a> `
+        : '';
+
+      return `
+      <tr style="border-bottom:1px solid var(--border)">
+        <td style="padding:12px 18px;font-size:12px;color:var(--text-secondary);white-space:nowrap;">${_dateTime(log.createdAt)}</td>
+        <td style="padding:12px 18px;font-size:13.5px;font-weight:600;">${_esc(log.productName)}${displayColor}</td>
+        <td style="padding:12px 18px;text-align:center;font-size:12.5px;font-weight:600;">${_esc(log.warehouse)}</td>
+        <td style="padding:12px 18px;text-align:center;font-weight:800;color:${qty > 0 ? '#10B981' : qty < 0 ? '#EF4444' : 'var(--text-secondary)'}">${qty > 0 ? '+' : ''}${qty}</td>
+        <td style="padding:12px 18px;text-align:center">${logActionBadge(log)}</td>
+        <td style="padding:12px 18px;font-size:12px;color:var(--text-secondary);">${dealLink}${_esc(log.notes || '')} ${log.userName ? `<b style="color:var(--text-primary)">(${_esc(log.userName)})</b>` : ''}</td>
+      </tr>
+      `;
+    }).join('');
+  }
+
+  // ── MODALS CONTROL ──
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.wh-pill-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+
+    document.getElementById('tab-inventory').style.display = tab === 'inventory' ? 'block' : 'none';
+    document.getElementById('tab-logs').style.display = tab === 'logs' ? 'block' : 'none';
+    document.getElementById('tab-counts').style.display = tab === 'counts' ? 'block' : 'none';
+    document.getElementById('inventoryFilterGroup').style.display = tab === 'inventory' ? 'flex' : 'none';
+    document.querySelector('.whv-search').style.display = tab === 'inventory' ? '' : 'none';
+    if (tab === 'counts' && !_cnt.sheet) loadCounts();
+  }
+
+  // ═══ HISOBDAN CHIQARISH ═══════════════════════════════════════════
+  let _woReason = 'Brak';
+  function openWriteoffModal() {
+    const sel = document.getElementById('wo-warehouse');
+    sel.innerHTML = _warehouses.map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+    ['wo-product', 'wo-qty', 'wo-notes'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('wo-stock').textContent = '';
+    document.getElementById('wo-color').innerHTML = '<option value="">—</option>';
+    if (!_warehouses.length) { _toast('Avval ombor qo\'shing', 'error'); return; }
+    document.getElementById('writeoffModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('wo-product').focus(), 30);
+  }
+  function closeWriteoffModal() { document.getElementById('writeoffModal').classList.add('hidden'); }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#wo-reasons [data-reason]');
+    if (!b) return;
+    _woReason = b.getAttribute('data-reason');
+    document.querySelectorAll('#wo-reasons [data-reason]').forEach(x => x.classList.toggle('on', x === b));
+  });
+  // Tanlangan ombor + mahsulot (+ variant) bo'yicha mavjud qoldiq
+  function refreshWriteoffStock() {
+    const wh = document.getElementById('wo-warehouse').value;
+    const pn = document.getElementById('wo-product').value.trim();
+    const it = _inventoryData.find(x => x.productName === pn);
+    const colorSel = document.getElementById('wo-color');
+    const out = document.getElementById('wo-stock');
+    if (!it) { out.textContent = pn ? 'omborda yo\'q' : ''; out.style.color = '#ef4444'; return; }
+    const on = _whCfg.variantEnabled !== false;
+    const named = on ? it.variants.filter(v => v.color && v.color.toLowerCase() !== 'oddiy') : [];
+    const prev = colorSel.value;
+    if (on) {
+      colorSel.innerHTML = (named.length ? '' : '<option value="">—</option>') + named.map(v => '<option value="' + _esc(v.color) + '">' + _esc(v.color) + ' (' + ((v.warehouses && v.warehouses[wh]) || 0) + ')</option>').join('');
+      if (prev && named.some(v => v.color === prev)) colorSel.value = prev;
+    }
+    const v = on && named.length ? named.find(x => x.color === colorSel.value) : null;
+    const have = v ? ((v.warehouses && v.warehouses[wh]) || 0) : ((it.warehouses && it.warehouses[wh]) || 0);
+    out.textContent = 'mavjud: ' + have + ' ' + (_whCfg.unit || 'dona');
+    out.style.color = have > 0 ? '#059669' : '#ef4444';
+  }
+  async function submitWriteoff() {
+    const body = {
+      warehouse: document.getElementById('wo-warehouse').value,
+      productName: document.getElementById('wo-product').value.trim(),
+      color: _whCfg.variantEnabled !== false ? document.getElementById('wo-color').value : '',
+      qty: Number(document.getElementById('wo-qty').value),
+      reason: _woReason,
+      notes: document.getElementById('wo-notes').value.trim()
+    };
+    if (!body.warehouse || !body.productName || !(body.qty > 0) || Math.floor(body.qty) !== body.qty) { _toast('Ombor, mahsulot va butun miqdorni kiriting', 'error'); return; }
+    const btn = document.getElementById('btnSubmitWriteoff'); btn.disabled = true;
+    try {
+      const d = await apiFetch('/api/warehouse/writeoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      _toast(d.message || 'Hisobdan chiqarildi', 'success');
+      closeWriteoffModal();
+      loadData();
+    } catch (e) { _toast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+  }
+
+  // ═══ INVENTARIZATSIYA ═════════════════════════════════════════════
+  // Ro'yxat → hujjat (sanoq varag'i). Kiritilgan sonlar 1.5 soniyada
+  // avtomatik saqlanadi (qoralama); "Qo'llash" — farqlarni zaxiraga yozadi.
+  const _cnt = { list: [], sheet: null, filter: 'all', q: '', dirty: false, saving: false, timer: null };
+
+  async function loadCounts() {
+    const panel = document.getElementById('countsPanel');
+    try {
+      const d = await apiFetch('/api/warehouse/counts');
+      _cnt.list = d.counts || [];
+      renderCountsList();
+    } catch (e) { panel.innerHTML = '<div style="padding:30px; text-align:center; color:var(--danger)">' + _esc(e.message) + '</div>'; }
+  }
+
+  function renderCountsList() {
+    const panel = document.getElementById('countsPanel');
+    const can = _can('warehouse.inventory');
+    const rows = _cnt.list.map(c => `
+      <tr style="border-bottom:1px solid var(--border); cursor:pointer;" onclick="openCount(${Number(c.id)})">
+        <td style="padding:12px 18px; font-weight:800;">#${Number(c.id)}</td>
+        <td style="padding:12px 18px; font-weight:700;">${_esc(c.warehouse)}</td>
+        <td style="padding:12px 18px; font-size:12.5px; color:var(--text-secondary); white-space:nowrap;">${_dateTime(c.appliedAt || c.createdAt)}</td>
+        <td style="padding:12px 18px;"><span class="wh-status ${c.status === 'applied' ? 'applied' : 'draft'}">${c.status === 'applied' ? 'Qo\'llangan' : 'Qoralama'}</span></td>
+        <td style="padding:12px 18px; text-align:center;">${Number(c.counted)} / ${Number(c.itemCount)}</td>
+        <td style="padding:12px 18px; text-align:center;" class="wh-diff ${c.shortage ? 'minus' : 'zero'}">${c.shortage ? '−' + _fmtSum(c.shortage) : '0'}</td>
+        <td style="padding:12px 18px; text-align:center;" class="wh-diff ${c.surplus ? 'plus' : 'zero'}">${c.surplus ? '+' + _fmtSum(c.surplus) : '0'}</td>
+        <td style="padding:12px 18px; font-size:12.5px; color:var(--text-secondary);">${_esc(c.appliedByName || c.createdByName || '')}${c.notes ? '<div style="font-size:11.5px; color:var(--text-tertiary);">' + _esc(c.notes) + '</div>' : ''}</td>
+      </tr>`).join('');
+    panel.innerHTML = `
+      <div class="wh-cnt-head">
+        <div>
+          <h3><i class="fas fa-clipboard-check" style="color:var(--accent)"></i> Inventarizatsiya</h3>
+          <div style="font-size:12.5px; color:var(--text-secondary); margin-top:3px;">Omborda sanang — tizim hisobdagi qoldiq bilan solishtirib, kamomad va ortiqchani ko'rsatadi.</div>
+        </div>
+        ${can ? '<button class="btn btn-primary" onclick="openNewCountModal()" style="border-radius:10px; font-weight:700;"><i class="fas fa-plus"></i> Yangi inventarizatsiya</button>' : ''}
+      </div>
+      ${_cnt.list.length ? `<table class="wh-table"><thead><tr>
+          <th style="text-align:left;">№</th><th style="text-align:left;">Ombor</th><th style="text-align:left;">Sana</th><th style="text-align:left;">Holat</th>
+          <th style="text-align:center;">Sanalgan</th><th style="text-align:center;">Kamomad</th><th style="text-align:center;">Ortiqcha</th><th style="text-align:left;">Mas'ul / izoh</th>
+        </tr></thead><tbody>${rows}</tbody></table>`
+        : `<div style="padding:46px 20px; text-align:center; color:var(--text-secondary);">
+            <i class="fas fa-clipboard-list" style="font-size:34px; opacity:.4; display:block; margin-bottom:10px;"></i>
+            <div style="font-weight:800; color:var(--text-primary); font-size:15px;">Hali inventarizatsiya o'tkazilmagan</div>
+            <div style="font-size:13px; margin-top:4px;">Oy oxirida yoki shubha tug'ilganda omborni sanab, hisobni haqiqat bilan tenglashtiring.</div>
+          </div>`}`;
+  }
+
+  function openNewCountModal() {
+    if (!_warehouses.length) { _toast('Avval ombor qo\'shing', 'error'); return; }
+    document.getElementById('nc-warehouse').innerHTML = _warehouses.map(w => '<option value="' + _esc(w) + '">' + _esc(w) + '</option>').join('');
+    document.getElementById('nc-notes').value = '';
+    document.getElementById('newCountModal').classList.remove('hidden');
+  }
+  function closeNewCountModal() { document.getElementById('newCountModal').classList.add('hidden'); }
+  async function createCount() {
+    const btn = document.getElementById('btnCreateCount'); btn.disabled = true;
+    try {
+      const c = await apiFetch('/api/warehouse/counts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ warehouse: document.getElementById('nc-warehouse').value, notes: document.getElementById('nc-notes').value.trim() }) });
+      closeNewCountModal();
+      _openCounts++;
+      openCount(c.id, c);
+    } catch (e) { _toast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+  }
+
+  async function openCount(id, preloaded) {
+    try {
+      const c = preloaded || await apiFetch('/api/warehouse/counts/' + Number(id));
+      c.items = Array.isArray(c.items) ? c.items : [];
+      _cnt.sheet = c; _cnt.filter = 'all'; _cnt.q = ''; _cnt.dirty = false;
+      renderCountSheet();
+    } catch (e) { _toast(e.message, 'error'); }
+  }
+  async function closeCountSheet() {
+    if (_cnt.dirty) await saveCount(true);
+    _cnt.sheet = null;
+    loadCounts();
+  }
+
+  function _priceOf(name) { const it = _inventoryData.find(x => x.productName === name); return it ? Number(it.price) || 0 : 0; }
+  function _cntTotals() {
+    let counted = 0, shortage = 0, surplus = 0, shortV = 0, surV = 0;
+    _cnt.sheet.items.forEach(it => {
+      if (it.actual === null || it.actual === undefined || it.actual === '') return;
+      counted++;
+      const base = _cnt.sheet.status === 'applied' && it.before !== undefined ? it.before : it.expected;
+      const d = Number(it.actual) - (Number(base) || 0);
+      if (d < 0) { shortage += -d; shortV += -d * _priceOf(it.productName); } else { surplus += d; surV += d * _priceOf(it.productName); }
+    });
+    return { counted, shortage, surplus, shortV, surV };
+  }
+
+  function renderCountSheet() {
+    const c = _cnt.sheet, ro = c.status !== 'draft' || !_can('warehouse.inventory');
+    const on = _whCfg.variantEnabled !== false, unit = _whCfg.unit || 'dona';
+    const t = _cntTotals();
+    const panel = document.getElementById('countsPanel');
+    panel.innerHTML = `
+      <div class="wh-cnt-head">
+        <div>
+          <h3><button class="btn btn-ghost btn-sm" onclick="closeCountSheet()" title="Ro'yxatga qaytish"><i class="fas fa-arrow-left"></i></button>
+            Inventarizatsiya #${Number(c.id)} · ${_esc(c.warehouse)}
+            <span class="wh-status ${c.status === 'applied' ? 'applied' : 'draft'}">${c.status === 'applied' ? 'Qo\'llangan ' + _dateTime(c.appliedAt) : 'Qoralama'}</span></h3>
+          <div style="font-size:12px; color:var(--text-tertiary); margin-top:4px;" id="cntSaveState">${c.notes ? _esc(c.notes) + ' · ' : ''}${ro ? 'Faqat ko\'rish' : 'Sonlar avtomatik saqlanadi'}</div>
+        </div>
+        ${ro ? '' : `<div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-ghost" onclick="deleteCount()" style="color:var(--danger); border-radius:10px;"><i class="fas fa-trash"></i></button>
+          <button class="btn btn-secondary" onclick="saveCount()" style="border-radius:10px; font-weight:700;"><i class="fas fa-floppy-disk"></i> Saqlash</button>
+          <button class="btn btn-primary" onclick="applyCount()" style="border-radius:10px; font-weight:700;"><i class="fas fa-check-double"></i> Qo'llash</button>
+        </div>`}
+      </div>
+      <div class="wh-cnt-sum" id="cntSum"></div>
+      <div class="wh-cnt-tools">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${[['all', 'Hammasi'], ['todo', 'Sanalmagan'], ['diff', 'Farqli']].map(([k, l]) => `<button class="wh-chip ${_cnt.filter === k ? 'on' : ''}" onclick="_cnt.filter='${k}'; renderCountRows()">${l}</button>`).join('')}
+        </div>
+        <input type="search" class="form-control" style="width:220px; margin-left:auto; border-radius:20px; font-size:13px;" placeholder="Mahsulot qidirish..." value="${_esc(_cnt.q)}" oninput="_cnt.q=this.value; renderCountRows()">
+        ${ro ? '' : `<button class="btn btn-ghost btn-sm" onclick="fillUncounted()" title="Sanalmagan qatorlarga hisobdagi sonni yozish — farq yo'q deb hisoblash" style="font-weight:700;"><i class="fas fa-equals"></i> Sanalmaganlar = hisobdagi</button>
+        <button class="btn btn-ghost btn-sm" onclick="addCountRow()" style="font-weight:700;"><i class="fas fa-plus"></i> Qator</button>`}
+      </div>
+      <table class="wh-table"><thead><tr>
+        <th style="text-align:left;">Mahsulot</th>
+        ${on ? `<th style="text-align:left;">${_esc(_whCfg.variantLabel || 'Variant')}</th>` : ''}
+        <th style="text-align:center;">Hisobda</th>
+        <th style="text-align:center;">Sanaldi (${_esc(unit)})</th>
+        <th style="text-align:center;">Farq</th>
+        ${_canCost ? '<th style="text-align:right;">Farq summasi</th>' : ''}
+      </tr></thead><tbody id="cntRows"></tbody></table>`;
+    renderCountRows();
+    renderCountSum(t);
+  }
+
+  function renderCountSum(t) {
+    t = t || _cntTotals();
+    const c = _cnt.sheet;
+    const el = document.getElementById('cntSum'); if (!el) return;
+    el.innerHTML = `
+      <div><div class="k">Sanalgan</div><div class="v">${t.counted} / ${c.items.length}</div></div>
+      <div><div class="k">Kamomad</div><div class="v wh-diff ${t.shortage ? 'minus' : 'zero'}">${t.shortage ? '−' + _fmtSum(t.shortage) : '0'}</div>${_canCost && t.shortV ? '<div style="font-size:11.5px; color:#ef4444; font-weight:700;">−' + _fmtSum(t.shortV) + ' so\'m</div>' : ''}</div>
+      <div><div class="k">Ortiqcha</div><div class="v wh-diff ${t.surplus ? 'plus' : 'zero'}">${t.surplus ? '+' + _fmtSum(t.surplus) : '0'}</div>${_canCost && t.surV ? '<div style="font-size:11.5px; color:#059669; font-weight:700;">+' + _fmtSum(t.surV) + ' so\'m</div>' : ''}</div>
+      <div><div class="k">Sanalmagan</div><div class="v">${c.items.length - t.counted}</div><div style="font-size:11px; color:var(--text-tertiary);">qo'llashda o'zgarmaydi</div></div>`;
+  }
+
+  function renderCountRows() {
+    const c = _cnt.sheet, ro = c.status !== 'draft' || !_can('warehouse.inventory');
+    const on = _whCfg.variantEnabled !== false, q = _cnt.q.toLowerCase().trim();
+    const body = document.getElementById('cntRows'); if (!body) return;
+    document.querySelectorAll('.wh-cnt-tools .wh-chip').forEach((b, i) => b.classList.toggle('on', ['all', 'todo', 'diff'][i] === _cnt.filter));
+    const rows = [];
+    c.items.forEach((it, i) => {
+      const has = !(it.actual === null || it.actual === undefined || it.actual === '');
+      const base = c.status === 'applied' && it.before !== undefined ? it.before : it.expected;
+      const d = has ? Number(it.actual) - (Number(base) || 0) : null;
+      if (_cnt.filter === 'todo' && has) return;
+      if (_cnt.filter === 'diff' && !(d)) return;
+      if (q && !(String(it.productName).toLowerCase().includes(q) || String(it.color || '').toLowerCase().includes(q))) return;
+      const vv = it.color && it.color.toLowerCase() !== 'oddiy' ? it.color : '';
+      rows.push(`<tr style="border-bottom:1px solid var(--border);">
+        <td style="padding:9px 18px; font-weight:700;">${_esc(it.productName)}${it.added ? ' <span class="wh-status draft" style="font-size:10px;">yangi</span>' : ''}</td>
+        ${on ? `<td style="padding:9px 18px;">${vv ? variantMarkHtml(vv) + ' ' + _esc(vv) : '<span style="color:var(--text-tertiary)">—</span>'}</td>` : ''}
+        <td style="padding:9px 18px; text-align:center; font-weight:700; color:var(--text-secondary);">${Number(base) || 0}</td>
+        <td style="padding:9px 18px; text-align:center;">${ro ? `<b>${has ? Number(it.actual) : '—'}</b>`
+          : `<input type="number" min="0" step="1" inputmode="numeric" class="wh-cnt-input ${d < 0 ? 'diff-minus' : d > 0 ? 'diff-plus' : ''}" data-i="${i}" value="${has ? Number(it.actual) : ''}" placeholder="—" oninput="onCountInput(this)" onkeydown="countInputKey(event, this)">`}</td>
+        <td style="padding:9px 18px; text-align:center;" class="wh-diff ${d === null || d === 0 ? 'zero' : d < 0 ? 'minus' : 'plus'}" id="cntDiff${i}">${d === null ? '' : d === 0 ? '✓' : (d > 0 ? '+' : '−') + Math.abs(d)}</td>
+        ${_canCost ? `<td style="padding:9px 18px; text-align:right; font-size:12.5px;" class="wh-diff ${!d ? 'zero' : d < 0 ? 'minus' : 'plus'}" id="cntSum${i}">${d ? (d > 0 ? '+' : '−') + _fmtSum(Math.abs(d) * _priceOf(it.productName)) : ''}</td>` : ''}
+      </tr>`);
+    });
+    body.innerHTML = rows.join('') || `<tr><td colspan="6" style="padding:30px; text-align:center; color:var(--text-tertiary);">${c.items.length ? 'Bu filtr bo\'yicha qator yo\'q' : 'Bu omborda hali tovar yo\'q — "+ Qator" bilan qo\'shing'}</td></tr>`;
+  }
+
+  function onCountInput(inp) {
+    const i = Number(inp.getAttribute('data-i')), it = _cnt.sheet.items[i];
+    const v = inp.value.trim();
+    it.actual = v === '' ? null : Math.max(0, Math.floor(Number(v)) || 0);
+    const d = it.actual === null ? null : it.actual - (Number(it.expected) || 0);
+    inp.classList.toggle('diff-minus', d !== null && d < 0); inp.classList.toggle('diff-plus', d !== null && d > 0);
+    const de = document.getElementById('cntDiff' + i);
+    if (de) { de.className = 'wh-diff ' + (d === null || d === 0 ? 'zero' : d < 0 ? 'minus' : 'plus'); de.textContent = d === null ? '' : d === 0 ? '✓' : (d > 0 ? '+' : '−') + Math.abs(d); }
+    const se = document.getElementById('cntSum' + i);
+    if (se) { se.className = 'wh-diff ' + (!d ? 'zero' : d < 0 ? 'minus' : 'plus'); se.textContent = d ? (d > 0 ? '+' : '−') + _fmtSum(Math.abs(d) * _priceOf(it.productName)) : ''; }
+    renderCountSum();
+    _cnt.dirty = true;
+    const st = document.getElementById('cntSaveState'); if (st) st.textContent = 'Saqlanmagan o\'zgarishlar…';
+    clearTimeout(_cnt.timer); _cnt.timer = setTimeout(() => saveCount(true), 1500);
+  }
+  // Enter — keyingi qatorga (tez sanash uchun)
+  function countInputKey(e, inp) {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const all = [...document.querySelectorAll('#cntRows .wh-cnt-input')];
+    const k = all.indexOf(inp) + (e.key === 'ArrowUp' ? -1 : 1);
+    if (all[k]) { all[k].focus(); all[k].select(); }
+  }
+  function fillUncounted() {
+    let n = 0;
+    _cnt.sheet.items.forEach(it => { if (it.actual === null || it.actual === undefined || it.actual === '') { it.actual = Number(it.expected) || 0; n++; } });
+    if (!n) { _toast('Hamma qator sanalgan', 'info'); return; }
+    _cnt.dirty = true; renderCountRows(); renderCountSum(); saveCount(true);
+    _toast(n + ' ta qator hisobdagidek to\'ldirildi', 'success');
+  }
+  function addCountRow() {
+    const name = prompt('Mahsulot nomi (omborda topilgan, ro\'yxatda yo\'q tovar):');
+    if (!name || !name.trim()) return;
+    let color = '';
+    if (_whCfg.variantEnabled !== false) color = (prompt((_whCfg.variantLabel || 'Variant') + ' (bo\'sh qoldirsa — variantsiz):') || '').trim();
+    const qty = Number(prompt('Sanalgan miqdor:', '1'));
+    if (!Number.isInteger(qty) || qty < 0) { _toast('Miqdor butun son bo\'lsin', 'error'); return; }
+    const key = name.trim().toLowerCase() + '|' + (color || 'oddiy').toLowerCase();
+    const ex = _cnt.sheet.items.find(it => (it.productName.toLowerCase() + '|' + String(it.color || 'oddiy').toLowerCase()) === key);
+    if (ex) ex.actual = qty;
+    else _cnt.sheet.items.push({ productName: name.trim(), color: color || 'oddiy', expected: 0, actual: qty, added: true });
+    _cnt.dirty = true; renderCountRows(); renderCountSum(); saveCount(true);
+  }
+  async function saveCount(silent) {
+    const c = _cnt.sheet; if (!c || c.status !== 'draft' || _cnt.saving) return;
+    clearTimeout(_cnt.timer);
+    _cnt.saving = true;
+    const st = document.getElementById('cntSaveState');
+    if (st) st.textContent = 'Saqlanmoqda…';
+    try {
+      const d = await apiFetch('/api/warehouse/counts/' + c.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: c.items.map(it => ({ productName: it.productName, color: it.color, actual: it.actual })) }) });
+      // Server tozalagan ro'yxat (yangi qatorlar, takrorlar) — fokus yo'qolmasin deb faqat qiymatlarni yangilaymiz
+      if (Array.isArray(d.items) && d.items.length !== c.items.length) { c.items = d.items; renderCountRows(); }
+      _cnt.dirty = false;
+      if (st) st.textContent = 'Saqlandi ' + new Date().toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+      if (!silent) _toast('Saqlandi', 'success');
+    } catch (e) { if (st) st.textContent = 'Saqlanmadi: ' + e.message; _toast(e.message, 'error'); }
+    finally { _cnt.saving = false; }
+  }
+  async function applyCount() {
+    const c = _cnt.sheet;
+    const t = _cntTotals();
+    if (!t.counted) { _toast('Hali hech narsa sanalmagan', 'error'); return; }
+    const msg = `Inventarizatsiya #${c.id} (${c.warehouse}) qo'llansinmi?\n\n` +
+      `Sanalgan: ${t.counted} / ${c.items.length}\nKamomad: ${t.shortage}  ·  Ortiqcha: ${t.surplus}\n\n` +
+      `Sanalgan qatorlarda qoldiq sanalgan songa tenglashtiriladi. Sanalmaganlari o'zgarmaydi. Qo'llangandan keyin hujjatni o'zgartirib bo'lmaydi.`;
+    if (!confirm(msg)) return;
+    try {
+      await saveCount(true);
+      const d = await apiFetch('/api/warehouse/counts/' + c.id + '/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      _toast(`Qo'llandi · ${d.changed} ta qatorda qoldiq tuzatildi`, 'success');
+      _cnt.sheet = Object.assign(d.count, { items: Array.isArray(d.count.items) ? d.count.items : [] });
+      renderCountSheet();
+      loadData();
+    } catch (e) { _toast(e.message, 'error'); }
+  }
+  async function deleteCount() {
+    const c = _cnt.sheet;
+    if (!confirm(`Inventarizatsiya #${c.id} qoralamasi o'chirilsinmi? Zaxiraga ta'sir qilmaydi.`)) return;
+    try {
+      await apiFetch('/api/warehouse/counts/' + c.id, { method: 'DELETE' });
+      _toast('Qoralama o\'chirildi', 'success');
+      _cnt.sheet = null; _cnt.dirty = false;
+      loadCounts(); loadData();
+    } catch (e) { _toast(e.message, 'error'); }
+  }
+  window.addEventListener('beforeunload', (e) => { if (_cnt.dirty) { saveCount(true); e.preventDefault(); e.returnValue = ''; } });
+
+  function openFillModal() {
+    renderWarehouseSelectOptions();
+    document.getElementById('fillModal').classList.remove('hidden');
+  }
+  function closeFillModal() {
+    document.getElementById('fillModal').classList.add('hidden');
+    document.getElementById('fill-warehouse-new').classList.add('hidden');
+    document.getElementById('fill-warehouse-new').value = '';
+    document.getElementById('fillColorDropdown').classList.add('hidden');
+  }
+
+  function openTransferModal() {
+    renderWarehouseSelectOptions();
+    onTransferFromChange();
+    document.getElementById('transferModal').classList.remove('hidden');
+  }
+  function closeTransferModal() {
+    document.getElementById('transferModal').classList.add('hidden');
+    document.getElementById('transferColorDropdown').classList.add('hidden');
+  }
+
+  function openProductModal() { document.getElementById('productModal').classList.remove('hidden'); }
+  function closeProductModal() { document.getElementById('productModal').classList.add('hidden'); }
+
+  async function submitFill() {
+    const warehouseSel = document.getElementById('fill-warehouse').value;
+    const warehouse = warehouseSel === NEW_WAREHOUSE_VALUE
+      ? document.getElementById('fill-warehouse-new').value.trim()
+      : warehouseSel;
+    const productName = document.getElementById('fill-product').value;
+    const color = document.getElementById('fill-color').value.trim();
+    const qty = parseInt(document.getElementById('fill-qty').value);
+    const notes = document.getElementById('fill-notes').value.trim();
+
+    if (!warehouse || !productName || isNaN(qty) || qty <= 0) {
+      _toast(warehouseSel === NEW_WAREHOUSE_VALUE && !warehouse
+        ? "Yangi ombor nomini kiriting"
+        : "Barcha majburiy maydonlarni to'g'ri to'ldiring", 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSubmitFill');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+
+    try {
+      await apiFetch('/api/warehouse/fill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ warehouse, productName, color, qty, notes })
+      });
+      _toast("Kirim qilindi", 'success');
+      closeFillModal();
+      await loadData();
+    } catch(e) {
+      _toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Kirim qilish';
+    }
+  }
+
+  async function submitTransfer() {
+    const fromWarehouse = document.getElementById('tr-from').value;
+    const toWarehouse = document.getElementById('tr-to').value;
+    const productName = document.getElementById('tr-product').value.trim();
+    const color = document.getElementById('tr-color').value.trim();
+    const qty = parseInt(document.getElementById('tr-qty').value);
+    const notes = document.getElementById('tr-notes').value.trim();
+
+    if (!fromWarehouse || !toWarehouse || !productName || isNaN(qty) || qty <= 0) {
+      _toast("Barcha majburiy maydonlarni to'g'ri to'ldiring", 'error');
+      return;
+    }
+
+    if (fromWarehouse === toWarehouse) {
+      _toast("Bir xil omborlar o'rtasida ko'chirib bo'lmaydi", 'error');
+      return;
+    }
+
+    const colorKey = (color || 'oddiy').toLowerCase().trim();
+    const available = _trColorStockMap[colorKey];
+    if (available != null && qty > available) {
+      _toast(`"${fromWarehouse}"da yetarli zaxira yo'q — mavjud: ${available} ta`, 'error');
+      return;
+    }
+
+    const btn = document.getElementById('btnSubmitTransfer');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ko\'chirilmoqda...';
+
+    try {
+      await apiFetch('/api/warehouse/transfer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fromWarehouse, toWarehouse, productName, color, qty, notes })
+      });
+      _toast("Ko'chirildi muvaffaqiyatli", 'success');
+      closeTransferModal();
+      await loadData();
+    } catch(e) {
+      _toast(e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Ko\'chirish';
+    }
+  }
+
+  // ── RENAME / DELETE COLOR VARIANT ──
+  function initiateColorRename(event, textEl, productName, oldColor) {
+    event.stopPropagation();
+    const newColor = prompt(`"${productName}" uchun "${oldColor}" rangi nomini yangilang:`, oldColor);
+    if (!newColor || newColor.trim() === '' || newColor.trim() === oldColor) return;
+
+    apiFetch('/api/warehouse/rename-color', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productName, oldColor, newColor: newColor.trim() })
+    }).then(res => {
+      _toast(res.message || "Rang nomi yangilandi", 'success');
+      loadData();
+    }).catch(e => {
+      _toast(e.message, 'error');
+    });
+  }
+
+  async function deleteColorVariant(event, productName, color) {
+    event.stopPropagation();
+    if (!confirm(`"${productName}" mahsulotidan "${color}" rangini (variantini) o'chirishni tasdiqlaysizmi?`)) return;
+
+    try {
+      await apiFetch('/api/warehouse/delete-color', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productName, color })
+      });
+      _toast(`"${color}" rangi o'chirildi`, 'success');
+      await loadData();
+    } catch(e) {
+      _toast(e.message, 'error');
+    }
+  }
+
+  // ── CATALOG MANAGEMENT ──
+  function renderProductList() {
+    const container = document.getElementById('productCatalogList');
+    if (!container) return;
+    if (!_productCatalog.length) {
+      container.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-tertiary); font-size:13px;">Hozircha mahsulot turlari yaratilmagan</div>';
+      return;
+    }
+    const canCatalog = _can('warehouse.catalog');
+    container.innerHTML = _productCatalog.map(p => {
+      const hasPrice = p.price != null && p.price !== '';
+      const priceHtml = canCatalog
+        ? `<span style="display:inline-flex; align-items:center; gap:6px;">
+             <input type="number" min="0" step="1" class="form-control wh-price-input" value="${hasPrice ? Number(p.price) : ''}" data-orig="${hasPrice ? Number(p.price) : ''}" placeholder="0"
+               title="Tan narx (so'm) — Enter yoki boshqa joyga bosganda saqlanadi"
+               onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}"
+               onblur="saveCatalogPrice(${Number(p.id)}, this)">
+             <span style="font-size:11.5px; color:var(--text-tertiary); font-weight:600;">so'm</span>
+           </span>`
+        : (hasPrice
+            ? `<span style="font-size:12.5px; font-weight:700; color:var(--text-secondary);">${_fmtSum(p.price)} so'm</span>`
+            : '');
+      return `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--border);">
+        <span style="font-size:13.5px; font-weight:700; color:var(--text-primary); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;">${_esc(p.name)}</span>
+        ${priceHtml}
+        <button data-perm="warehouse.catalog" class="btn btn-ghost btn-sm" onclick="deleteProductCategory(${Number(p.id)}, ${_jsArg(p.name)})" style="color:var(--danger); font-size:11px; padding:2px 8px; flex-shrink:0;">O'chirish</button>
+      </div>`;
+    }).join('');
+  }
+
+  // Katalogdagi tan narxni qatorda tahrirlash: Enter/blur → PATCH
+  async function saveCatalogPrice(id, inp) {
+    if (!inp) return;
+    const raw = String(inp.value || '').trim();
+    const orig = inp.getAttribute('data-orig') || '';
+    if (raw === orig) return;
+    if (raw !== '' && (isNaN(Number(raw)) || Number(raw) < 0)) {
+      _toast('Narx noto\'g\'ri — 0 yoki undan katta son kiriting', 'error');
+      inp.value = orig;
+      return;
+    }
+    const price = raw === '' ? 0 : Number(raw);
+    inp.disabled = true;
+    try {
+      await apiFetch('/api/product-catalog/' + Number(id), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ price })
+      });
+      inp.setAttribute('data-orig', raw === '' ? '' : String(price));
+      const p = _productCatalog.find(x => Number(x.id) === Number(id));
+      if (p) p.price = price;
+      _toast('Tan narx saqlandi: ' + _fmtSum(price) + ' so\'m', 'success');
+    } catch (e) {
+      _toast(e.message || 'Narxni saqlab bo\'lmadi', 'error');
+      inp.value = orig;
+    } finally {
+      inp.disabled = false;
+    }
+  }
+
+  async function addProductCategory() {
+    const input = document.getElementById('newCatName');
+    const name = input.value.trim();
+    if (!name) { _toast("Mahsulot turi nomini kiriting", 'error'); return; }
+
+    try {
+      await apiFetch('/api/product-catalog', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      _toast("Mahsulot turi qo'shildi", 'success');
+      input.value = '';
+      await loadProducts();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  async function deleteProductCategory(id, name) {
+    if (!confirm(`"${name}" mahsulot turini o'chirishni tasdiqlaysizmi?`)) return;
+    try {
+      await apiFetch('/api/product-catalog/' + id, { method: 'DELETE' });
+      _toast("Mahsulot turi o'chirildi", 'success');
+      await loadProducts();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  // ── OMBORLARNI BOSHQARISH (har bir korxona o'zi sozlaydi) ──
+  let _warehouseAdminData = [];
+
+  function openWarehouseAdminModal() {
+    document.getElementById('warehouseAdminModal').classList.remove('hidden');
+    loadWarehousesAdmin();
+  }
+  function closeWarehouseAdminModal() {
+    document.getElementById('warehouseAdminModal').classList.add('hidden');
+  }
+
+  async function loadWarehousesAdmin() {
+    try {
+      _warehouseAdminData = await apiFetch('/api/warehouse/list-warehouses');
+      renderWarehouseAdminList();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  function renderWarehouseAdminList() {
+    const container = document.getElementById('warehouseAdminList');
+    if (!container) return;
+    if (!_warehouseAdminData.length) {
+      container.innerHTML = '<div style="padding:20px; text-align:center; color:var(--text-tertiary); font-size:13px;">Hali birorta ombor qo\'shilmagan — yuqoridan birinchisini kiriting</div>';
+      return;
+    }
+    container.innerHTML = _warehouseAdminData.map(w => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-bottom:1px solid var(--border);">
+        <span style="font-size:13.5px; font-weight:700; color:var(--text-primary);"><i class="fas fa-building" style="color:var(--text-tertiary); margin-right:8px; font-size:12px;"></i>${_esc(w.name)}</span>
+        <div style="display:flex; gap:6px;">
+          <button data-perm="warehouse.edit" class="btn btn-ghost btn-sm" onclick="renameWarehouseAdmin(${Number(w.id)}, ${_jsArg(w.name)})" style="font-size:11px; padding:2px 8px;" title="Nomini o'zgartirish"><i class="fas fa-edit"></i></button>
+          <button data-perm="warehouse.delete" class="btn btn-ghost btn-sm" onclick="deleteWarehouseAdmin(${Number(w.id)}, ${_jsArg(w.name)})" style="color:var(--danger); font-size:11px; padding:2px 8px;" title="Omborni o'chirish"><i class="fas fa-trash-alt"></i></button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function addWarehouseAdmin() {
+    const input = document.getElementById('newWarehouseName');
+    const name = input.value.trim();
+    if (!name) { _toast("Ombor nomini kiriting", 'error'); return; }
+    try {
+      await apiFetch('/api/warehouse/create-warehouse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      _toast(`"${name}" ombori qo'shildi`, 'success');
+      input.value = '';
+      await loadWarehousesAdmin();
+      await loadData();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  async function renameWarehouseAdmin(id, oldName) {
+    const newName = prompt(`"${oldName}" uchun yangi nom kiriting:`, oldName);
+    if (!newName || !newName.trim() || newName.trim() === oldName) return;
+    try {
+      const res = await apiFetch('/api/warehouse/rename-warehouse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, name: newName.trim() })
+      });
+      _toast(res.message || "Nom o'zgartirildi", 'success');
+      await loadWarehousesAdmin();
+      await loadData();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  async function deleteWarehouseAdmin(id, name) {
+    if (!confirm(`"${name}" omborini o'chirishni tasdiqlaysizmi?`)) return;
+    try {
+      const res = await apiFetch('/api/warehouse/delete-warehouse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      _toast(res.message || "Ombor o'chirildi", 'success');
+      await loadWarehousesAdmin();
+      await loadData();
+    } catch(e) { _toast(e.message, 'error'); }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadWarehouseConfig();
+    loadData();
+    loadProducts();
+  });
+</script>
+
+<%- include('../layouts/footer') %>

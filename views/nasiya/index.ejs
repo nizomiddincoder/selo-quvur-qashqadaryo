@@ -1,0 +1,262 @@
+<%- include('../layouts/header', { title: 'Nasiya', activePage: 'nasiya-list', user: user }) %>
+<%#
+  NASIYA — muddatli to'lov shartnomalari.
+  Ma'lumot: GET /api/nasiya/list-deals (holat serverda: qoldiq, muddati
+  o'tgan summa/kun, keyingi to'lov, oylar). To'lov — umumiy oyna (_shared).
+  Yangi shartnoma: POST /api/nasiya/contracts (jadval + eslatmalar bilan).
+%>
+<%- include('_shared', { me: me }) %>
+<style>
+  .ns-c-row { grid-template-columns: minmax(0,1.5fr) minmax(0,1.2fr) 150px 170px 150px 110px; }
+  @media (max-width: 1100px) { .ns-c-row { grid-template-columns: minmax(0,1.4fr) 150px 150px 100px; } .ns-c-row .c-prod, .ns-c-row .c-next { display:none; } }
+  @media (max-width: 700px) { .ns-c-row { grid-template-columns: minmax(0,1fr) 110px; } .ns-c-row .c-over { display:none; } }
+</style>
+
+<div class="ns" id="ns">
+  <header class="ns-head">
+    <div>
+      <h1>Nasiya</h1>
+      <p id="nsLine">Muddatli to'lov shartnomalari</p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a class="ns-btn" href="/nasiya/qarzdorlar"><i class="fas fa-user-clock"></i> Qarzdorlar</a>
+      <% if (me.can.create) { %><button type="button" class="ns-btn pri" onclick="nsOpenNew()"><i class="fas fa-plus"></i> Shartnoma</button><% } %>
+    </div>
+  </header>
+
+  <section class="ns-kpis" id="nsKpis"></section>
+
+  <div class="ns-tools">
+    <div style="display:flex; gap:6px; flex-wrap:wrap;" id="nsFilters"></div>
+    <input type="search" class="ns-search" id="nsQ" placeholder="Mijoz, telefon, mahsulot…" autocomplete="off">
+  </div>
+
+  <div class="ns-table" id="nsList"><div class="ns-empty"><div class="spinner"></div></div></div>
+</div>
+
+<!-- Shartnoma tafsiloti -->
+<div class="ns-drawer-bg" id="nsBg" onclick="nsCloseDrawer()"></div>
+<aside class="ns-drawer ns" id="nsDrawer" aria-hidden="true"></aside>
+
+<!-- Yangi shartnoma -->
+<div class="modal-overlay hidden" id="nsNewModal">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-header">
+      <h2><i class="fas fa-file-signature" style="color:var(--accent); margin-right:8px;"></i> Yangi nasiya shartnomasi</h2>
+      <button class="modal-close" type="button" onclick="nsCloseNew()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid form-grid-2" style="gap:10px;">
+        <div class="form-group"><label class="form-label">Mijoz ismi *</label><input id="nn-name" class="form-control" maxlength="120"></div>
+        <div class="form-group"><label class="form-label">Telefon</label><input id="nn-phone" class="form-control" maxlength="30" placeholder="+998"></div>
+        <div class="form-group"><label class="form-label">Mahsulot / xizmat *</label><input id="nn-product" class="form-control" maxlength="200" list="nn-products"><datalist id="nn-products"></datalist></div>
+        <div class="form-group"><label class="form-label">Shahar</label><input id="nn-city" class="form-control" maxlength="80"></div>
+        <div class="form-group"><label class="form-label">Shartnoma summasi *</label><input id="nn-amount" type="number" min="1" step="any" class="form-control" oninput="nsNewPreview()"></div>
+        <div class="form-group"><label class="form-label">Boshlang'ich to'lov</label><input id="nn-down" type="number" min="0" step="any" class="form-control" value="0" oninput="nsNewPreview()"></div>
+        <div class="form-group"><label class="form-label">Muddat (oy) *</label><input id="nn-months" type="number" min="1" max="120" step="1" class="form-control" value="6" oninput="nsNewPreview()">
+          <div class="ns-seg" style="margin-top:6px;" id="nn-mq"><button type="button" data-n="3">3</button><button type="button" data-n="6" class="on">6</button><button type="button" data-n="9">9</button><button type="button" data-n="12">12</button></div></div>
+        <div class="form-group"><label class="form-label">Birinchi to'lov kuni *</label><input id="nn-first" type="date" class="form-control" oninput="nsNewPreview()"></div>
+        <div class="form-group" id="nn-cur-wrap" hidden><label class="form-label">Valyuta</label><select id="nn-cur" class="form-control" onchange="nsNewPreview()"><option value="UZS">so'm</option><option value="USD">$</option><option value="EUR">€</option></select></div>
+      </div>
+      <div class="form-group"><label class="form-label">Izoh</label><input id="nn-notes" class="form-control" maxlength="500" placeholder="Masalan: kafil, hujjat raqami"></div>
+      <div class="ns-preview" id="nn-preview"></div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" onclick="nsCloseNew()">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" id="nn-save" onclick="nsSaveNew()"><i class="fas fa-check"></i> Shartnomani saqlash</button>
+    </div>
+  </div>
+</div>
+
+<!-- Jadval tuzish (jadvalsiz shartnoma uchun) -->
+<div class="modal-overlay hidden" id="nsSchedModal">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header"><h2>Jadval tuzish</h2><button class="modal-close" type="button" onclick="document.getElementById('nsSchedModal').classList.add('hidden')">&times;</button></div>
+    <div class="modal-body">
+      <p class="ns-sub" style="white-space:normal; margin:0 0 10px;">To'lovlar tarixi o'zgarmaydi — oylar to'langan summadan avtomatik qoplanadi.</p>
+      <div class="form-grid form-grid-2" style="gap:10px;">
+        <div class="form-group"><label class="form-label">Boshlang'ich (jadvaldan tashqari)</label><input id="sc-down" type="number" min="0" step="any" class="form-control" value="0"></div>
+        <div class="form-group"><label class="form-label">Muddat (oy)</label><input id="sc-months" type="number" min="1" max="120" class="form-control" value="6"></div>
+        <div class="form-group"><label class="form-label">Birinchi to'lov kuni</label><input id="sc-first" type="date" class="form-control"></div>
+      </div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" onclick="document.getElementById('nsSchedModal').classList.add('hidden')">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" onclick="nsSaveSchedule()"><i class="fas fa-check"></i> Saqlash</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var S = { list: [], filter: 'active', q: '', open: null, base: 'UZS', openContract: null };
+  var $ = function (id) { return document.getElementById(id); };
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function plusDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
+  function nextMonth() { var d = new Date(); d.setMonth(d.getMonth() + 1); return ymd(d); }
+  var FILTERS = [
+    ['active', 'Faol', function (c) { return !c.closed; }],
+    ['overdue', 'Muddati o\'tgan', function (c) { return !c.closed && c.overdueDays > 0; }],
+    ['week', '7 kunda to\'lov', function (c) { return !c.closed && c.next && c.next.date <= plusDays(7); }],
+    ['nosched', 'Jadvalsiz', function (c) { return !c.closed && !c.months; }],
+    ['closed', 'Yopilgan', function (c) { return c.closed; }],
+    ['all', 'Hammasi', function () { return true; }]
+  ];
+  var mBase = function (v) { return nsMoney(v, S.base); };
+
+  async function load() {
+    try {
+      var d = await nsApi('/api/nasiya/list-deals');
+      S.list = d.contracts || []; S.base = d.baseCurrency || 'UZS';
+      render();
+      if (S.open) openDrawer(S.open, true);
+      else if (/^#\d+$/.test(location.hash)) { S.filter = 'all'; render(); openDrawer(Number(location.hash.slice(1))); try { history.replaceState(null, '', '/nasiya'); } catch (e) {} }
+    } catch (e) { $('nsList').innerHTML = '<div class="ns-empty"><div class="em">⚠️</div><h3>Yuklab bo\'lmadi</h3><p>' + nsEsc(e.message) + '</p></div>'; }
+  }
+
+  function kpi(k, v, s, ic, col, f) {
+    var open = f ? '<button type="button" data-f="' + f + '"' : '<div';
+    return open + ' class="ns-kpi' + (f && S.filter === f ? ' on' : '') + '" style="--k-c:' + col + '"><div class="k"><i class="fas ' + ic + '"></i> ' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + (f ? '</button>' : '</div>');
+  }
+
+  function render() {
+    var act = S.list.filter(function (c) { return !c.closed; });
+    var sum = function (arr, f) { return arr.reduce(function (s, c) { return s + (Number(c[f]) || 0); }, 0); };
+    var over = act.filter(function (c) { return c.overdueDays > 0; });
+    var me = new Date(); var monthEnd = ymd(new Date(me.getFullYear(), me.getMonth() + 1, 0));
+    var dueMonth = 0;
+    act.forEach(function (c) { if (c.currency !== S.base) return; (c.installments || []).forEach(function (i) { var left = i.amount - (i.paidAmount || 0); if (left > 0.5 && i.dueDate <= monthEnd) dueMonth += left; }); });
+    $('nsKpis').innerHTML =
+      kpi('Qoldiq qarz', mBase(sum(act, 'remainingBase')), act.length + ' ta faol shartnoma', 'fa-sack-dollar', '#4f46e5') +
+      kpi('Muddati o\'tgan', mBase(sum(over, 'overdueBase')), over.length + ' ta shartnoma', 'fa-triangle-exclamation', '#ef4444', 'overdue') +
+      kpi('Shu oy kutilmoqda', mBase(dueMonth), 'oy oxirigacha jadval bo\'yicha', 'fa-calendar-check', '#0ea5e9', 'week') +
+      kpi('Yopilgan', S.list.length - act.length, 'to\'liq to\'langan', 'fa-circle-check', '#10b981', 'closed');
+    $('nsLine').textContent = over.length ? over.length + " ta shartnomada to'lov kechikkan" : "Muddatli to'lov shartnomalari";
+    $('nsFilters').innerHTML = FILTERS.map(function (f) { return '<button type="button" class="ns-chip' + (S.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + ' <span class="n">' + S.list.filter(f[2]).length + '</span></button>'; }).join('');
+    var fn = (FILTERS.find(function (f) { return f[0] === S.filter; }) || FILTERS[0])[2];
+    var q = S.q.toLowerCase(), qd = q.replace(/\D/g, '');
+    var rows = S.list.filter(fn).filter(function (c) {
+      if (!q) return true;
+      var hay = [c.client && c.client.name, c.productName, c.client && c.client.city].join(' ').toLowerCase();
+      var ph = c.client ? String(c.client.phone || '').replace(/\D/g, '') : '';
+      return hay.indexOf(q) !== -1 || (qd.length >= 3 && ph.indexOf(qd) !== -1);
+    }).sort(function (a, b) { return (b.overdueDays - a.overdueDays) || ((a.next ? a.next.date : '9') < (b.next ? b.next.date : '9') ? -1 : 1); });
+    if (!rows.length) {
+      $('nsList').innerHTML = '<div class="ns-empty"><div class="em">' + (S.list.length ? '🔍' : '📄') + '</div><h3>' + (S.list.length ? 'Bu filtr bo\'yicha shartnoma yo\'q' : 'Hali nasiya shartnomasi yo\'q') + '</h3>' +
+        (!S.list.length && NS_ME.can.create ? '<p>«+ Shartnoma» tugmasi bilan birinchisini qo\'shing — jadval va eslatmalar o\'zi tuziladi.</p>' : '') + '</div>';
+      return;
+    }
+    $('nsList').innerHTML = '<div class="ns-row ns-c-row hdr"><div>Mijoz</div><div class="c-prod">Mahsulot · oylar</div><div>Qoldiq</div><div class="c-over">Muddati o\'tgan</div><div class="c-next">Keyingi to\'lov</div><div></div></div>' +
+      rows.map(function (c) {
+        return '<div class="ns-row ns-c-row" data-open="' + c.id + '">' +
+          '<div style="min-width:0"><div class="ns-name">' + nsEsc(c.client ? c.client.name : '—') + '</div><div class="ns-sub">' + (c.client && c.client.phone ? '<a href="tel:' + nsEsc(c.client.phone) + '" data-stop="1">' + nsEsc(c.client.phone) + '</a>' : '') + (c.manager ? ' · ' + nsEsc(c.manager.name) : '') + '</div></div>' +
+          '<div class="c-prod" style="min-width:0"><div class="ns-sub" style="color:var(--text-primary); font-weight:600;">' + nsEsc(c.productName || '') + '</div>' + nsPills(c) + '</div>' +
+          '<div><div class="ns-money">' + nsMoney(c.remaining, c.currency) + '</div><div class="ns-bar" title="' + c.percent + '% to\'langan"><span style="width:' + c.percent + '%"></span></div></div>' +
+          '<div class="c-over">' + (c.closed ? '<span class="ns-badge ok">Yopilgan</span>' : nsBucketBadge(c)) + '</div>' +
+          '<div class="c-next">' + (c.next ? '<div class="ns-money" style="font-size:12.5px">' + nsDate(c.next.date) + '</div><div class="ns-sub">' + nsMoney(c.next.amount, c.currency) + '</div>' : '<span class="ns-sub">—</span>') + '</div>' +
+          '<div style="text-align:right">' + (!c.closed && NS_ME.can.pay ? '<button type="button" class="ns-btn ok sm" data-pay="' + c.id + '"><i class="fas fa-plus"></i> To\'lov</button>' : '') + '</div>' +
+        '</div>';
+      }).join('');
+  }
+
+  // ── Tafsilot paneli ──
+  async function openDrawer(id, silent) {
+    S.open = Number(id);
+    var el = $('nsDrawer');
+    if (!silent) { el.innerHTML = '<div class="ns-empty"><div class="spinner"></div></div>'; el.classList.add('open'); $('nsBg').classList.add('open'); }
+    try {
+      var d = await nsApi('/api/nasiya/contracts/' + S.open);
+      var c = d.contract, pays = d.payments || [], today = nsToday();
+      S.openContract = c;
+      el.innerHTML =
+        '<div class="ns-dh"><div style="flex:1; min-width:0"><h2>' + nsEsc(c.client ? c.client.name : '') + '</h2><div class="ns-sub">' + nsEsc(c.productName || '') + (c.client && c.client.phone ? ' · <a href="tel:' + nsEsc(c.client.phone) + '">' + nsEsc(c.client.phone) + '</a>' : '') + '</div></div>' +
+          '<button class="ns-btn ic" type="button" onclick="nsCloseDrawer()"><i class="fas fa-xmark"></i></button></div>' +
+        '<div class="ns-db">' +
+          '<div class="ns-sum"><div><div class="k">Shartnoma</div><div class="v">' + nsMoney(c.amount, c.currency) + '</div></div><div><div class="k">To\'langan</div><div class="v" style="color:#059669">' + nsMoney(c.paid, c.currency) + '</div></div><div><div class="k">Qoldiq</div><div class="v">' + nsMoney(c.remaining, c.currency) + '</div></div></div>' +
+          (c.overdueDays ? '<div class="ns-box" style="border-color:rgba(239,68,68,.35)"><b style="color:#dc2626">' + c.overdueDays + ' kun kechikkan</b> — muddati o\'tgan ' + nsMoney(c.overdueAmount, c.currency) + ' (' + nsDate(c.overdueSince) + ' dan)</div>' : '') +
+          '<div class="ns-box"><h4><span>To\'lov jadvali · ' + c.paidMonths + '/' + c.months + ' oy</span>' + (NS_ME.can.edit && !c.closed ? '<button class="ns-btn sm" type="button" onclick="nsOpenSchedule()">' + (c.months ? 'Qayta tuzish' : 'Jadval tuzish') + '</button>' : '') + '</h4>' +
+            (c.months ? '<table class="ns-mini"><thead><tr><th>Oy</th><th>Muddat</th><th class="r">Summa</th><th class="r">To\'langan</th><th></th></tr></thead><tbody>' + c.installments.map(function (i) {
+              var left = i.amount - (i.paidAmount || 0), over = left > 0.5 && i.dueDate < today;
+              var st = left <= 0.5 ? '<span class="ns-badge ok">✓</span>' : over ? '<span class="ns-badge bad">kechikkan</span>' : (i.paidAmount > 0 ? '<span class="ns-badge warn">qisman</span>' : '');
+              return '<tr><td>' + nsEsc(i.month || '') + '</td><td>' + nsDate(i.dueDate) + '</td><td class="r">' + nsMoney(i.amount, c.currency) + '</td><td class="r">' + (i.paidAmount ? nsMoney(i.paidAmount, c.currency) : '—') + '</td><td class="r">' + st + '</td></tr>';
+            }).join('') + '</tbody></table>' : '<div class="ns-sub" style="white-space:normal">Jadval tuzilmagan — muddati o\'tganlik va eslatmalar jadvalsiz ishlamaydi.</div>') +
+          '</div>' +
+          '<div class="ns-box"><h4><span>To\'lovlar tarixi · ' + pays.length + '</span>' + (!c.closed && NS_ME.can.pay ? '<button class="ns-btn ok sm" type="button" data-pay="' + c.id + '"><i class="fas fa-plus"></i> To\'lov</button>' : '') + '</h4>' +
+            (pays.length ? '<table class="ns-mini"><tbody>' + pays.slice().reverse().map(function (p) {
+              return '<tr><td>' + nsDate(String(p.paidAt).slice(0, 10)) + '</td><td>' + nsEsc(p.methodLabel || p.method || '') + '<div class="ns-sub">' + nsEsc(p.note || '') + (p.by ? ' · ' + nsEsc(p.by) : '') + '</div></td><td class="r ns-money">' + nsMoney(p.amount, c.currency) + '</td><td class="r">' + (NS_ME.can.pay ? '<button class="ns-btn ic sm" type="button" title="Bekor qilish" data-undo="' + p.id + '"><i class="fas fa-rotate-left"></i></button>' : '') + '</td></tr>';
+            }).join('') + '</tbody></table>' : '<div class="ns-sub">Hali to\'lov yo\'q</div>') +
+          '</div>' +
+          (c.notes ? '<div class="ns-box"><h4>Izoh</h4><div style="font-size:13px; white-space:pre-wrap">' + nsEsc(c.notes) + '</div></div>' : '') +
+          '<a class="ns-btn" href="/deals?openDealId=' + Number(c.id) + '"><i class="fas fa-arrow-up-right-from-square"></i> Sdelkani ochish</a>' +
+        '</div>';
+    } catch (e) { el.innerHTML = '<div class="ns-empty"><h3>' + nsEsc(e.message) + '</h3></div>'; }
+  }
+  window.nsCloseDrawer = function () { S.open = null; $('nsDrawer').classList.remove('open'); $('nsBg').classList.remove('open'); };
+
+  window.nsOpenSchedule = function () {
+    $('sc-first').value = nextMonth();
+    $('sc-down').value = S.openContract ? Math.round(S.openContract.paid) : 0;
+    $('nsSchedModal').classList.remove('hidden');
+  };
+  window.nsSaveSchedule = async function () {
+    try {
+      await nsApi('/api/nasiya/contracts/' + S.open + '/schedule', 'POST', { downPayment: Number($('sc-down').value) || 0, months: Number($('sc-months').value), firstDue: $('sc-first').value });
+      $('nsSchedModal').classList.add('hidden'); nsToast('Jadval tuzildi', 'success'); load();
+    } catch (e) { nsToast(e.message, 'error'); }
+  };
+
+  // ── Yangi shartnoma ──
+  window.nsOpenNew = function () {
+    ['nn-name', 'nn-phone', 'nn-product', 'nn-city', 'nn-amount', 'nn-notes'].forEach(function (id) { $(id).value = ''; });
+    $('nn-down').value = 0; $('nn-months').value = 6; $('nn-first').value = nextMonth();
+    $('nn-cur-wrap').hidden = !(window.SELO_FX && window.SELO_FX.enabled);
+    $('nn-products').innerHTML = Array.from(new Set(S.list.map(function (c) { return c.productName; }).filter(Boolean))).map(function (n) { return '<option value="' + nsEsc(n) + '">'; }).join('');
+    nsNewPreview();
+    $('nsNewModal').classList.remove('hidden');
+    setTimeout(function () { $('nn-name').focus(); }, 30);
+  };
+  window.nsCloseNew = function () { $('nsNewModal').classList.add('hidden'); };
+  window.nsNewPreview = function () {
+    var T = Number($('nn-amount').value) || 0, D = Number($('nn-down').value) || 0, n = Math.floor(Number($('nn-months').value) || 0), cur = $('nn-cur').value || 'UZS';
+    document.querySelectorAll('#nn-mq [data-n]').forEach(function (b) { b.classList.toggle('on', Number(b.getAttribute('data-n')) === n); });
+    var el = $('nn-preview');
+    if (!T || !n) { el.innerHTML = 'Summa va muddatni kiriting — jadval shu yerda ko\'rinadi.'; return; }
+    if (D >= T) { el.innerHTML = '<b style="color:#dc2626">Boshlang\'ich to\'lov shartnoma summasidan kam bo\'lsin</b>'; return; }
+    var per = Math.floor((T - D) / n), last = (T - D) - per * (n - 1);
+    el.innerHTML = (D ? 'Boshlang\'ich <b>' + nsMoney(D, cur) + '</b> · ' : '') + '<b>' + n + ' oy × ' + nsMoney(per, cur) + '</b>' + (last !== per ? ' (oxirgisi ' + nsMoney(last, cur) + ')' : '') +
+      ' · birinchi to\'lov ' + nsDate($('nn-first').value) + '. Har to\'lovdan 3 kun oldin eslatma vazifasi tushadi.';
+  };
+  window.nsSaveNew = async function () {
+    var btn = $('nn-save'); btn.disabled = true;
+    try {
+      var d = await nsApi('/api/nasiya/contracts', 'POST', {
+        clientName: $('nn-name').value.trim(), phone: $('nn-phone').value.trim(), productName: $('nn-product').value.trim(), city: $('nn-city').value.trim(),
+        amount: Number($('nn-amount').value), downPayment: Number($('nn-down').value) || 0, months: Number($('nn-months').value), firstDue: $('nn-first').value,
+        currency: $('nn-cur-wrap').hidden ? 'UZS' : $('nn-cur').value, notes: $('nn-notes').value.trim()
+      });
+      nsToast('Shartnoma saqlandi', 'success'); nsCloseNew(); S.filter = 'active'; await load(); openDrawer(d.dealId);
+    } catch (e) { nsToast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+  };
+
+  // ── Hodisalar ──
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || e.target.closest('[data-stop]')) return;
+    var b = e.target.closest('[data-pay]');
+    if (b) { e.stopPropagation(); var id = Number(b.getAttribute('data-pay')); var c = (S.openContract && S.openContract.id === id) ? S.openContract : S.list.find(function (x) { return x.id === id; }); if (c) nsOpenPay(c, { onDone: load }); return; }
+    b = e.target.closest('[data-undo]');
+    if (b) { if (!confirm("Bu to'lov bekor qilinsinmi? Oylar qayta hisoblanadi.")) return; nsApi('/api/nasiya/payments/' + b.getAttribute('data-undo'), 'DELETE').then(function () { nsToast("To'lov bekor qilindi", 'success'); load(); }).catch(function (er) { nsToast(er.message, 'error'); }); return; }
+    b = e.target.closest('#nn-mq [data-n]');
+    if (b) { $('nn-months').value = b.getAttribute('data-n'); nsNewPreview(); return; }
+    b = e.target.closest('[data-f]');
+    if (b && b.closest('#ns')) { var f = b.getAttribute('data-f'); S.filter = (S.filter === f && f !== 'active') ? 'active' : f; render(); return; }
+    b = e.target.closest('[data-open]');
+    if (b && b.closest('#nsList')) openDrawer(b.getAttribute('data-open'));
+  });
+  var t = null;
+  $('nsQ').addEventListener('input', function () { var v = this.value; clearTimeout(t); t = setTimeout(function () { S.q = v.trim(); render(); }, 200); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.open && document.getElementById('nsPayModal').classList.contains('hidden')) nsCloseDrawer(); });
+  load();
+})();
+</script>
+<%- include('../layouts/footer') %>

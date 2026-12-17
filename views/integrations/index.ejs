@@ -1,0 +1,2298 @@
+<%
+  // SECURITY: sirlar (API kalitlar, tokenlar) sahifa HTML'iga HECH QACHON
+  // yozilmaydi — faqat "saqlangan, oxiri ••••1234" belgisi. Maydon bo'sh
+  // qoldirilsa, saqlangan kalit o'zgarmaydi; yangisini kiritsangiz almashadi.
+  const _secretHint = (v, label) => v ? `Saqlangan (oxiri ••••${String(v).slice(-4)}). Almashtirish uchun yangisini kiriting` : label;
+  const _wzKey = company && (company.wazzupApiKey || ((company.instagramAccessToken || '').length === 32 ? company.instagramAccessToken : ''));
+  const _metaTok = company && (company.instagramAccessToken || '').length > 32 ? company.instagramAccessToken : '';
+%>
+<%- include('../layouts/header', {
+  title: 'Integratsiyalar',
+  activePage: 'integrations',
+  user: user}) %>
+
+<style>
+  .intg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    max-width: 1080px;
+    align-items: start;
+  }
+  @media (max-width: 760px) {
+    .intg-grid { grid-template-columns: 1fr; }
+  }
+  .intg-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: var(--radius-lg, 14px);
+    border: 1px solid var(--border-subtle, var(--border));
+    background: var(--bg-surface);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .intg-card:hover {
+    border-color: var(--border-strong, var(--border));
+    box-shadow: var(--shadow-md, 0 6px 20px -8px rgba(0,0,0,0.12));
+    transform: translateY(-1px);
+  }
+  .intg-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .intg-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 2px;
+  }
+  .intg-card-top,
+  .intg-desc {
+    flex-shrink: 0;
+  }
+  .intg-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .intg-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .intg-icon.compound {
+    position: relative;
+  }
+  .intg-icon.compound i:last-child {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    width: 17px;
+    height: 17px;
+    font-size: 9px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--bg-surface);
+  }
+  .intg-title-row h3 {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .intg-title-row p {
+    margin: 1px 0 0;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+  .intg-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .intg-status-dot.on { background: var(--success, #10B981); box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+  .intg-status-dot.off { background: var(--text-tertiary, #9CA3AF); }
+  .intg-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .intg-badge.on { background: rgba(16,185,129,0.1); color: #10B981; border: 1px solid rgba(16,185,129,0.25); }
+  .intg-badge.off { background: var(--bg-tertiary); color: var(--text-tertiary); border: 1px solid var(--border); }
+  .intg-badge.warn { background: rgba(239,68,68,0.1); color: #EF4444; border: 1px solid rgba(239,68,68,0.25); }
+  .intg-status-dot.warn { background: #EF4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.15); }
+  .intg-desc {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin: 0;
+  }
+  .intg-field-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-tertiary);
+    margin-bottom: 5px;
+  }
+  .intg-copy-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .intg-copy-row input {
+    font-family: 'SFMono-Regular', Menlo, monospace;
+    font-size: 12px;
+  }
+  .intg-copy-btn {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-sm, 8px);
+    border: 1px solid var(--border);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all .15s;
+  }
+  .intg-copy-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .intg-note {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.45;
+  }
+  .intg-note strong { color: var(--text-secondary); }
+  .intg-note.admin-only {
+    background: rgba(255, 149, 0, 0.08);
+    border-color: rgba(255, 149, 0, 0.25);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .intg-note.admin-only i { color: #FF9500; margin-top: 1px; flex-shrink: 0; }
+</style>
+
+<div class="page-header">
+  <div>
+    <h1>Integratsiyalar</h1>
+    <p>Barcha tashqi xizmatlar — leadlar, telefoniya va suhbatlar — shu yerdan bitta joyda ulanadi va boshqariladi.</p>
+  </div>
+  <button class="btn btn-secondary" id="rotate-token-btn" onclick="rotateWebhookToken()" title="Webhook manzillaridagi maxfiy tokenni yangilash">
+    <i class="fas fa-key"></i> Webhook tokenini yangilash
+  </button>
+</div>
+
+<div class="intg-grid">
+
+  <!-- ── WAZZUP24 (Instagram + Telegram) ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('wazzup')) { %>
+  <div class="card intg-card" id="intg-wazzup">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon compound" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4); color:#fff;">
+          <i class="fab fa-instagram"></i>
+          <i class="fab fa-telegram-plane" style="background:#0088cc; color:#fff;"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Wazzup24</h3>
+          <p>Instagram Direct + Telegram suhbatlarini boshqaradi</p>
+        </div>
+      </div>
+      <span id="wz-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Instagram va Telegram mijozlar bilan yozishmalar shu integratsiya orqali CRM ichiga tushadi.
+        Bitta Wazzup24 API kaliti ikkalasini ham yoqadi.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Wazzup24 API Kaliti</div>
+        <%# Eski o'rnatmalarda Wazzup kaliti xato ravishda instagramAccessToken
+     ustuniga tushib qolgan bo'lishi mumkin. Wazzup kaliti doim qat'iy 32
+     belgi, Meta Page Access Token esa ancha uzun — shu bilan ajratamiz,
+     aks holda Meta tokeni Wazzup maydonida ko'rinib qolardi. %>
+        <textarea id="wz-api-key" class="form-control" rows="2" data-has-secret="<%= _wzKey ? '1' : '' %>" placeholder="<%= _secretHint(_wzKey, 'Wazzup24 shaxsiy kabinetidan olingan API key') %>"></textarea>
+      </div>
+
+      <div class="intg-note">
+        <strong>Webhook manzili</strong> (Wazzup24 sozlamalarida ko'rsating):
+        <div class="intg-copy-row" style="margin-top:6px;">
+          <input type="text" id="wz-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('wz-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="wz-save-btn" onclick="saveWazzup()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+      <button class="btn btn-secondary" id="wz-disconnect-btn" onclick="disconnectWazzup()">
+        <i class="fas fa-unlink"></i> Uzish
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── UMNICO (Instagram + Telegram, izohlar bilan) ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('umnico')) { %>
+  <div class="card intg-card" id="intg-umnico">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon compound" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4); color:#fff;">
+          <i class="fab fa-instagram"></i>
+          <i class="fab fa-telegram-plane" style="background:#0088cc; color:#fff;"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Umnico</h3>
+          <p>Instagram (DM + izohlar) va Telegram suhbatlari</p>
+        </div>
+      </div>
+      <span id="um-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Umnico shaxsiy kabinetingizni ulang — Instagram Direct, Instagram
+        post ostidagi izohlar va Telegram xabarlari shu orqali CRM ichiga
+        tushadi. O'zingiz sozlaysiz, hech kim boshqa kompaniyaning
+        ma'lumotini ko'rmaydi.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Umnico API Token</div>
+        <textarea id="um-api-token" class="form-control" rows="2" data-has-secret="<%= company && company.umnicoApiToken ? '1' : '' %>" placeholder="<%= _secretHint(company && company.umnicoApiToken, "Umnico → Sozlamalar → API'dan olingan token") %>"></textarea>
+      </div>
+
+      <div>
+        <div class="intg-field-label">Umnico User ID (ixtiyoriy)</div>
+        <input type="text" id="um-user-id" class="form-control" placeholder="Umnico shaxsiy kabinetingizdagi profil ID (bilmasangiz bo'sh qoldiring)" value="<%= company && company.umnicoUserId ? company.umnicoUserId : '' %>">
+      </div>
+
+      <div class="intg-note">
+        <strong>Webhook manzili</strong> (Umnico → Webhooks bo'limida qo'shing):
+        <div class="intg-copy-row" style="margin-top:6px;">
+          <input type="text" id="um-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('um-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="um-save-btn" onclick="saveUmnico()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+      <button class="btn btn-secondary" id="um-disconnect-btn" onclick="disconnectUmnico()">
+        <i class="fas fa-unlink"></i> Uzish
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── INSTAGRAM AI YORDAMCHISI ── -->
+  <%# "Instagram AI Yordamchisi" — AI-agent, ya'ni Premium imkoniyati.
+      Ilgari bu kartochka hasIntegration('instagram') ostida edi, ya'ni
+      Standart tarifda ham ko'rinardi: foydalanuvchi tugmani bosardi,
+      server esa "AI-agent bu tarifga kirmaydi" deb qaytarardi. Endi
+      kartochka ham server bilan bir xil shartga bo'ysunadi. %>
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('ai')) { %>
+  <div class="card intg-card" id="intg-instagramAi">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon compound" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4); color:#fff;">
+          <i class="fab fa-instagram"></i>
+          <i class="fas fa-sparkles" style="background:#6366f1; color:#fff;"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Instagram AI Yordamchisi</h3>
+          <p>Mijozlarga Instagram'da avtomatik javob beradi</p>
+        </div>
+      </div>
+      <label class="intg-toggle-switch" style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <span id="ig-ai-badge" class="intg-badge off"><span class="intg-status-dot off"></span> O'chirilgan</span>
+        <input type="checkbox" id="ig-ai-enabled" onchange="toggleInstagramAi(this.checked)" style="width:18px; height:18px; cursor:pointer;">
+      </label>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Wazzup24 ulangan bo'lsa, mijoz Instagram'ga yozganda Selo AI operator o'rniga darhol javob yozadi.
+        Operator qo'lda javob yozsa, AI 20 daqiqaga avtomatik to'xtaydi. Kuniga mijoz uchun ko'pi bilan 15 ta AI javobi.
+      </p>
+
+      <div>
+        <div class="intg-field-label">AI qanday gaplashishi kerak? (ohang / uslub)</div>
+        <textarea id="ig-ai-prompt" class="form-control" rows="3" placeholder="Masalan: Do'stona va qisqa gaplash. Mijoz ikkilansa, chegirma taklif qilma — operatorga ulanishni tavsiya qil..."></textarea>
+      </div>
+
+      <div class="intg-note">
+        <i class="fas fa-info-circle"></i>
+        <span>Mahsulot/narx kabi haqiqiy ma'lumotni bu yerga emas,
+          <a href="/ai" style="color:var(--accent); font-weight:600;">Selo AI'dagi "Biznes konteksti"</a>
+          bo'limiga kiriting — ichki chat bilan bir xil maydon.</span>
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="ig-ai-save-btn" onclick="saveInstagramAiSettings()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── YUBORAMAN.UZ ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('yuboraman')) { %>
+  <div class="card intg-card" id="intg-yuboraman">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#10B981,#059669); color:#fff;">
+          <i class="fas fa-paper-plane"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Yuboraman.uz</h3>
+          <p>Leadlarni avtomatik CRM'ga olib keladi</p>
+        </div>
+      </div>
+      <span id="yb-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Yuboraman.uz orqali kelgan har bir lead avtomatik ravishda mijoz va sdelka sifatida yaratiladi.
+        Ulanish uchun quyidagi manzilni Yuboraman.uz paneliga kiriting.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Webhook manzili</div>
+        <div class="intg-copy-row">
+          <input type="text" id="yb-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('yb-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+
+      <div class="intg-note">
+        Manzilning oxiridagi kod — sizning shaxsiy kalitingiz. Uni yuqoridagi to'liq manzil bilan birga
+        Yuboraman.uz paneliga qo'yish kifoya, boshqa hech qanday sozlash shart emas.
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── SAYT FORMASI ── -->
+  <% if (typeof hasIntegration === 'function' && hasIntegration('website')) { %>
+  <div class="card intg-card" id="intg-website">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#3B82F6,#1D4ED8); color:#fff;">
+          <i class="fas fa-globe"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Sayt formasi</h3>
+          <p>Saytdagi ariza formasi to'g'ridan-to'g'ri CRM'ga</p>
+        </div>
+      </div>
+      <span id="site-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Saytingizdagi formani shu manzilga ulang — mijoz formani to'ldirganda u avtomatik
+        sdelka bo'lib tushadi (manba: <b>Sayt orqali</b>). Telefon raqami bir xil bo'lsa, yangi kartochka ochilmaydi.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Forma manzili (action / webhook URL)</div>
+        <div class="intg-copy-row">
+          <input type="text" id="site-form-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('site-form-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+        <div id="site-form-stat" style="font-size:12px; color:var(--text-tertiary); margin-top:6px;"></div>
+        <div id="site-form-error" style="display:none; margin-top:8px; padding:10px 12px; border-radius:8px; border:1px solid rgba(239,68,68,.3); background:rgba(239,68,68,.08); color:#DC2626; font-size:12.5px; line-height:1.5;"></div>
+      </div>
+
+      <div>
+        <div class="intg-field-label">Ruxsat etilgan saytlar (ixtiyoriy)</div>
+        <div class="intg-copy-row">
+          <input type="text" id="site-form-domains" class="form-control" placeholder="masalan: selo.uz, landing.selo.uz" maxlength="1000">
+          <button type="button" class="btn btn-primary btn-sm" id="site-form-save" onclick="saveSiteFormDomains()" style="white-space:nowrap;"><i class="fas fa-save"></i> Saqlash</button>
+        </div>
+        <div style="font-size:12px; color:var(--text-tertiary); margin-top:6px;">
+          Bo'sh qoldirilsa — istalgan saytdan qabul qilinadi. Yozilsa — faqat shu saytlar (va ularning subdomenlari)dan.
+          Tilda/konstruktor webhook'i server orqali yuborgani uchun domen cheklovi bilan ishlamaydi — u holda bo'sh qoldiring.
+        </div>
+      </div>
+
+      <details class="intg-help">
+        <summary>Saytga qo'yiladigan tayyor kod</summary>
+        <div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px; line-height:1.5;">
+          Kodni sayt sahifasiga qo'ying — forma tayyor. O'z formangiz bo'lsa, unga shu manzilni <code>action</code>
+          qilib bering: maydon nomlari erkin (<code>name</code>/<code>ism</code>, <code>phone</code>/<code>telefon</code>);
+          telefon majburiy, qolgan har bir maydon kartochkaga "savol — javob" bo'lib yoziladi, UTM teglari ham saqlanadi.
+          <b>Tilda:</b> Sozlamalar → Formalar → Webhook → shu manzilni qo'ying.
+        </div>
+        <div class="intg-copy-row" style="align-items:flex-start;">
+          <textarea id="site-form-snippet" class="form-control" readonly rows="9" style="font-family:ui-monospace,Menlo,monospace; font-size:11.5px; white-space:pre; resize:vertical;"></textarea>
+          <button type="button" class="intg-copy-btn" onclick="copyField('site-form-snippet')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </details>
+
+      <div class="intg-note">
+        Manzildagi kalit faqat ariza yuborishga yaraydi (boshqa integratsiyalarga kira olmaydi).
+        Spam ko'paysa — kalitni yangilang va saytdagi manzilni almashtiring.
+        <div style="margin-top:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="site-form-rotate" onclick="rotateSiteFormKey()"><i class="fas fa-rotate"></i> Kalitni yangilash</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── TELEFONIYA ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('telephony')) { %>
+  <div class="card intg-card" id="intg-moizvonki">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#34C759,#00a341); color:#fff;">
+          <i class="fas fa-headset"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Telefoniya</h3>
+          <p>Qo'ng'iroqlar tarixi va yozuvlarini oladi</p>
+        </div>
+      </div>
+      <span id="tel-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        <strong>Moizvonki</strong> (Android telefonlar orqali qo'ng'iroqlarni yozib oluvchi xizmat) —
+        webhook yubormaydi, shuning uchun CRM uning API'sidan har daqiqada yangi qo'ng'iroqlarni o'zi so'rab turadi.
+      </p>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+        <div>
+          <div class="intg-field-label">Subdomen (masalan: seloitmoizvonki)</div>
+          <input type="text" id="mz-subdomain" class="form-control" placeholder="seloitmoizvonki">
+        </div>
+        <div>
+          <div class="intg-field-label">Kirish emaili (user_name)</div>
+          <input type="text" id="mz-username" class="form-control" placeholder="email@misol.uz">
+        </div>
+      </div>
+      <div>
+        <div class="intg-field-label">API kaliti (Sozlamalar → Integratsiya)</div>
+        <input type="text" id="mz-apikey" class="form-control" placeholder="Moizvonki panelidan olingan API key">
+      </div>
+
+      <div class="intg-note">
+        Har qanday boshqa IP-telefoniya xizmati (standart webhook yuboradigan) ham ulanishi mumkin:
+        <div class="intg-copy-row" style="margin-top:6px;">
+          <input type="text" id="tel-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('tel-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+        Joriy provayder: <strong id="tel-provider-name">—</strong>. To'liq qo'ng'iroqlar tarixi va operator tahlili
+        <a href="/telephony" style="color:var(--accent); font-weight:600;">Telefoniya sahifasida</a>.
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="mz-save-btn" onclick="saveMoizvonki()">
+        <i class="fas fa-save"></i> Saqlash va ulash
+      </button>
+      <button class="btn btn-secondary" id="mz-disconnect-btn" onclick="disconnectMoizvonki()">
+        <i class="fas fa-unlink"></i> Uzish
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <%# ═══ SIP / IP-TELEFONIYA ULASH ═══
+      Faqat telefoniya moduli bor tarifda ko'rinadi. Mijoz o'z ATS'ini
+      shu yerdan ulaydi — server sozlamasiga tegish shart emas. %>
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('telephony')) { %>
+  <div class="card intg-card" id="intg-sip" style="grid-column: 1 / -1;">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#2563EB,#38BDF8); color:#fff;">
+          <i class="fas fa-network-wired"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>IP-telefoniya (SIP / ATS)</h3>
+          <p>OnlinePBX, Sipuni, Zadarma, Mango, Asterisk — o'z ATS'ingizni ulang</p>
+        </div>
+      </div>
+      <span id="sip-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Ulanmagan</span>
+    </div>
+
+    <p class="intg-desc">
+      ATS ulangach: kelgan qo'ng'iroq avtomatik mijoz kartochkasiga biriktiriladi,
+      qo'ng'iroqlar tarixi va yozuvlari CRM'da saqlanadi, sdelka ichidan
+      to'g'ridan-to'g'ri qo'ng'iroq qilish mumkin bo'ladi.
+    </p>
+
+    <div class="form-group">
+      <label class="form-label">ATS provayderi</label>
+      <select id="sipProviderSelect" class="form-control" onchange="sipProviderChanged()">
+        <option value="">— Provayderni tanlang —</option>
+      </select>
+      <div id="sipProviderIzoh" style="font-size:12px; color:var(--text-tertiary); margin-top:6px;"></div>
+    </div>
+
+    <div id="sipFields"></div>
+
+    <div id="sipWebhookBlok" style="display:none; margin-top:14px;">
+      <label class="form-label">Webhook manzili (ATS sozlamasiga qo'ying)</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="sip-webhook-url" class="form-control" readonly>
+        <button class="btn btn-secondary" onclick="copyField('sip-webhook-url')" title="Nusxa olish">
+          <i class="fas fa-copy"></i>
+        </button>
+      </div>
+      <div id="sipWebhookYordam" class="intg-hint" style="margin-top:8px;"></div>
+    </div>
+
+    <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
+      <button class="btn btn-primary" id="sipSaveBtn" onclick="saveSipConfig()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+      <button class="btn btn-secondary" id="sipTestBtn" onclick="testSipConfig()">
+        <i class="fas fa-plug-circle-check"></i> Ulanishni tekshirish
+      </button>
+      <button class="btn btn-ghost" id="sipClearBtn" onclick="clearSipConfig()" style="color:var(--danger);">
+        <i class="fas fa-unlink"></i> Uzish
+      </button>
+    </div>
+    <div id="sipNatija" style="margin-top:12px; font-size:13px;"></div>
+  </div>
+  <% } %>
+
+
+  <!-- ── TELEGRAM BOT (BotFather) ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('telegram')) { %>
+  <div class="card intg-card" id="intg-telegramBot">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#2AABEE,#229ED9); color:#fff;">
+          <i class="fab fa-telegram-plane"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Telegram Bot</h3>
+          <p>To'g'ridan-to'g'ri bot orqali leadlar va hisobotlar</p>
+        </div>
+      </div>
+      <span id="tgbot-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Wazzup24'siz, to'g'ridan-to'g'ri o'z Telegram botingiz orqali ham ulanish mumkin. Quyidagi manzilni
+        botingizga bog'lasangiz, kelgan har bir xabar/lead sizning hisobingizga (aynan shu kompaniyaga)
+        avtomatik tushadi.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Webhook manzili</div>
+        <div class="intg-copy-row">
+          <input type="text" id="tgbot-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('tgbot-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+
+      <div class="intg-note">
+        Manzilni <a href="https://core.telegram.org/bots/api#setwebhook" target="_blank" rel="noopener" style="color:var(--accent); font-weight:600;">Telegram Bot API</a>'ning
+        <strong>setWebhook</strong> so'rovi orqali BotFather'dan olingan botingizga bog'lang — xabarlar shu manzil orqali to'g'ridan-to'g'ri sizning hisobingizga tushadi.
+      </div>
+
+      <div class="intg-note admin-only">
+        <i class="fas fa-info-circle"></i>
+        <span>Botdan mijozga <strong>javob yozib yuborish</strong> hozircha faqat platformaning umumiy botidan amalga oshiriladi (kiruvchi xabarlar to'g'ri kompaniyaga tushsa ham). Alohida botingizdan javob yozdirish kerak bo'lsa, texnik qo'llab-quvvatlashga murojaat qiling.</span>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── ESKIZ.UZ SMS ──
+       Login/parol shu yerda emas, SMS rassilka → Sozlamalar'da kiritiladi:
+       test SMS, balans va moderatsiya haqidagi izoh o'sha yerda bir joyda. -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('eskiz')) { %>
+  <div class="card intg-card" id="intg-eskiz">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#FBBF24,#F59E0B); color:#fff;">
+          <i class="fas fa-sms"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Eskiz SMS</h3>
+          <p>Mijozlarga ommaviy va yakka SMS (Eskiz.uz)</p>
+        </div>
+      </div>
+      <span id="eskiz-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Eskiz.uz kabinetingizni ulang — CRM'dagi mijozlarga bosqich, manba yoki shahar bo'yicha
+        rassilka yuborasiz, har bir SMS holati (yuborildi / yetkazildi) tarixda saqlanadi.
+        Eskiz har bir SMS matnini moderatsiya qiladi: matnni avval Eskiz kabinetida tasdiqlating.
+      </p>
+    </div>
+
+    <div class="intg-card-footer">
+      <a class="btn btn-primary" href="/sms#settings">
+        <i class="fas fa-gear"></i> Sozlash
+      </a>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── 1C:ENTERPRISE ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('onec')) { %>
+  <div class="card intg-card" id="intg-onec">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#f15a24,#d8460f); color:#fff; font-weight:800; font-size:13px;">
+          1C
+        </div>
+        <div class="intg-title-row">
+          <h3>1C:Enterprise</h3>
+          <p>Mahsulotlar, narx va ombor qoldig'ini oladi</p>
+        </div>
+      </div>
+      <span id="onec-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        1C'ning tayyor <strong>"Обмен с сайтом" (CommerceML)</strong> vositasidan foydalanadi — deyarli har qanday
+        1C:Savdo/Roznitsa konfiguratsiyasida bor, alohida dasturlash shart emas. Mahsulotlar nomi, narxi va
+        ombordagi qoldig'i shu orqali avtomatik kelib, <a href="/warehouse" style="color:var(--accent); font-weight:600;">Ombor</a>
+        bo'limiga tushadi. Hozircha faqat 1C &rarr; CRM yo'nalishida (sdelkalar 1C'ga qaytarilmaydi).
+      </p>
+
+      <div>
+        <div class="intg-field-label">Almashinuv manzili (1C'da "Обмен с сайтом" sozlamalariga kiriting)</div>
+        <div class="intg-copy-row">
+          <input type="text" id="onec-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('onec-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+
+      <div class="intg-note">
+        1C tomonida: <strong>Администрирование → Настройка обмена с сайтом</strong> (yoki "CommerceML orqali eksport")
+        bo'limida shu manzilni ko'rsating, login/parol maydonlarini bo'sh qoldirishingiz mumkin — manzilning
+        o'zi allaqachon sizning kompaniyangizga bog'langan. "Автоматический обмен" yoqilsa, mahsulotlar
+        muntazam yangilanib turadi.
+      </div>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── INSTAGRAM DIRECT (Meta API) ──────────────────────────────
+       Ilgari bu forma faqat Sozlamalar > "Instagram ulash" tabida
+       turardi, Lead Ads webhook kaliti esa Sozlamalar >
+       "Integratsiyalar" tabida — ya'ni bitta integratsiya uch joyga
+       bo'linib ketgan edi. Endi hammasi shu yerda: token, Page ID,
+       verify token va webhook manzili bir kartochkada. -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('instagram')) { %>
+  <div class="card intg-card" id="intg-instagram">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#f58529,#dd2a7b,#8134af,#515bd4); color:#fff;">
+          <i class="fab fa-instagram"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Instagram Direct (Meta API)</h3>
+          <p>Mijozlar bilan Instagram Direct orqali CRM ichida yozishish</p>
+        </div>
+      </div>
+      <span id="igd-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Wazzup24 yoki Umnico ishlatmasangiz, Instagram'ni to'g'ridan-to'g'ri Meta API orqali
+        ulash mumkin. Meta For Developers panelida quyidagi Callback URL va Verify Token'ni
+        ko'rsating, so'ng shu yerdagi maydonlarni to'ldiring.
+      </p>
+
+      <div>
+        <div class="intg-field-label">Meta Page Access Token (EAA... bilan boshlanadi)</div>
+        <textarea id="igd-access-token" class="form-control" rows="3" data-has-secret="<%= _metaTok ? '1' : '' %>" placeholder="<%= _secretHint(_metaTok, 'EAAG...') %>" style="font-family:monospace; font-size:12.5px;"></textarea>
+      </div>
+
+      <div>
+        <div class="intg-field-label">Instagram Professional Account ID (Page ID)</div>
+        <input type="text" id="igd-page-id" class="form-control" placeholder="Masalan: 996334676538374" value="<%= company && company.instagramPageId ? company.instagramPageId : '' %>">
+      </div>
+
+      <div>
+        <div class="intg-field-label">Verify Token (o'zingiz o'ylab topasiz)</div>
+        <div class="intg-copy-row">
+          <input type="text" id="igd-verify-token" class="form-control" placeholder="Pastdagi tugma bilan tasodifiy token yarating" value="<%= company && company.instagramVerifyToken ? company.instagramVerifyToken : '' %>">
+          <button type="button" class="intg-copy-btn" onclick="generateIgVerifyToken()" title="Tasodifiy kod yaratish"><i class="fas fa-dice"></i></button>
+          <button type="button" class="intg-copy-btn" onclick="copyField('igd-verify-token')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+      </div>
+
+      <div class="intg-note">
+        <strong>Webhook Callback URL</strong> (Meta For Developers panelida ko'rsating):
+        <div class="intg-copy-row" style="margin-top:6px;">
+          <input type="text" id="igd-webhook-url" class="form-control" readonly value="">
+          <button type="button" class="intg-copy-btn" onclick="copyField('igd-webhook-url')" title="Nusxalash"><i class="fas fa-copy"></i></button>
+        </div>
+        <p style="font-size:11.5px; color:var(--text-tertiary); margin:8px 0 0;">
+          Verify Token Meta panelidagi bilan <b>aynan bir xil</b> bo'lishi shart — aks holda Meta webhook'ni tasdiqlamaydi.
+        </p>
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="igd-save-btn" onclick="saveInstagramDirect()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+      <button class="btn btn-secondary" id="igd-disconnect-btn" onclick="disconnectInstagramDirect()">
+        <i class="fas fa-unlink"></i> Uzish
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── TELEGRAM SHAXSIY AKKAUNT (MTProto) ───────────────────────
+       Telegram Bot kartochkasidan farqli: bu foydalanuvchining O'Z
+       profili. Selo AI shu profil orqali a'zo bo'lgan guruhlardan
+       (shopirlar, yuk tashish chatlari) qidiradi. Ilgari faqat
+       Sozlamalar > "Telegram ulash" tabida edi. -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('telegram')) { %>
+  <div class="card intg-card" id="intg-telegramAccount">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:#0088cc; color:#fff;">
+          <i class="fab fa-telegram-plane"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>Telegram akkaunt (shaxsiy profil)</h3>
+          <p>Shaxsiy yozishmalar CRM chatida (MTProto)</p>
+        </div>
+      </div>
+      <span id="tga-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        Bu Telegram <b>bot</b> emas — sizning shaxsiy (yoki sotuv bo'limi) profilingiz.
+        Ulangandan keyin shu profilga yozgan mijozlar <b>Telegram chat</b> bo'limiga tushadi,
+        operatorlar CRM'dan shu profil nomidan javob beradi. Guruh va kanal xabarlari,
+        botlar hamda Telegram'ning kirish kodlari CRM'ga <b>tushmaydi</b>. Sessiya serverda
+        shifrlangan holda saqlanadi; "Uzish" uni Telegram'dagi qurilmalar ro'yxatidan ham o'chiradi.
+        API ID va API Hash'ni
+        <a href="https://my.telegram.org" target="_blank" rel="noopener" style="color:var(--brand); font-weight:700;">my.telegram.org</a> dan oling.
+      </p>
+
+      <div id="tga-connect-form">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+          <div>
+            <div class="intg-field-label">API ID</div>
+            <input type="text" id="tga-api-id" class="form-control" placeholder="Masalan: 94575" value="<%= company && company.telegramApiId ? company.telegramApiId : '' %>">
+          </div>
+          <div>
+            <div class="intg-field-label">API Hash</div>
+            <input type="password" autocomplete="off" id="tga-api-hash" class="form-control" placeholder="<%= company && company.telegramApiHash ? 'Saqlangan — qayta ulash uchun kiriting' : 'a3406de8d...' %>" value="">
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="intg-field-label">Telegram telefon raqami</div>
+          <div class="intg-copy-row">
+            <input type="text" id="tga-phone" class="form-control" placeholder="+998901234567" value="<%= company && company.telegramPhone ? company.telegramPhone : '' %>">
+            <button type="button" class="btn btn-secondary" id="tga-send-code-btn" onclick="sendTelegramCode()" style="white-space:nowrap;">
+              <i class="fas fa-paper-plane"></i> Kod yuborish
+            </button>
+          </div>
+        </div>
+
+        <div id="tga-verify-block" style="display:none; margin-top:14px; padding-top:14px; border-top:1px dashed var(--border);">
+          <%# Kod QAYERGA ketgani (ilova / SMS / qo'ng'iroq / email) — server
+              Telegram javobidan aniqlaydi; ko'pincha SMS emas, ilovadagi
+              rasmiy "Telegram" chatiga keladi. %>
+          <div id="tga-code-info" class="intg-note" style="display:none; margin-bottom:10px;"></div>
+          <div class="intg-field-label" style="color:var(--brand);">Telegramga kelgan tasdiqlash kodi</div>
+          <div class="intg-copy-row">
+            <input type="text" id="tga-code" class="form-control" placeholder="12345" style="max-width:160px; font-weight:700; text-align:center; letter-spacing:2px;">
+            <button type="button" class="btn btn-primary" id="tga-verify-btn" onclick="verifyTelegramCode()" style="white-space:nowrap;">
+              <i class="fas fa-check-circle"></i> Tasdiqlash
+            </button>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-tertiary); margin:8px 0 0;">Kodda harf bo'lsa ham xuddi o'zidek kiriting.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="tga-resend-btn" onclick="resendTelegramCode()" style="display:none; margin-top:10px;">
+            <i class="fas fa-sms"></i> Kod kelmadimi? Boshqa usulda yuborish
+          </button>
+        </div>
+
+        <div id="tga-password-block" style="display:none; margin-top:14px; padding-top:14px; border-top:1px dashed var(--border);">
+          <div class="intg-field-label" style="color:var(--brand);">2 bosqichli tekshiruv paroli (Telegram cloud password)</div>
+          <div class="intg-copy-row">
+            <input type="password" autocomplete="off" id="tga-password" class="form-control" placeholder="Telegram parolingiz" style="max-width:260px;">
+            <button type="button" class="btn btn-primary" id="tga-password-btn" onclick="verifyTelegramPassword()" style="white-space:nowrap;">
+              <i class="fas fa-lock"></i> Tasdiqlash
+            </button>
+          </div>
+          <p style="font-size:11.5px; color:var(--text-tertiary); margin:8px 0 0;">Parol CRM'da saqlanmaydi — faqat Telegram'ga isbot sifatida yuboriladi.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="intg-card-footer" id="tga-footer" style="display:none;">
+      <button class="btn btn-secondary" onclick="disconnectTelegramAccount()">
+        <i class="fas fa-unlink"></i> Telegramni uzish
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+  <!-- ── AI MODEL ── -->
+  <% if (typeof hasIntegration !== 'function' || hasIntegration('ai')) { %>
+  <div class="card intg-card" id="intg-ai" style="grid-column: 1 / -1;">
+    <div class="intg-card-top">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="intg-icon" style="background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff;">
+          <i class="fas fa-brain"></i>
+        </div>
+        <div class="intg-title-row">
+          <h3>AI Model</h3>
+          <p>Chat yordamchisi va qo'ng'iroq tahlili qaysi AI orqali ishlashini boshqaring</p>
+        </div>
+      </div>
+      <span id="ai-active-badge" class="intg-badge off"><span class="intg-status-dot off"></span> Yuklanmoqda...</span>
+    </div>
+
+    <div class="intg-card-body">
+      <p class="intg-desc">
+        O'zingizning AI hisobingiz (API kaliti) kiriting — shunda tannarx va kvota faqat sizga tegishli bo'ladi,
+        boshqa kompaniyalar bilan bo'lishilmaydi. Bo'sh qoldirsangiz, tizimning umumiy kalitidan foydalaniladi
+        (mavjud bo'lsa). Kalitlar yuqoridan pastga shu tartibda sinaladi — birinchi ishlaydigani ishlatiladi:
+        <strong>DeepSeek → Grok (xAI) → OpenAI → Claude → Gemini</strong>.
+      </p>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+        <div>
+          <div class="intg-field-label">DeepSeek API Kaliti <span id="ai-badge-deepseek"></span></div>
+          <input type="password" id="ai-deepseek" class="form-control" placeholder="sk-...">
+        </div>
+        <div>
+          <div class="intg-field-label">Grok (xAI) API Kaliti <span id="ai-badge-xai"></span></div>
+          <input type="password" id="ai-xai" class="form-control" placeholder="xai-...">
+        </div>
+        <div>
+          <div class="intg-field-label">OpenAI API Kaliti <span id="ai-badge-openai"></span></div>
+          <input type="password" id="ai-openai" class="form-control" placeholder="sk-...">
+        </div>
+        <div>
+          <div class="intg-field-label">Claude (Anthropic) API Kaliti <span id="ai-badge-claude"></span></div>
+          <input type="password" id="ai-claude" class="form-control" placeholder="sk-ant-...">
+        </div>
+        <div style="grid-column: 1 / -1;">
+          <div class="intg-field-label">Gemini API Kaliti <span id="ai-badge-gemini"></span> <span style="font-weight:500; text-transform:none; letter-spacing:0;">(qo'ng'iroq audio tahlili va Instagram AI ham shundan foydalanadi)</span></div>
+          <input type="password" id="ai-gemini" class="form-control" placeholder="AQ....">
+        </div>
+      </div>
+
+      <div class="intg-note">
+        Kalitlar shifrlanmagan holda saqlanadi — faqat administratorlar ko'ra oladi va hech qachon boshqa
+        kompaniyaga ko'rsatilmaydi. Xavfsizlik uchun saqlangandan keyin maydon bo'sh ko'rinadi (mavjudligi
+        yuqoridagi belgi bilan bildiriladi) — qayta kiritish shart emas, agar o'zgartirmoqchi bo'lmasangiz.
+      </div>
+    </div>
+
+    <div class="intg-card-footer">
+      <button class="btn btn-primary" id="ai-save-btn" onclick="saveAiProviders()">
+        <i class="fas fa-save"></i> Saqlash
+      </button>
+    </div>
+  </div>
+  <% } %>
+
+</div>
+
+<script>
+// Webhook tokeni sizib chiqqan bo'lsa (log, skrinshot, sobiq xodim) —
+// yangisini yaratadi. Eski manzillar DARHOL ishlamay qoladi, shuning uchun
+// Yuboraman, ATS, Instagram/Umnico va 1C'dagi URL'larni yangilash kerak.
+async function rotateWebhookToken() {
+  const ok = confirm("Webhook tokeni yangilanadi.\n\nBarcha ulangan xizmatlardagi (Yuboraman, ATS, Instagram/Umnico, 1C) webhook manzillarini yangisiga almashtirishingiz kerak bo'ladi — eski manzillar darhol ishlamay qoladi.\n\nDavom etilsinmi?");
+  if (!ok) return;
+  const btn = document.getElementById('rotate-token-btn');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/webhook-token/rotate', { method: 'POST' });
+    if (!r.ok) throw new Error();
+    if (typeof showToast === 'function') showToast("Token yangilandi. Xizmatlardagi webhook manzillarini almashtiring.", 'success');
+    await loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast("Tokenni yangilab bo'lmadi", 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function loadIntegrationsStatus() {
+  const origin = window.location.origin;
+
+  try {
+    const status = await fetch('/api/settings/integrations-status').then(r => r.json());
+    const tok = status.webhookToken ? ('/' + status.webhookToken) : '';
+    window._intgWebhookToken = status.webhookToken || '';
+    if (typeof loadSipConfig === 'function') loadSipConfig();
+
+    // Tarifda bo'lmagan integratsiya kartochkasi umuman chizilmaydi, ya'ni
+    // uning maydonlari DOM'da yo'q. Ilgari to'g'ridan-to'g'ri .value yozilardi
+    // va birinchi yo'q element butun funksiyani to'xtatib, undan keyingi
+    // (mavjud) kartochkalar ham to'ldirilmay qolardi.
+    _setVal('wz-webhook-url', origin + '/api/instagram/webhook' + tok);
+    _setVal('um-webhook-url', origin + '/api/umnico/webhook' + tok);
+    _setVal('yb-webhook-url', origin + '/api/webhook/yuboraman' + tok);
+    _setVal('tel-webhook-url', origin + '/api/telephony/webhook' + tok);
+    _setVal('tgbot-webhook-url', origin + '/api/webhook/telegram' + tok);
+    _setVal('onec-webhook-url', origin + '/api/1c' + tok);
+
+    setBadge('tgbot-badge', status.telegramBot && status.telegramBot.configured);
+    setBadgeVerified('wz-badge', status.wazzup);
+    setBadge('um-badge', status.umnico && status.umnico.connected);
+    setBadge('yb-badge', status.yuboraman && status.yuboraman.configured);
+    setBadgeVerified('tel-badge', status.moizvonki);
+    setBadge('onec-badge', status.oneC && status.oneC.connected);
+
+    if (status.aiProviders) {
+      const ap = status.aiProviders;
+      const aiBadge = document.getElementById('ai-active-badge');
+      if (aiBadge) {
+      if (ap.active) {
+        aiBadge.className = 'intg-badge on';
+        aiBadge.innerHTML = '<span class="intg-status-dot on"></span> Faol: ' + escHtml(ap.active);
+      } else {
+        aiBadge.className = 'intg-badge off';
+        aiBadge.innerHTML = '<span class="intg-status-dot off"></span> Hech qaysi sozlanmagan';
+      }
+      }
+      const okMark = '<i class="fas fa-check-circle" style="color:#10b981;"></i>';
+      _setHtml('ai-badge-deepseek', ap.deepseek ? okMark : '');
+      _setHtml('ai-badge-xai', ap.xai ? okMark : '');
+      _setHtml('ai-badge-openai', ap.openai ? okMark : '');
+      _setHtml('ai-badge-claude', ap.claude ? okMark : '');
+      _setHtml('ai-badge-gemini', ap.gemini ? okMark : '');
+    }
+
+    if (status.moizvonki) {
+      _setVal('mz-subdomain', status.moizvonki.subdomain || '');
+      _setVal('mz-username', status.moizvonki.userName || '');
+    }
+
+    const providerLabels = { generic: 'Generic (universal webhook)', mock: 'Test rejimi', onlinepbx: 'OnlinePBX / Asterisk', asterisk: 'OnlinePBX / Asterisk' };
+    const p = (status.telephony && status.telephony.provider) || 'generic';
+    const telName = document.getElementById('tel-provider-name');
+    if (telName) telName.textContent = providerLabels[p] || p;
+    return status;
+  } catch (e) {
+    console.error('[Integrations] status yuklanmadi', e);
+    return null;
+  }
+}
+
+/* Element mavjud bo'lmasa — jimgina o'tkazib yuboradi. Tarifda yo'q
+   integratsiya kartochkasi chizilmagani uchun bu normal holat. */
+function _setVal(id, v) { const el = document.getElementById(id); if (el) el.value = v; }
+function _setHtml(id, v) { const el = document.getElementById(id); if (el) el.innerHTML = v; }
+
+function setBadge(id, isOn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'intg-badge ' + (isOn ? 'on' : 'off');
+  el.innerHTML = '<span class="intg-status-dot ' + (isOn ? 'on' : 'off') + '"></span> ' + (isOn ? 'Ulangan' : 'Ulanmagan');
+}
+
+// "Kalit saqlangan" bilan "haqiqatan ishlayapti"ni ajratib ko'rsatadi —
+// statusObj = { connected, verified, verifyError }. verified: true = jonli
+// tekshiruv o'tdi; false = kalit noto'g'ri/eskirgan (aniq xato ko'rsatiladi);
+// null = hali kalit yo'q, yoki tekshirib bo'lmadi (internet/timeout).
+function setBadgeVerified(id, statusObj) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const s = statusObj || {};
+  if (!s.connected) {
+    el.className = 'intg-badge off';
+    el.innerHTML = '<span class="intg-status-dot off"></span> Ulanmagan';
+    return;
+  }
+  if (s.verified === true) {
+    el.className = 'intg-badge on';
+    el.innerHTML = '<span class="intg-status-dot on"></span> Ulandi va ishlayapti';
+  } else if (s.verified === false) {
+    el.className = 'intg-badge warn';
+    el.title = s.verifyError || '';
+    el.innerHTML = '<span class="intg-status-dot warn"></span> Ulanmayapti' + (s.verifyError ? ' — ' + escHtml(s.verifyError) : '');
+  } else {
+    el.className = 'intg-badge on';
+    el.innerHTML = '<span class="intg-status-dot on"></span> Ulangan';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SIP / IP-TELEFONIYA ULASH
+// Provayderlar ro'yxati va maydonlari serverdan olinadi — bu yerda
+// qattiq yozilmaydi, shuning uchun yangi provayder qo'shilsa interfeys
+// o'zgarishsiz ishlayveradi.
+// ═══════════════════════════════════════════════════════════════
+let _sipProviders = [], _sipConfig = null;
+
+async function loadSipConfig() {
+  const sel = document.getElementById('sipProviderSelect');
+  if (!sel) return;
+  try {
+    const [pr, cf] = await Promise.all([
+      fetch('/api/telephony/sip-providers').then(r => r.json()),
+      fetch('/api/telephony/sip-config').then(r => r.json())
+    ]);
+    _sipProviders = pr.providers || [];
+    _sipConfig = cf || {};
+    sel.innerHTML = '<option value="">— Provayderni tanlang —</option>' +
+      _sipProviders.map(p => '<option value="' + escHtml(p.key) + '">' + escHtml(p.nom) + '</option>').join('');
+    if (_sipConfig.provider) sel.value = _sipConfig.provider;
+    sipProviderChanged();
+    sipBadge(_sipConfig.toliq, _sipConfig.providerNomi);
+  } catch (e) { /* telefoniya moduli yo'q tarifda bu blok umuman chizilmaydi */ }
+}
+
+function sipBadge(toliq, nom) {
+  const b = document.getElementById('sip-badge');
+  if (!b) return;
+  b.className = 'intg-badge ' + (toliq ? 'on' : 'off');
+  b.innerHTML = '<span class="intg-status-dot ' + (toliq ? 'on' : 'off') + '"></span> ' +
+    (toliq ? escHtml(nom || 'Ulangan') : 'Ulanmagan');
+}
+
+function sipProviderChanged() {
+  const key = document.getElementById('sipProviderSelect').value;
+  const wrap = document.getElementById('sipFields');
+  const izoh = document.getElementById('sipProviderIzoh');
+  const wh = document.getElementById('sipWebhookBlok');
+  const p = _sipProviders.find(x => x.key === key);
+  if (!p) { wrap.innerHTML = ''; izoh.textContent = ''; wh.style.display = 'none'; return; }
+
+  izoh.textContent = p.izoh;
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const qiy = (_sipConfig && _sipConfig.provider === key) ? (_sipConfig.qiymatlar || {}) : {};
+
+  wrap.innerHTML = '<div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px;">' +
+    p.maydonlar.map(m => (
+      '<div class="form-group" style="margin-bottom:0;">' +
+        '<label class="form-label">' + esc(m.label) + (m.majburiy ? ' <span style="color:var(--danger)">*</span>' : '') + '</label>' +
+        '<input type="' + (m.sir ? 'password' : 'text') + '" class="form-control sip-field" data-key="' + esc(m.key) + '" ' +
+          'placeholder="' + esc(m.placeholder || '') + '" value="' + esc(qiy[m.key] || '') + '">' +
+        (m.yordam ? '<div style="font-size:11.5px; color:var(--text-tertiary); margin-top:4px;">' + esc(m.yordam) + '</div>' : '') +
+      '</div>'
+    )).join('') + '</div>';
+
+  // Webhook manzili — token bilan
+  const tok = (window._intgWebhookToken ? '/' + window._intgWebhookToken : '');
+  document.getElementById('sip-webhook-url').value = location.origin + '/api/telephony/webhook' + tok;
+  document.getElementById('sipWebhookYordam').innerHTML = '<i class="fas fa-info-circle"></i> ' + esc(p.webhookYordam || '');
+  wh.style.display = 'block';
+}
+
+async function saveSipConfig() {
+  const key = document.getElementById('sipProviderSelect').value;
+  if (!key) { showToast('Avval provayderni tanlang', 'error'); return; }
+  const body = { provider: key };
+  document.querySelectorAll('#sipFields .sip-field').forEach(el => { body[el.dataset.key] = el.value; });
+  const btn = document.getElementById('sipSaveBtn');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/telephony/sip-config', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.message || 'Saqlashda xato');
+    showToast(j.message, 'success');
+    if (!j.toliq && j.yetishmayotgan && j.yetishmayotgan.length) {
+      sipXabar("To'ldirilmagan maydonlar: " + j.yetishmayotgan.join(', '), false);
+    } else { sipXabar('', true); }
+    await loadSipConfig();
+  } catch (e) { showToast(e.message, 'error'); }
+  finally { btn.disabled = false; }
+}
+
+async function testSipConfig() {
+  const btn = document.getElementById('sipTestBtn');
+  const asl = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tekshirilmoqda...';
+  try {
+    const r = await fetch('/api/telephony/sip-test', { method: 'POST' });
+    const j = await r.json();
+    sipXabar(j.xabar || (j.ok ? 'Aloqa bor' : 'Aloqa yo\'q'), !!j.ok);
+    showToast(j.xabar || '', j.ok ? 'success' : 'error');
+  } catch (e) { sipXabar(e.message, false); }
+  finally { btn.disabled = false; btn.innerHTML = asl; }
+}
+
+async function clearSipConfig() {
+  if (!confirm("ATS sozlamalari o'chirilsinmi? Qo'ng'iroqlar tarixi saqlanib qoladi.")) return;
+  try {
+    const r = await fetch('/api/telephony/sip-config', { method: 'DELETE' });
+    const j = await r.json();
+    showToast(j.message || 'Uzildi', 'success');
+    _sipConfig = null;
+    document.getElementById('sipProviderSelect').value = '';
+    sipProviderChanged(); sipBadge(false);
+    sipXabar('', true);
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+function sipXabar(matn, yaxshi) {
+  const el = document.getElementById('sipNatija');
+  if (!el) return;
+  if (!matn) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div style="padding:10px 12px; border-radius:8px; border:1px solid ' +
+    (yaxshi ? 'rgba(16,185,129,.3); background:rgba(16,185,129,.08); color:#059669' : 'rgba(239,68,68,.3); background:rgba(239,68,68,.08); color:#DC2626') +
+    ';"><i class="fas fa-' + (yaxshi ? 'circle-check' : 'circle-exclamation') + '"></i> ' + escHtml(matn) + '</div>';
+}
+
+document.addEventListener('DOMContentLoaded', loadSipConfig);
+
+function copyField(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.select();
+  el.setSelectionRange(0, 99999);
+  navigator.clipboard.writeText(el.value).then(() => {
+    if (typeof showToast === 'function') showToast('Nusxalandi!', 'success');
+  }).catch(() => {
+    document.execCommand('copy');
+  });
+}
+
+async function saveWazzup() {
+  const btn = document.getElementById('wz-save-btn');
+  const apiKey = document.getElementById('wz-api-key').value.trim();
+  if (!apiKey) {
+    const has = document.getElementById('wz-api-key').dataset.hasSecret;
+    if (typeof showToast === 'function') showToast(has ? "Kalit allaqachon saqlangan. Almashtirish uchun yangisini kiriting" : 'Iltimos, API kalitni kiriting', has ? 'info' : 'error');
+    return;
+  }
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+  try {
+    const res = await fetch('/api/settings/instagram', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wazzupApiKey: apiKey })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || data.message || 'Saqlashda xatolik');
+    // Saqlandi — lekin "saqlandi" ishlayapti degani emas. Darhol jonli
+    // tekshirib, haqiqiy natijani ko'rsatamiz (foydalanuvchi sahifadan
+    // chiqib ketguncha buzilgan tokenni bilmay qolmasin).
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tekshirilmoqda...';
+    const status = await loadIntegrationsStatus();
+    const w = status && status.wazzup;
+    if (w && w.verified === true) {
+      if (typeof showToast === 'function') showToast('Wazzup24 ulandi va ishlayapti!', 'success');
+    } else if (w && w.verified === false) {
+      if (typeof showToast === 'function') showToast('Kalit saqlandi, lekin ulanmadi: ' + (w.verifyError || "noma'lum xato"), 'error');
+    } else {
+      if (typeof showToast === 'function') showToast('Kalit saqlandi (hozircha tekshirib bo\'lmadi, birozdan keyin qayta tekshiring)', 'success');
+    }
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+async function saveUmnico() {
+  const btn = document.getElementById('um-save-btn');
+  const apiToken = document.getElementById('um-api-token').value.trim();
+  const userIdRaw = document.getElementById('um-user-id').value.trim();
+  const hasSaved = !!document.getElementById('um-api-token').dataset.hasSecret;
+  if (!apiToken && !hasSaved) {
+    if (typeof showToast === 'function') showToast('Iltimos, API tokenni kiriting', 'error');
+    return;
+  }
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+  try {
+    const res = await fetch('/api/settings/umnico', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      // Token bo'sh bo'lsa yuborilmaydi — saqlangani o'zgarmaydi
+      body: JSON.stringify(Object.assign({ umnicoUserId: userIdRaw || null }, apiToken ? { umnicoApiToken: apiToken } : {}))
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || data.message || 'Saqlashda xatolik');
+    if (typeof showToast === 'function') showToast('Umnico sozlamalari saqlandi!', 'success');
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+async function disconnectUmnico() {
+  if (!confirm("Umnico ulanishini uzmoqchimisiz? Shu orqali kelayotgan Instagram/Telegram xabarlari CRM'ga tushmay qoladi.")) return;
+  const btn = document.getElementById('um-disconnect-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/settings/umnico', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ umnicoApiToken: '', umnicoUserId: null })
+    });
+    if (!res.ok) throw new Error('Uzishda xatolik');
+    document.getElementById('um-api-token').value = '';
+    document.getElementById('um-api-token').dataset.hasSecret = '';
+    document.getElementById('um-user-id').value = '';
+    if (typeof showToast === 'function') showToast('Umnico ulanishi uzildi', 'success');
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function disconnectWazzup() {
+  if (!confirm("Wazzup24 ulanishini uzmoqchimisiz? Instagram va Telegram (Wazzup orqali) xabarlari CRM'ga tushmay qoladi.")) return;
+  const btn = document.getElementById('wz-disconnect-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/settings/instagram', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ wazzupApiKey: '' })
+    });
+    if (!res.ok) throw new Error('Uzishda xatolik');
+    document.getElementById('wz-api-key').value = '';
+    document.getElementById('wz-api-key').dataset.hasSecret = '';
+    if (typeof showToast === 'function') showToast('Wazzup24 ulanishi uzildi', 'success');
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveMoizvonki() {
+  const btn = document.getElementById('mz-save-btn');
+  const moizvonkiSubdomain = document.getElementById('mz-subdomain').value.trim();
+  const moizvonkiUserName = document.getElementById('mz-username').value.trim();
+  const moizvonkiApiKey = document.getElementById('mz-apikey').value.trim();
+  if (!moizvonkiSubdomain || !moizvonkiUserName || !moizvonkiApiKey) {
+    if (typeof showToast === 'function') showToast('Barcha 3 ta maydonni to\'ldiring', 'error');
+    return;
+  }
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Ulanmoqda va tekshirilmoqda...';
+  try {
+    const res = await fetch('/api/settings/moizvonki', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ moizvonkiSubdomain, moizvonkiUserName, moizvonkiApiKey })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Saqlashda xatolik');
+
+    // Backend saqlagach darhol Moizvonki API'ga ulanib sinab ko'radi —
+    // shu natijaga qarab foydalanuvchiga rost holatni ko'rsatamiz, shunchaki
+    // "saqlandi" deb aldab qo'ymaymiz.
+    const sync = data.sync;
+    if (!sync) {
+      if (typeof showToast === 'function') showToast('Sozlamalar saqlandi.', 'success');
+    } else if (sync.queued) {
+      // Server tekshiruvni FONDA boshlaydi (so'rov ichida emas) — natija
+      // integratsiya holatida ("Moizvonki: ulangan/xato") bir necha soniyada ko'rinadi.
+      if (typeof showToast === 'function') showToast('Saqlandi. Moizvonki bilan ulanish fonda tekshirilmoqda — holat bir necha soniyada yangilanadi.', 'info', 7000);
+    } else if (!sync.ok) {
+      if (typeof showToast === 'function') showToast('Saqlandi, lekin ulanishda xato: ' + (sync.error || 'Nomaʼlum xato') + '. Subdomen, email va API kalitni tekshiring.', 'error');
+    } else if (sync.count > 0) {
+      if (typeof showToast === 'function') showToast('Ulandi! ' + sync.count + ' ta qo\'ng\'iroq topildi va Telefoniya bo\'limiga qo\'shildi.', 'success');
+    } else {
+      if (typeof showToast === 'function') showToast('Ulanish muvaffaqiyatli, lekin Moizvonki hisobingizda hali hech qanday qo\'ng\'iroq yo\'q. Telefondagi Moizvonki ilovasida "Cloud sync" yoqilganini va hisob emailingiz mos kelishini tekshiring.', 'info', 9000);
+    }
+
+    document.getElementById('mz-apikey').value = '';
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+async function disconnectMoizvonki() {
+  if (!confirm("Moizvonki ulanishini uzmoqchimisiz? Yangi qo'ng'iroqlar endi CRM'ga tushmaydi.")) return;
+  const btn = document.getElementById('mz-disconnect-btn');
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/settings/moizvonki', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ moizvonkiSubdomain: '', moizvonkiUserName: '', moizvonkiApiKey: '' })
+    });
+    if (!res.ok) throw new Error('Uzishda xatolik');
+    document.getElementById('mz-subdomain').value = '';
+    document.getElementById('mz-username').value = '';
+    document.getElementById('mz-apikey').value = '';
+    if (typeof showToast === 'function') showToast('Moizvonki ulanishi uzildi', 'success');
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function saveAiProviders() {
+  const btn = document.getElementById('ai-save-btn');
+  const body = {
+    deepseek: document.getElementById('ai-deepseek').value.trim(),
+    xai: document.getElementById('ai-xai').value.trim(),
+    openai: document.getElementById('ai-openai').value.trim(),
+    claude: document.getElementById('ai-claude').value.trim(),
+    gemini: document.getElementById('ai-gemini').value.trim()
+  };
+  // Bo'sh qoldirilgan maydonlarni yubormaymiz — aks holda avval saqlangan
+  // kalitni ham (parol maydoni bo'sh ko'rinsa ham) o'chirib qo'yardi.
+  Object.keys(body).forEach(k => { if (!body[k]) delete body[k]; });
+  if (!Object.keys(body).length) {
+    if (typeof showToast === 'function') showToast("O'zgartirish uchun kamida bitta kalit kiriting", 'error');
+    return;
+  }
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+  try {
+    const res = await fetch('/api/settings/ai-providers', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('Saqlashda xatolik');
+    ['ai-deepseek', 'ai-xai', 'ai-openai', 'ai-claude', 'ai-gemini'].forEach(id => _setVal(id, ''));
+    if (typeof showToast === 'function') showToast('AI Model sozlamalari saqlandi', 'success');
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+async function loadInstagramAiSettings() {
+  try {
+    // Instagram kartochkasi tarifda bo'lmasa — bu maydonlar DOM'da yo'q.
+    const enabledEl = document.getElementById('ig-ai-enabled');
+    if (!enabledEl) return;
+    const res = await fetch('/api/instagram/ai-settings');
+    const data = await res.json();
+    enabledEl.checked = !!data.instagramAiEnabled;
+    _setVal('ig-ai-prompt', data.instagramAiPrompt || '');
+    setBadge('ig-ai-badge', !!data.instagramAiEnabled);
+    _setHtml('ig-ai-badge', data.instagramAiEnabled
+      ? '<span class="intg-status-dot on"></span> Yoqilgan'
+      : '<span class="intg-status-dot off"></span> O\'chirilgan');
+  } catch (e) {
+    console.error('[Instagram AI] sozlamalar yuklanmadi', e);
+  }
+}
+
+async function toggleInstagramAi(checked) {
+  try {
+    const res = await fetch('/api/instagram/ai-settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instagramAiEnabled: checked })
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Xatolik');
+    document.getElementById('ig-ai-badge').innerHTML = checked
+      ? '<span class="intg-status-dot on"></span> Yoqilgan'
+      : '<span class="intg-status-dot off"></span> O\'chirilgan';
+    if (typeof showToast === 'function') showToast(checked ? 'AI Yordamchi yoqildi' : 'AI Yordamchi o\'chirildi', 'success');
+  } catch (e) {
+    document.getElementById('ig-ai-enabled').checked = !checked;
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  }
+}
+
+async function saveInstagramAiSettings() {
+  const btn = document.getElementById('ig-ai-save-btn');
+  const prompt = document.getElementById('ig-ai-prompt').value.trim();
+  btn.disabled = true;
+  const originalHtml = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+  try {
+    const res = await fetch('/api/instagram/ai-settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instagramAiPrompt: prompt })
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Saqlashda xatolik');
+    if (typeof showToast === 'function') showToast('AI Yordamchi sozlamalari saqlandi!', 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = originalHtml;
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  INSTAGRAM DIRECT (Meta API) — ilgari Sozlamalar > "Instagram ulash"
+//  Sozlamalardagi uchta tab (Integratsiyalar / Telegram ulash /
+//  Instagram ulash) shu sahifaga ko'chirildi: bitta integratsiya uch
+//  joyga bo'linib turgani chalkash edi.
+// ═══════════════════════════════════════════════════════════════════
+
+async function loadInstagramDirect() {
+  const urlEl = document.getElementById('igd-webhook-url');
+  if (!urlEl) return;                       // kartochka tarifda yo'q
+  // Tenant webhook tokeni BILAN (Wazzup kartochkasidagi kabi) — tokensiz manzil
+  // server tomonida tenantni aniqlay olmaydi va Meta tasdiqlashi 401 oladi.
+  const _igTok = window._intgWebhookToken ? ('/' + window._intgWebhookToken) : '';
+  urlEl.value = window.location.origin + '/api/instagram/webhook' + _igTok;
+  try {
+    const r = await fetch('/api/settings/company');
+    const d = await r.json();
+    // Server token qiymatini qaytarmaydi — faqat bayroq (Meta tokeni
+    // Wazzup kalitidan uzunligi bo'yicha server tomonda ajratiladi).
+    const connected = !!d.instagramDirectConnected;
+    setBadge('igd-badge', connected);
+    _setHtml('igd-badge', connected
+      ? '<span class="intg-status-dot on"></span> Ulangan'
+      : '<span class="intg-status-dot off"></span> Ulanmagan');
+    if (!document.getElementById('igd-verify-token').value) {
+      _setVal('igd-verify-token', d.instagramVerifyToken || '');
+    }
+  } catch (e) {
+    _setHtml('igd-badge', '<span class="intg-status-dot off"></span> Tekshirib bo\'lmadi');
+  }
+}
+
+function generateIgVerifyToken() {
+  const el = document.getElementById('igd-verify-token');
+  if (!el) return;
+  const rnd = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+  el.value = 'selo-' + rnd;
+}
+
+async function saveInstagramDirect() {
+  const btn = document.getElementById('igd-save-btn');
+  const instagramAccessToken = document.getElementById('igd-access-token').value.trim();
+  const instagramPageId = document.getElementById('igd-page-id').value.trim();
+  const instagramVerifyToken = document.getElementById('igd-verify-token').value.trim();
+
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saqlanmoqda...';
+  try {
+    const r = await fetch('/api/settings/instagram', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      // Token bo'sh bo'lsa yuborilmaydi — aks holda faqat Page ID'ni
+      // o'zgartirib saqlash saqlangan tokenni o'chirib yuborardi.
+      body: JSON.stringify(Object.assign({ instagramPageId, instagramVerifyToken }, instagramAccessToken ? { instagramAccessToken } : {}))
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || d.message || 'Saqlashda xatolik');
+    if (typeof showToast === 'function') showToast('Instagram Direct sozlamalari saqlandi', 'success');
+    await loadInstagramDirect();
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+async function disconnectInstagramDirect() {
+  if (!confirm("Instagram Direct ulanishini uzmoqchimisiz? Meta API orqali kelayotgan xabarlar CRM'ga tushmay qoladi.")) return;
+  const btn = document.getElementById('igd-disconnect-btn');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/instagram', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ instagramAccessToken: '', instagramPageId: '' })
+    });
+    if (!r.ok) throw new Error('Uzishda xatolik');
+    _setVal('igd-access-token', '');
+    _setVal('igd-page-id', '');
+    if (typeof showToast === 'function') showToast('Instagram Direct uzildi', 'success');
+    await loadInstagramDirect();
+    loadIntegrationsStatus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  TELEGRAM SHAXSIY AKKAUNT (MTProto) — ilgari Sozlamalar >
+//  "Telegram ulash". Telegram Bot kartochkasi bilan aralashtirmang:
+//  bu foydalanuvchining o'z profili.
+// ═══════════════════════════════════════════════════════════════════
+
+async function loadTelegramAccount() {
+  if (!document.getElementById('tga-badge')) return;   // tarifda yo'q
+  try {
+    const r = await fetch('/api/telegram/status');
+    const d = await r.json();
+    const form = document.getElementById('tga-connect-form');
+    const footer = document.getElementById('tga-footer');
+    setBadge('tga-badge', !!d.connected);
+    if (d.connected) {
+      _setHtml('tga-badge', '<span class="intg-status-dot on"></span> ' + escHtml(d.phone || 'Ulangan'));
+      if (form) form.style.display = 'none';
+      if (footer) footer.style.display = '';
+    } else {
+      _setHtml('tga-badge', '<span class="intg-status-dot off"></span> Ulanmagan');
+      if (form) form.style.display = '';
+      if (footer) footer.style.display = 'none';
+    }
+  } catch (e) {
+    _setHtml('tga-badge', '<span class="intg-status-dot off"></span> Tekshirib bo\'lmadi');
+  }
+}
+
+// send-code qaytargan jarayon identifikatori — keyingi qadamlar shu bilan
+// (telefonni qayta yuborib qidirish o'rniga) bog'lanadi
+let tgaLoginId = null;
+
+function tgaSetPending(on) {
+  ['tga-phone', 'tga-api-id', 'tga-api-hash'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.readOnly = on;
+  });
+  const btn = document.getElementById('tga-send-code-btn');
+  if (btn && !btn.disabled) btn.innerHTML = on ? '<i class="fas fa-redo"></i> Qayta yuborish' : '<i class="fas fa-paper-plane"></i> Kod yuborish';
+}
+
+// Kod qayerga ketganini ko'rsatish + "boshqa usulda yuborish" tugmasi
+let tgaResendTimer = null;
+function tgaShowCodeInfo(d) {
+  const info = document.getElementById('tga-code-info');
+  if (info) {
+    info.textContent = d.message || '';
+    info.style.display = d.message ? '' : 'none';
+  }
+  const rb = document.getElementById('tga-resend-btn');
+  if (!rb) return;
+  clearInterval(tgaResendTimer);
+  if (!d.canResend) { rb.style.display = 'none'; return; }
+  rb.style.display = '';
+  let left = Math.max(0, Number(d.resendAfter) || 0);
+  const label = '<i class="fas fa-sms"></i> Kod kelmadimi? Boshqa usulda yuborish';
+  const tick = () => {
+    rb.disabled = left > 0;
+    rb.innerHTML = left > 0 ? label + ' (' + left + ')' : label;
+    if (left-- <= 0) clearInterval(tgaResendTimer);
+  };
+  tick();
+  if (left > 0) tgaResendTimer = setInterval(tick, 1000);
+}
+
+async function resendTelegramCode() {
+  const rb = document.getElementById('tga-resend-btn');
+  rb.disabled = true;
+  try {
+    const r = await fetch('/api/telegram/resend-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: tgaLoginId })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (d.restart) tgaReset();
+      throw new Error(d.message || 'Qayta yuborib bo\'lmadi');
+    }
+    tgaShowCodeInfo(d);
+    if (typeof showToast === 'function') showToast(d.message, 'success');
+  } catch (e) {
+    rb.disabled = false;
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  }
+}
+
+// Jarayon serverda topilmasa/eskirsa — formani boshlang'ich holatga qaytarish
+function tgaReset() {
+  tgaLoginId = null;
+  clearInterval(tgaResendTimer);
+  tgaShowCodeInfo({});
+  document.getElementById('tga-verify-block').style.display = 'none';
+  document.getElementById('tga-password-block').style.display = 'none';
+  document.getElementById('tga-code').value = '';
+  document.getElementById('tga-password').value = '';
+  tgaSetPending(false);
+}
+
+async function sendTelegramCode() {
+  const phone = document.getElementById('tga-phone').value.trim();
+  const apiId = document.getElementById('tga-api-id').value.trim();
+  const apiHash = document.getElementById('tga-api-hash').value.trim();
+  if (!phone || !apiId || !apiHash) {
+    if (typeof showToast === 'function') showToast("API ID, API Hash va telefon raqamni to'ldiring", 'error');
+    return;
+  }
+  const btn = document.getElementById('tga-send-code-btn');
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Yuborilmoqda...';
+  try {
+    const r = await fetch('/api/telegram/send-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, apiId, apiHash })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Kod yuborishda xatolik');
+    tgaLoginId = d.loginId || null;
+    if (typeof showToast === 'function') showToast(d.message || 'Tasdiqlash kodi yuborildi', 'success');
+    tgaShowCodeInfo(d);
+    document.getElementById('tga-password-block').style.display = 'none';
+    document.getElementById('tga-verify-block').style.display = '';
+    const codeEl = document.getElementById('tga-code');
+    codeEl.value = '';
+    codeEl.focus();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+    tgaSetPending(!!tgaLoginId);
+  }
+}
+
+async function verifyTelegramCode() {
+  const code = document.getElementById('tga-code').value.trim();
+  if (!code) {
+    if (typeof showToast === 'function') showToast('Tasdiqlash kodini kiriting', 'error');
+    return;
+  }
+  const btn = document.getElementById('tga-verify-btn');
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tasdiqlanmoqda...';
+  try {
+    const r = await fetch('/api/telegram/verify-code', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: tgaLoginId, code })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (d.restart) tgaReset();
+      throw new Error(d.message || 'Tasdiqlashda xatolik');
+    }
+    if (d.needPassword) {
+      if (typeof showToast === 'function') showToast(d.message, 'info');
+      document.getElementById('tga-verify-block').style.display = 'none';
+      document.getElementById('tga-password-block').style.display = '';
+      document.getElementById('tga-password').focus();
+      return;
+    }
+    if (typeof showToast === 'function') showToast('Telegram akkaunt ulandi', 'success');
+    tgaReset();
+    await loadTelegramAccount();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+async function verifyTelegramPassword() {
+  const input = document.getElementById('tga-password');
+  const password = input.value;
+  if (!password) {
+    if (typeof showToast === 'function') showToast('Parolni kiriting', 'error');
+    return;
+  }
+  const btn = document.getElementById('tga-password-btn');
+  btn.disabled = true;
+  const orig = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tekshirilmoqda...';
+  try {
+    const r = await fetch('/api/telegram/verify-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ loginId: tgaLoginId, password })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (d.restart) tgaReset();
+      throw new Error(d.message || 'Tasdiqlashda xatolik');
+    }
+    if (typeof showToast === 'function') showToast('Telegram akkaunt ulandi', 'success');
+    tgaReset();
+    await loadTelegramAccount();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally {
+    input.value = '';   // parol sahifada qolmasin
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+async function disconnectTelegramAccount() {
+  if (!confirm("Telegram profilini uzishni tasdiqlaysizmi?\n\nSessiya Telegram'da ham bekor qilinadi, yangi xabarlar CRM'ga tushmay qoladi (eski yozishmalar saqlanib qoladi).")) return;
+  try {
+    const r = await fetch('/api/telegram/disconnect', { method: 'POST' });
+    if (!r.ok) throw new Error();
+    if (typeof showToast === 'function') showToast('Telegram uzildi', 'success');
+    await loadTelegramAccount();
+  } catch (e) {
+    if (typeof showToast === 'function') showToast('Uzishda xatolik', 'error');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadInstagramDirect();
+  loadTelegramAccount();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  loadIntegrationsStatus();
+  loadInstagramAiSettings();
+  loadSiteForm();
+});
+
+// ── SAYT FORMASI ──
+// Tayyor kod: JS bo'lsa sahifa yangilanmasdan yuboradi (URLSearchParams —
+// "oddiy" so'rov, CORS preflight'siz), JS bo'lmasa oddiy forma bo'lib ishlaydi.
+// _gotcha — botlar uchun yashirin maydon, _page — qaysi sahifadan (UTM bilan).
+function siteFormSnippet(url) {
+  return [
+    '<!-- Selo CRM: sayt formasi -->',
+    '<form class="selo-form" action="' + url + '" method="POST">',
+    '  <input name="name" placeholder="Ismingiz" required>',
+    '  <input name="phone" type="tel" placeholder="+998 __ ___ __ __" required>',
+    '  <textarea name="izoh" placeholder="Izoh (ixtiyoriy)"></textarea>',
+    '  <input name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">',
+    '  <button type="submit">Yuborish</button>',
+    '  <p class="selo-form-msg" hidden></p>',
+    '</form>',
+    '<script>',
+    'document.querySelectorAll("form.selo-form").forEach(function (f) {',
+    '  f.addEventListener("submit", function (e) {',
+    '    e.preventDefault();',
+    '    var btn = f.querySelector("[type=submit]"), msg = f.querySelector(".selo-form-msg");',
+    '    var data = new URLSearchParams(new FormData(f));',
+    '    data.append("_page", location.href);',
+    '    btn.disabled = true;',
+    '    fetch(f.action, { method: "POST", body: data })',
+    '      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })',
+    '      .then(function (x) {',
+    '        msg.textContent = x.ok ? "Rahmat! Tez orada siz bilan bog\'lanamiz." : (x.j.message || x.j.error || "Xatolik yuz berdi");',
+    '        if (x.ok) f.reset();',
+    '      })',
+    '      .catch(function () { msg.textContent = "Internet aloqasini tekshirib, qayta urinib ko\'ring"; })',
+    '      .then(function () { msg.hidden = false; btn.disabled = false; });',
+    '  });',
+    '});',
+    '<' + '/script>'
+  ].join('\n');
+}
+
+function renderSiteForm(d) {
+  const url = window.location.origin + d.path;
+  _setVal('site-form-url', url);
+  _setVal('site-form-snippet', siteFormSnippet(url));
+  const dom = document.getElementById('site-form-domains');
+  if (dom && document.activeElement !== dom) dom.value = (d.domains || []).join(', ');
+  const stat = document.getElementById('site-form-stat');
+  if (stat) {
+    stat.textContent = d.received
+      ? ('Saytdan tushgan lidlar: ' + d.received + (d.lastAt ? ' · oxirgisi: ' + new Date(d.lastAt).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''))
+      : "Hali ariza tushmagan — formani saytga qo'ying va sinab ko'ring.";
+  }
+  // Oxirgi rad etilgan ariza: nima uchun lid tushmadi (maydon nomlari bilan)
+  const errEl = document.getElementById('site-form-error');
+  if (errEl) {
+    const e = d.lastError;
+    errEl.style.display = e ? '' : 'none';
+    if (e) {
+      const when = new Date(e.at).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      errEl.innerHTML = '<b><i class="fas fa-triangle-exclamation"></i> Oxirgi ariza qabul qilinmadi</b> (' + escHtml(when) + '): ' + escHtml(e.reason || '') +
+        (e.fields && e.fields.length ? '<br>Kelgan maydonlar: <code>' + e.fields.map(escHtml).join('</code>, <code>') + '</code>' : '') +
+        (e.from ? '<br>Sayt: ' + escHtml(e.from) : '') +
+        '<br><span style="color:var(--text-secondary);">Telefon maydoni nomida "phone", "tel", "telefon" yoki "номер" so\'zi bo\'lsin.</span>';
+    }
+  }
+  const b = document.getElementById('site-badge');
+  if (b) {
+    const st = d.lastError ? 'warn' : (d.received ? 'on' : 'off');
+    b.className = 'intg-badge ' + st;
+    b.innerHTML = '<span class="intg-status-dot ' + st + '"></span> ' + (d.lastError ? 'Ariza rad etildi' : (d.received ? 'Ulangan' : 'Ariza kutilmoqda'));
+  }
+}
+
+async function loadSiteForm() {
+  if (!document.getElementById('site-badge')) return;
+  try {
+    const r = await fetch('/api/settings/site-form');
+    if (!r.ok) throw new Error();
+    renderSiteForm(await r.json());
+  } catch (e) {
+    _setHtml('site-badge', '<span class="intg-status-dot off"></span> Yuklanmadi');
+  }
+}
+
+async function saveSiteFormDomains() {
+  const btn = document.getElementById('site-form-save');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/site-form', {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domains: document.getElementById('site-form-domains').value })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || "Saqlab bo'lmadi");
+    document.getElementById('site-form-domains').blur();
+    renderSiteForm(d);
+    if (typeof showToast === 'function') showToast(d.domains.length ? 'Saqlandi: faqat ' + d.domains.join(', ') : 'Saqlandi: istalgan saytdan', 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally { btn.disabled = false; }
+}
+
+async function rotateSiteFormKey() {
+  if (!confirm("Sayt formasi kaliti yangilanadi.\n\nSaytdagi forma manzilini yangisiga almashtirishingiz kerak — eski manzil darhol ishlamay qoladi.\n\nDavom etilsinmi?")) return;
+  const btn = document.getElementById('site-form-rotate');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/site-form/rotate', { method: 'POST' });
+    if (!r.ok) throw new Error();
+    renderSiteForm(await r.json());
+    if (typeof showToast === 'function') showToast("Kalit yangilandi. Saytdagi manzilni almashtiring.", 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast("Kalitni yangilab bo'lmadi", 'error');
+  } finally { btn.disabled = false; }
+}
+
+// Eskiz SMS holati — alohida endpoint (parol/token qaytarmaydi, faqat "ulangan").
+// Kartochka tarifda yo'q bo'lsa so'rov ham yuborilmaydi.
+document.addEventListener('DOMContentLoaded', async () => {
+  if (!document.getElementById('eskiz-badge')) return;
+  try {
+    const r = await fetch('/api/sms/settings');
+    const s = r.ok ? await r.json() : null;
+    setBadge('eskiz-badge', !!(s && s.connected));
+  } catch (e) {
+    setBadge('eskiz-badge', false);
+  }
+});
+</script>
+
+
+<%# ═══════════════════════════════════════════════════════════════════
+    INTEGRATSIYALAR — RO'YXAT KO'RINISHI
+
+    MUAMMO: sakkizta karta bir vaqtning o'zida ochiq turardi — 2100px
+    balandlik, 28 ta maydon, 34 ta tugma. Ulangan xizmat ham, hech qachon
+    ishlatilmaydigani ham bir xil joy egallardi.
+
+    YECHIM: har bir integratsiya — bitta ixcham qator. Bosilganda o'sha
+    bittasi ochiladi. Ulangan xizmat esa ochilmasdan turib ham o'zini
+    tanishtiradi ("Ulangan · seloitmoizvonki").
+
+    Bu qatlam mavjud HTML va JS ga TEGMAYDI — kartalarni faqat qayta
+    joylashtiradi va yig'iladigan qiladi. Shu sababli barcha saqlash
+    tugmalari, maydonlar va tekshiruvlar avvalgidek ishlaydi.
+    ═══════════════════════════════════════════════════════════════════ %>
+<style>
+  .intg-grid { display: block !important; }
+  .intg-card {
+    grid-column: auto !important;
+    margin: 0 0 6px 0 !important;
+    border-radius: 12px !important;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .intg-card.intg-open { box-shadow: var(--shadow-md) !important; border-color: var(--border-strong) !important; }
+
+  /* ── Boshqaruv paneli: xulosa, qidiruv, filtr ── */
+  .intg-bar {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 14px 18px; margin-bottom: 10px;
+    background: var(--surface-card); border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .intg-stat { display: flex; align-items: baseline; gap: 7px; }
+  .intg-stat .n {
+    font-family: var(--font-display, inherit); font-size: 22px;
+    font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .intg-stat .n.ok { color: var(--success, #10B981); }
+  .intg-stat .t { font-size: 12px; color: var(--text-tertiary); }
+  .intg-sep { width: 1px; height: 26px; background: var(--border); }
+  .intg-search {
+    position: relative; margin-left: auto; min-width: 190px;
+  }
+  .intg-search input {
+    width: 100%; height: 34px; padding: 0 12px 0 32px;
+    font-size: 12.5px; border: 1px solid var(--border);
+    border-radius: 9px; background: var(--bg-surface-hover);
+    color: var(--text-primary);
+  }
+  .intg-search input:focus { outline: none; border-color: var(--primary); background: var(--surface-card); }
+  .intg-search i {
+    position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+    font-size: 12px; color: var(--text-tertiary); pointer-events: none;
+  }
+  .intg-filter { display: flex; gap: 3px; background: var(--bg-surface-hover); padding: 3px; border-radius: 9px; }
+  .intg-filter button {
+    border: none; background: transparent; color: var(--text-secondary);
+    font-size: 12px; font-weight: 600; padding: 5px 12px;
+    border-radius: 7px; cursor: pointer; white-space: nowrap;
+  }
+  .intg-filter button.on { background: var(--surface-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+  /* ── Guruh sarlavhasi ── */
+  .intg-group-title {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--text-tertiary);
+    margin: 20px 0 7px; display: flex; align-items: center; gap: 7px;
+  }
+  .intg-group-title:first-of-type { margin-top: 6px; }
+  .intg-group-title .cnt {
+    font-weight: 600; color: var(--text-tertiary);
+    background: var(--bg-surface-hover); border-radius: 999px;
+    padding: 1px 7px; font-size: 10px; letter-spacing: 0;
+  }
+
+  /* ── Qator sarlavhasi ── */
+  .intg-card > .intg-card-top {
+    cursor: pointer; user-select: none;
+    padding: 13px 16px !important; margin: 0 !important;
+    border-bottom: none !important;
+    display: flex !important; align-items: center !important; gap: 13px !important;
+  }
+  .intg-card > .intg-card-top:hover { background: var(--bg-surface-hover); }
+  .intg-card > .intg-card-top:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .intg-card > .intg-card-top h3 {
+    font-size: 13.5px !important; margin: 0 !important; line-height: 1.3 !important;
+  }
+  .intg-card > .intg-card-top p {
+    font-size: 11.5px !important; margin: 2px 0 0 !important;
+    color: var(--text-tertiary) !important; line-height: 1.35 !important;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Ulangan xizmatning tanishtiruvchi ma'lumoti — ochmasdan ko'rinadi.
+     Klass nomi ataylab "connhint": sahifada allaqachon .intg-hint bor
+     (SIP kartasidagi yordam matni), ikkalasi to'qnashib qolmasin. */
+  .intg-connhint {
+    font-size: 11.5px; color: var(--success, #10B981);
+    font-weight: 600; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Yopiq holat — sarlavhadan boshqa hamma narsa ko'rinmaydi.
+     MUHIM: .intg-card-body ni emas, SARLAVHADAN BOSHQA har qanday
+     farzandni yashiramiz. SIP kartasi tanasini alohida o'ramga
+     solmagan — faqat .intg-card-body ni yashirganda u ochiq qolardi.
+     Bu qoida har qanday tuzilishda, kelgusidagi kartalarda ham ishlaydi. */
+  .intg-card:not(.intg-open) > *:not(.intg-card-top) { display: none !important; }
+  .intg-card.intg-open > .intg-card-top { border-bottom: 1px solid var(--border) !important; }
+
+  .intg-chevron {
+    margin-left: 2px; color: var(--text-tertiary); font-size: 11px;
+    transition: transform .18s ease; flex-shrink: 0;
+  }
+  .intg-card.intg-open .intg-chevron { transform: rotate(180deg); }
+
+  /* ── "Qanday ishlaydi?" — uzun izohlar shu yerga yig'iladi ── */
+  .intg-help > summary {
+    cursor: pointer; list-style: none;
+    font-size: 12px; font-weight: 600; color: var(--primary);
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 0; margin-bottom: 4px;
+  }
+  .intg-help > summary::-webkit-details-marker { display: none; }
+  .intg-help > summary::before { content: '\f059'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: 11px; }
+  .intg-help[open] > summary { margin-bottom: 8px; }
+
+  .intg-card.intg-hidden { display: none !important; }
+  .intg-empty {
+    padding: 34px 16px; text-align: center;
+    font-size: 13px; color: var(--text-tertiary);
+  }
+</style>
+
+<script>
+(function () {
+  // Guruhlash maqsad bo'yicha: odam "Instagram'ni ulash" deb qidiradi,
+  // "Wazzup24" deb emas. Shuning uchun izohlar ham qidiruvga kiradi.
+  const GURUHLAR = [
+    { nom: 'Aloqa kanallari',  ikon: 'fa-comments',   kartalar: ['igd-badge', 'tga-badge', 'wz-badge', 'um-badge', 'tgbot-badge', 'eskiz-badge'] },
+    { nom: 'Telefoniya',       ikon: 'fa-phone',      kartalar: ['tel-badge', 'sip-badge'] },
+    { nom: 'Leadlar',          ikon: 'fa-bullseye',   kartalar: ['yb-badge', 'site-badge'] },
+    { nom: "Sun'iy intellekt", ikon: 'fa-wand-magic-sparkles', kartalar: ['ai-active-badge', 'ig-ai-badge'] },
+    { nom: 'Boshqa tizimlar',  ikon: 'fa-plug',       kartalar: ['onec-badge'] }
+  ];
+
+  // Qatorda ko'rinadigan qisqa maqsad. Kartadagi asl matn ba'zan uzun
+  // yoki texnik ("OnlinePBX, Sipuni, Zadarma, Mango, Asterisk...") —
+  // ro'yxatda esa bir qarashda tushunarli bo'lishi kerak.
+  const QISQA = {
+    'igd-badge':       'Instagram Direct — Meta API orqali to\'g\'ridan-to\'g\'ri',
+    'tga-badge':       'Telegram shaxsiy profil — mijoz yozishmalari CRM chatida',
+    'wz-badge':        'Instagram va Telegram yozishmalari',
+    'um-badge':        'Instagram (DM + izohlar) va Telegram suhbatlari',
+    'tgbot-badge':     'Telegram bot orqali leadlar',
+    'tel-badge':       "Qo'ng'iroqlar tarixi va yozuvlari",
+    'sip-badge':       "O'z ATS'ingizni ulash (OnlinePBX, Sipuni, Zadarma…)",
+    'yb-badge':        "Yuboraman.uz'dan leadlar avtomatik tushadi",
+    'site-badge':      'Saytdagi ariza formasi — havola orqali ulanadi',
+    'ai-active-badge': "Chat yordamchisi va qo'ng'iroq tahlili",
+    'ig-ai-badge':     "Instagram'da avtomatik javob berish",
+    'onec-badge':      "1C'dan mahsulot, narx va ombor qoldig'i",
+    'eskiz-badge':     'Mijozlarga SMS rassilka (Eskiz.uz)'
+  };
+
+  const kartaTop = id => { const b = document.getElementById(id); return b ? b.closest('.intg-card') : null; };
+  const ulanganmi = k => { const b = k.querySelector('[id$="-badge"]'); return !!b && !b.classList.contains('off'); };
+
+  function qur() {
+    const grid = document.querySelector('.intg-grid');
+    if (!grid || grid.dataset.qurilgan) return;
+
+    // Tarifga qarab kartalar soni har xil: Basic'da atigi bitta
+    // (Yuboraman.uz), Premium'da sakkizta. Ikkitagacha bo'lganda
+    // qidiruv, filtr va guruh sarlavhalari boshqaradigan narsasi
+    // yo'q — ular faqat ekranni band qiladi. Shuning uchun sanoq
+    // kam bo'lsa boshqaruv paneli ham, guruhlash ham chiqmaydi.
+    const kartaSoni = document.querySelectorAll('.intg-card').length;
+    const boshqaruvKerak = kartaSoni > 2;
+
+    // ── 1. Boshqaruv paneli ──
+    const bar = document.createElement('div');
+    bar.className = 'intg-bar';
+    bar.innerHTML =
+      '<div class="intg-stat"><span class="n ok" id="intgOn">0</span><span class="t">ulangan</span></div>' +
+      '<div class="intg-sep"></div>' +
+      '<div class="intg-stat"><span class="n" id="intgOff">0</span><span class="t">ulanmagan</span></div>' +
+      '<div class="intg-filter">' +
+        '<button data-f="all" class="on">Hammasi</button>' +
+        '<button data-f="on">Ulangan</button>' +
+        '<button data-f="off">Ulanmagan</button>' +
+      '</div>' +
+      '<div class="intg-search"><i class="fas fa-search"></i>' +
+        '<input type="search" id="intgSearch" placeholder="Xizmat qidirish…" autocomplete="off"></div>';
+    if (boshqaruvKerak) grid.parentNode.insertBefore(bar, grid);
+
+    // ── 2. Guruhlash va tartib ──
+    GURUHLAR.forEach(g => {
+      const kartalar = g.kartalar.map(kartaTop).filter(Boolean);
+      if (!kartalar.length) return;
+      if (boshqaruvKerak) {
+        const h = document.createElement('div');
+        h.className = 'intg-group-title';
+        h.innerHTML = '<i class="fas ' + g.ikon + '"></i>' + g.nom + '<span class="cnt">' + kartalar.length + '</span>';
+        grid.appendChild(h);
+      }
+      kartalar.forEach(k => grid.appendChild(k));
+    });
+
+    const bosh = document.createElement('div');
+    bosh.className = 'intg-empty'; bosh.id = 'intgEmpty'; bosh.style.display = 'none';
+    bosh.textContent = 'Bunday xizmat topilmadi';
+    grid.appendChild(bosh);
+
+    // ── 3. Har bir qatorni tayyorlaymiz ──
+    document.querySelectorAll('.intg-card').forEach(k => {
+      const top = k.querySelector('.intg-card-top');
+      if (!top) return;
+      const badge = k.querySelector('[id$="-badge"]');
+
+      // Qisqa maqsad
+      const p = top.querySelector('p');
+      if (p && badge && QISQA[badge.id]) p.textContent = QISQA[badge.id];
+
+      // Ulangan holatdagi tanishtiruvchi qator uchun joy
+      const matnBlok = p ? p.parentElement : null;
+      if (matnBlok && !matnBlok.querySelector('.intg-connhint')) {
+        const hint = document.createElement('div');
+        hint.className = 'intg-connhint'; hint.style.display = 'none';
+        matnBlok.appendChild(hint);
+      }
+
+      // Uzun izohni "Qanday ishlaydi?" ostiga yig'amiz
+      const desc = k.querySelector('.intg-desc');
+      if (desc && desc.textContent.trim().length > 90 && !desc.closest('.intg-help')) {
+        const d = document.createElement('details');
+        d.className = 'intg-help';
+        const sum = document.createElement('summary');
+        sum.textContent = 'Qanday ishlaydi?';
+        desc.parentNode.insertBefore(d, desc);
+        d.appendChild(sum); d.appendChild(desc);
+      }
+
+      // Klaviatura bilan ham ochilsin
+      top.setAttribute('tabindex', '0');
+      top.setAttribute('role', 'button');
+      const ch = document.createElement('i');
+      ch.className = 'fas fa-chevron-down intg-chevron';
+      top.appendChild(ch);
+
+      const almashtir = () => {
+        const ochiqmi = k.classList.contains('intg-open');
+        document.querySelectorAll('.intg-card.intg-open').forEach(x => {
+          x.classList.remove('intg-open');
+          x.querySelector('.intg-card-top')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!ochiqmi) {
+          k.classList.add('intg-open');
+          top.setAttribute('aria-expanded', 'true');
+          setTimeout(() => k.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+        }
+      };
+      top.setAttribute('aria-expanded', 'false');
+      top.addEventListener('click', e => {
+        if (e.target.closest('button, a, input, select, label, .intg-help')) return;
+        almashtir();
+      });
+      top.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); almashtir(); }
+      });
+    });
+
+    // ── 4. Filtr va qidiruv ──
+    if (boshqaruvKerak) bar.querySelectorAll('.intg-filter button').forEach(b =>
+      b.addEventListener('click', () => {
+        bar.querySelectorAll('.intg-filter button').forEach(x => x.classList.remove('on'));
+        b.classList.add('on'); saral();
+      }));
+    document.getElementById('intgSearch')?.addEventListener('input', saral);
+
+    // Yagona integratsiya bo'lsa uni yopib turishning ma'nosi yo'q —
+    // foydalanuvchi shu sahifaga aynan o'shani sozlash uchun kelgan.
+    if (kartaSoni === 1) {
+      const bitta = document.querySelector('.intg-card');
+      bitta?.classList.add('intg-open');
+      bitta?.querySelector('.intg-card-top')?.setAttribute('aria-expanded', 'true');
+    }
+
+    grid.dataset.qurilgan = '1';
+    yangila();
+  }
+
+  function saral() {
+    const f = document.querySelector('.intg-filter button.on')?.dataset.f || 'all';
+    const q = (document.getElementById('intgSearch')?.value || '').trim().toLowerCase();
+    let korinadi = 0;
+    document.querySelectorAll('.intg-card').forEach(k => {
+      const on = ulanganmi(k);
+      const matn = (k.querySelector('.intg-card-top')?.textContent || '').toLowerCase();
+      const holatMos = f === 'all' || (f === 'on' ? on : !on);
+      const qidiruvMos = !q || matn.includes(q);
+      const chiqsin = holatMos && qidiruvMos;
+      k.classList.toggle('intg-hidden', !chiqsin);
+      if (chiqsin) korinadi++;
+    });
+    document.querySelectorAll('.intg-group-title').forEach(h => {
+      let n = h.nextElementSibling, bor = false;
+      while (n && n.classList.contains('intg-card')) {
+        if (!n.classList.contains('intg-hidden')) bor = true;
+        n = n.nextElementSibling;
+      }
+      h.style.display = bor ? '' : 'none';
+    });
+    const e = document.getElementById('intgEmpty');
+    if (e) e.style.display = korinadi ? 'none' : '';
+  }
+
+  // Ulangan xizmat ochilmasdan turib ham o'zini tanishtiradi —
+  // "Ulangan" so'zi hech narsa aytmaydi, "seloitmoizvonki" aytadi.
+  async function tanishtir() {
+    let d = null;
+    try { d = await (await fetch('/api/settings/integrations-status')).json(); } catch (e) { return; }
+    const qoy = (badgeId, matn) => {
+      const b = document.getElementById(badgeId); if (!b) return;
+      const hint = b.closest('.intg-card')?.querySelector('.intg-connhint');
+      if (!hint) return;
+      if (matn) { hint.textContent = matn; hint.style.display = ''; }
+      else { hint.style.display = 'none'; }
+    };
+    if (d.wazzup)     qoy('wz-badge',        d.wazzup.connected ? ('Ulangan' + (d.wazzup.pageId ? ' · ' + d.wazzup.pageId : '')) : '');
+    if (d.umnico)     qoy('um-badge',        d.umnico.connected ? 'Ulangan' : '');
+    if (d.moizvonki)  qoy('tel-badge',       d.moizvonki.connected ? ('Ulangan · ' + (d.moizvonki.subdomain || '')) : '');
+    if (d.telephony)  qoy('sip-badge',       d.telephony.configured ? ('Ulangan · ' + (d.telephony.provider || '')) : '');
+    if (d.telegramBot)qoy('tgbot-badge',     d.telegramBot.configured ? 'Bot sozlangan' : '');
+    if (d.yuboraman)  qoy('yb-badge',        d.yuboraman.configured ? 'Webhook faol' : '');
+    if (d.oneC)       qoy('onec-badge',      d.oneC.connected ? 'Ulangan' : '');
+    if (d.aiProviders)qoy('ai-active-badge', d.aiProviders.active ? ('Faol · ' + d.aiProviders.active) : '');
+  }
+
+  function yangila() {
+    const k = [...document.querySelectorAll('.intg-card')];
+    const on = k.filter(ulanganmi).length;
+    const a = document.getElementById('intgOn'), b = document.getElementById('intgOff');
+    if (a) a.textContent = on;
+    if (b) b.textContent = k.length - on;
+  }
+
+  // Sozlamalar → Integratsiyalar'dan "Sozlash" bosilganda (/integrations#intg-kalit)
+  // o'sha kartochkaga olib borib, qisqa ajratib ko'rsatadi
+  function kartagaOt() {
+    const id = decodeURIComponent((location.hash || '').slice(1));
+    if (!/^intg-[a-zA-Z]+$/.test(id)) return;
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.style.display = '';
+    // Sozlamalardagi "Ulash"/"Sozlash" orqali kelindi — kartochka darhol ochiq bo'lsin
+    if (!el.classList.contains('intg-open')) {
+      document.querySelectorAll('.intg-card.intg-open').forEach(x => {
+        x.classList.remove('intg-open');
+        x.querySelector('.intg-card-top')?.setAttribute('aria-expanded', 'false');
+      });
+      el.classList.add('intg-open');
+      el.querySelector('.intg-card-top')?.setAttribute('aria-expanded', 'true');
+    }
+    el.style.scrollMarginTop = '96px'; // yopishqoq yuqori panel ostida qolmasin
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.style.transition = 'box-shadow .3s';
+    el.style.boxShadow = '0 0 0 3px var(--brand, #2563EB)';
+    setTimeout(() => { el.style.boxShadow = ''; }, 2200);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    qur();
+    setTimeout(kartagaOt, 300);
+    // Holat nishonlari API javobidan keyin to'ladi — bir necha marta yangilaymiz
+    [400, 1200, 2500].forEach(t => setTimeout(() => { yangila(); tanishtir(); }, t));
+  });
+})();
+</script>
+
+<%- include('../layouts/footer') %>

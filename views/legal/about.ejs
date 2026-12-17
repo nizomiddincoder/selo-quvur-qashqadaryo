@@ -1,0 +1,87 @@
+<h2>What is Selo CRM?</h2>
+<p>Selo CRM is a professional SaaS platform built for automated Facebook and Instagram Lead Ads management. It receives leads in real-time through Meta Webhooks, stores them securely, and provides a comprehensive dashboard for managing the entire sales pipeline.</p>
+
+<div class="info-card highlight">
+  <h4><i class="fas fa-rocket"></i> Our Mission</h4>
+  <p>To provide small and medium businesses with a powerful, secure, and easy-to-use CRM that automates lead collection from social media advertising and streamlines customer management.</p>
+</div>
+
+<h2>How It Works</h2>
+<div class="data-flow">
+  <div class="data-flow-step"><i class="fab fa-facebook"></i> Facebook/Instagram Lead Ad</div>
+  <div class="data-flow-arrow"><i class="fas fa-arrow-down"></i></div>
+  <div class="data-flow-step"><i class="fas fa-satellite-dish"></i> Meta Webhook (Real-time)</div>
+  <div class="data-flow-arrow"><i class="fas fa-arrow-down"></i></div>
+  <div class="data-flow-step"><i class="fas fa-server"></i> Secure Backend (Railway)</div>
+  <div class="data-flow-arrow"><i class="fas fa-arrow-down"></i></div>
+  <div class="data-flow-step"><i class="fas fa-database"></i> CRM Database (Supabase)</div>
+  <div class="data-flow-arrow"><i class="fas fa-arrow-down"></i></div>
+  <div class="data-flow-step"><i class="fab fa-telegram"></i> Telegram Notification</div>
+  <div class="data-flow-arrow"><i class="fas fa-arrow-down"></i></div>
+  <div class="data-flow-step"><i class="fas fa-chart-line"></i> Lead Dashboard & Pipeline</div>
+</div>
+
+<h2>Key Features</h2>
+<div class="contact-grid">
+  <div class="contact-card">
+    <i class="fab fa-facebook"></i>
+    <h4>Facebook Lead Ads</h4>
+    <p>Automatic real-time lead capture from Facebook & Instagram ads</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-satellite-dish"></i>
+    <h4>Meta Webhooks</h4>
+    <p>Instant lead delivery via Meta's official Webhook system</p>
+  </div>
+  <div class="contact-card">
+    <i class="fab fa-telegram"></i>
+    <h4>Telegram Alerts</h4>
+    <p>Instant team notifications when new leads arrive</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-robot"></i>
+    <h4>AI Qualification</h4>
+    <p>Intelligent lead scoring and qualification</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-columns"></i>
+    <h4>Kanban Pipeline</h4>
+    <p>Visual drag-and-drop deal management board</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-shield-alt"></i>
+    <h4>Secure API</h4>
+    <p>HMAC-SHA256 webhook verification & encrypted connections</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-users"></i>
+    <h4>Contact Management</h4>
+    <p>Complete customer database with history tracking</p>
+  </div>
+  <div class="contact-card">
+    <i class="fas fa-mobile-alt"></i>
+    <h4>Responsive Design</h4>
+    <p>Works on desktop, tablet, and mobile devices</p>
+  </div>
+</div>
+
+<h2>Technology Stack</h2>
+<ul>
+  <li><strong>Backend:</strong> Node.js, Express.js</li>
+  <li><strong>Database:</strong> PostgreSQL (Supabase)</li>
+  <li><strong>ORM:</strong> Prisma</li>
+  <li><strong>Hosting:</strong> Railway</li>
+  <li><strong>API:</strong> Meta Graph API v25.0</li>
+  <li><strong>Real-time:</strong> WebSockets</li>
+  <li><strong>Notifications:</strong> Telegram Bot API</li>
+  <li><strong>Security:</strong> HMAC-SHA256, HTTPS, Session Authentication</li>
+</ul>
+
+<h2>Company Information</h2>
+<div class="info-card">
+  <h4><i class="fas fa-building"></i> About the Company</h4>
+  <p><strong>Company:</strong> Selo CRM</p>
+  <p><strong>Location:</strong> Tashkent, Uzbekistan</p>
+  <p><strong>Contact:</strong> <a href="mailto:<%= contactEmail %>"><%= contactEmail %></a></p>
+  <% if (typeof platformUrl !== 'undefined' && platformUrl) { %><p><strong>Platform:</strong> <a href="<%= platformUrl %>"><%= platformUrl.replace(/^https?:\/\//, '') %></a></p><% } %>
+</div>

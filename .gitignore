@@ -1,0 +1,58 @@
+# Dependencies
+node_modules/
+yarn.lock
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database
+*.db
+dev.db
+# Lokal o'rnatilgan PostgreSQL ma'lumotlari (npm run dev:local / test:local)
+data/
+
+# Claude Code lokal sozlamalari
+.claude/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Build
+dist/
+build/
+
+# Temp scripts and large binaries
+git-installer.exe
+deals_original.txt
+diff_output.txt
+fix.js
+fix_backticks.js
+fix_quotes.js
+cleanup.js
+.agents/
+backups/
+scratch/
+
+# SECURITY: Sertifikat va kalit fayllar
+*.pem
+*.key
+*.cert
+*.crt
+*.p12
+*.pfx

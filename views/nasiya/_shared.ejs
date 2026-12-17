@@ -1,0 +1,217 @@
+<%#
+  NASIYA / QARZDORLIK — umumiy qism: uslublar, to'lov oynasi, yordamchilar.
+  views/nasiya/index.ejs va views/nasiya/qarzdorlar.ejs ikkalasi ham qo'shadi.
+  To'lov: POST /api/nasiya/record-payment (src/routes/nasiya.js) — reestrga
+  yoziladi, oylar qoplanishi serverda qayta hisoblanadi.
+%>
+<style>
+  .ns { --ns-card: var(--bg-primary); --ns-line: rgba(148,163,184,.22); --ns-soft: rgba(148,163,184,.08);
+        --c-ok:#10b981; --c-warn:#f59e0b; --c-bad:#ef4444; --c-mid:#f97316; --c-acc:#4f46e5; }
+  [data-theme="light"] .ns { --ns-card:#fff; --ns-line: rgba(226,232,240,.95); --ns-soft:#f8fafc; }
+  [data-theme="dark"] .ns { --ns-card: rgba(30,41,59,.78); --ns-line: rgba(148,163,184,.18); --ns-soft: rgba(148,163,184,.07); }
+  .ns-head { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+  .ns-head h1 { margin:0; font-size:24px; font-weight:800; letter-spacing:-.4px; color:var(--text-primary); }
+  .ns-head p { margin:4px 0 0; font-size:13.5px; color:var(--text-secondary); }
+  .ns-kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; margin-bottom:16px; }
+  .ns-kpi { text-align:left; border:1px solid var(--ns-line); background:var(--ns-card); border-radius:14px; padding:12px 14px; color:inherit; font:inherit; }
+  button.ns-kpi { cursor:pointer; transition:box-shadow .12s, border-color .12s; }
+  button.ns-kpi:hover { box-shadow:var(--shadow-sm); }
+  .ns-kpi.on { border-color:var(--k-c, var(--c-acc)); box-shadow:0 0 0 3px color-mix(in srgb, var(--k-c, var(--c-acc)) 14%, transparent); }
+  .ns-kpi .k { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; color:var(--text-secondary); display:flex; gap:6px; align-items:center; }
+  .ns-kpi .k i { color:var(--k-c, var(--c-acc)); }
+  .ns-kpi .v { font-size:20px; font-weight:800; margin-top:5px; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+  .ns-kpi .s { font-size:11.5px; color:var(--text-tertiary); margin-top:2px; }
+  .ns-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .ns-chip { border:1px solid var(--ns-line); background:var(--ns-card); color:var(--text-secondary); font:600 12px/1 inherit; padding:7px 11px; border-radius:99px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .ns-chip.on { background:color-mix(in srgb, var(--c-acc) 12%, var(--ns-card)); border-color:color-mix(in srgb, var(--c-acc) 45%, transparent); color:var(--text-primary); }
+  .ns-chip .n { font-size:10.5px; font-weight:800; color:var(--text-tertiary); }
+  .ns-search { margin-left:auto; height:36px; width:240px; border-radius:10px; border:1px solid var(--ns-line); background:var(--ns-card); color:var(--text-primary); padding:0 12px; font-size:13px; }
+  .ns-btn { display:inline-flex; align-items:center; gap:7px; border-radius:10px; border:1px solid var(--ns-line); background:var(--ns-card); color:var(--text-primary); font:700 12.5px/1 inherit; padding:9px 13px; cursor:pointer; white-space:nowrap; text-decoration:none; }
+  .ns-btn:hover { border-color:var(--c-acc); }
+  .ns-btn.pri { background:var(--c-acc); border-color:var(--c-acc); color:#fff; }
+  .ns-btn.ok { background:var(--c-ok); border-color:var(--c-ok); color:#fff; }
+  .ns-btn.sm { padding:7px 10px; font-size:12px; border-radius:8px; }
+  .ns-btn.ic { width:32px; height:32px; padding:0; justify-content:center; }
+  .ns-btn:disabled { opacity:.5; cursor:not-allowed; }
+  .ns-table { border:1px solid var(--ns-line); background:var(--ns-card); border-radius:14px; overflow:hidden; }
+  .ns-row { display:grid; gap:12px; align-items:center; padding:11px 14px; border-top:1px solid var(--ns-line); cursor:pointer; }
+  .ns-row:first-child { border-top:0; }
+  .ns-row:hover { background:var(--ns-soft); }
+  .ns-row.hdr { cursor:default; background:var(--ns-soft); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.4px; color:var(--text-tertiary); padding:9px 14px; }
+  .ns-name { font-weight:700; font-size:13.5px; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ns-sub { font-size:12px; color:var(--text-secondary); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ns-sub a { color:var(--c-acc); font-weight:700; text-decoration:none; }
+  .ns-money { font-weight:800; font-variant-numeric:tabular-nums; color:var(--text-primary); white-space:nowrap; }
+  .ns-bar { height:6px; border-radius:99px; background:var(--ns-soft); border:1px solid var(--ns-line); overflow:hidden; margin-top:5px; }
+  .ns-bar > span { display:block; height:100%; background:linear-gradient(90deg, #10b981, #22c55e); }
+  .ns-pills { display:flex; gap:3px; flex-wrap:wrap; margin-top:5px; }
+  .ns-pill { width:10px; height:10px; border-radius:3px; background:var(--ns-line); }
+  .ns-pill.paid { background:var(--c-ok); } .ns-pill.part { background:var(--c-warn); } .ns-pill.over { background:var(--c-bad); }
+  .ns-badge { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:3px 8px; border-radius:6px; white-space:nowrap; }
+  .ns-badge.bad { background:rgba(239,68,68,.12); color:#dc2626; } .ns-badge.mid { background:rgba(249,115,22,.13); color:#c2410c; }
+  .ns-badge.warn { background:rgba(245,158,11,.14); color:#b45309; } .ns-badge.ok { background:rgba(16,185,129,.13); color:#059669; }
+  .ns-badge.mute { background:var(--ns-soft); color:var(--text-tertiary); }
+  .ns-empty { text-align:center; padding:44px 20px; color:var(--text-secondary); }
+  .ns-empty .em { font-size:34px; margin-bottom:8px; }
+  .ns-empty h3 { margin:0 0 4px; font-size:15px; color:var(--text-primary); }
+
+  .ns-drawer-bg { position:fixed; inset:0; background:rgba(15,23,42,.35); z-index:1500; opacity:0; pointer-events:none; transition:opacity .18s; }
+  .ns-drawer-bg.open { opacity:1; pointer-events:auto; }
+  .ns-drawer { position:fixed; top:0; right:0; bottom:0; width:min(560px,100vw); z-index:1501; background:#fff; border-left:1px solid var(--ns-line); box-shadow:-16px 0 40px rgba(15,23,42,.18); transform:translateX(100%); transition:transform .22s; display:flex; flex-direction:column; }
+  [data-theme="dark"] .ns-drawer { background:#0f172a; }
+  .ns-drawer.open { transform:none; }
+  .ns-dh { padding:18px 20px 14px; border-bottom:1px solid var(--ns-line); display:flex; gap:12px; align-items:flex-start; }
+  .ns-dh h2 { margin:0; font-size:18px; font-weight:800; color:var(--text-primary); }
+  .ns-db { padding:16px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:14px; }
+  .ns-box { border:1px solid var(--ns-line); border-radius:12px; padding:12px 14px; background:var(--ns-soft); }
+  .ns-box h4 { margin:0 0 8px; font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; color:var(--text-tertiary); display:flex; justify-content:space-between; align-items:center; }
+  .ns-sum { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .ns-sum div { background:var(--ns-card); border:1px solid var(--ns-line); border-radius:10px; padding:8px 10px; }
+  .ns-sum .k { font-size:10.5px; font-weight:800; color:var(--text-tertiary); text-transform:uppercase; }
+  .ns-sum .v { font-size:15px; font-weight:800; margin-top:2px; color:var(--text-primary); }
+  .ns-mini { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .ns-mini td, .ns-mini th { padding:7px 6px; border-top:1px solid var(--ns-line); text-align:left; }
+  .ns-mini th { font-size:10.5px; color:var(--text-tertiary); text-transform:uppercase; border-top:0; }
+  .ns-mini td.r, .ns-mini th.r { text-align:right; }
+  .ns-seg { display:flex; gap:6px; flex-wrap:wrap; }
+  .ns-seg button { border:1px solid rgba(148,163,184,.35); background:transparent; color:var(--text-secondary); font:700 12px/1 inherit; padding:8px 11px; border-radius:8px; cursor:pointer; }
+  .ns-seg button.on { border-color:#4f46e5; background:rgba(79,70,229,.1); color:var(--text-primary); }
+  .ns-preview { font-size:12.5px; line-height:1.55; color:var(--text-secondary); background:rgba(79,70,229,.06); border:1px solid rgba(79,70,229,.2); border-radius:10px; padding:10px 12px; margin-top:8px; }
+  @media (max-width: 860px) { .ns-search { margin-left:0; width:100%; } .ns-row .hide-sm { display:none; } }
+</style>
+
+<!-- TO'LOV QABUL QILISH -->
+<div class="modal-overlay hidden" id="nsPayModal">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h2><i class="fas fa-hand-holding-dollar" style="color:#10b981; margin-right:8px;"></i> To'lov qabul qilish</h2>
+      <button class="modal-close" type="button" onclick="nsClosePay()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="nsPayCtx" class="ns-box" style="margin-bottom:12px;"></div>
+      <div class="form-group">
+        <label class="form-label" for="nsPayAmount">Summa *</label>
+        <input type="number" id="nsPayAmount" class="form-control" min="1" step="any" style="font-size:18px; font-weight:800;" oninput="nsPayPreview()">
+        <div class="ns-seg" id="nsPayQuick" style="margin-top:8px;"></div>
+      </div>
+      <div class="form-grid form-grid-2" style="gap:10px;">
+        <div class="form-group"><label class="form-label" for="nsPayDate">Sana</label><input type="date" id="nsPayDate" class="form-control"></div>
+        <div class="form-group"><label class="form-label">Usul</label>
+          <div class="ns-seg" id="nsPayMethod">
+            <button type="button" data-m="cash" class="on">Naqd</button><button type="button" data-m="card">Karta</button><button type="button" data-m="transfer">O'tkazma</button>
+          </div>
+        </div>
+      </div>
+      <div class="form-group"><label class="form-label" for="nsPayNote">Izoh</label><input type="text" id="nsPayNote" class="form-control" maxlength="300" placeholder="Ixtiyoriy"></div>
+      <div class="ns-preview" id="nsPayPreview"></div>
+    </div>
+    <div class="modal-footer" style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-secondary" type="button" onclick="nsClosePay()">Bekor qilish</button>
+      <button class="btn btn-primary" type="button" id="nsPaySave" onclick="nsSubmitPay()" style="background:#10b981; border-color:#10b981;"><i class="fas fa-check"></i> Qabul qilish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Umumiy yordamchilar ──
+  var NS_ME = <%- JSON.stringify(me).replace(/</g, '\\u003c') %>;
+  function nsEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function nsMoney(v, cur) {
+    var fx = window.SELO_FX || {}, code = cur || 'UZS';
+    var sym = (fx.symbols && fx.symbols[code]) || (code === 'UZS' ? "so'm" : code);
+    var n = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: code === 'UZS' ? 0 : 2 }).format(Math.round((Number(v) || 0) * 100) / 100);
+    return (sym === '$' || sym === '€') ? sym + n : n + ' ' + sym;
+  }
+  function nsDate(key) { if (!key) return '—'; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(key)); return m ? m[3] + '.' + m[2] + '.' + m[1] : '—'; }
+  function nsToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function nsToast(m, t) { if (typeof showToast === 'function') showToast(m, t || 'info'); }
+  async function nsApi(url, method, body) {
+    var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    var r = await fetch(url, { method: method || 'GET', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token }, body: body ? JSON.stringify(body) : undefined });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.message || d.error || ('Xatolik ' + r.status));
+    return d;
+  }
+  function nsBucketBadge(row) {
+    if (!row.overdueDays) return row.next ? '<span class="ns-badge ok">o\'z vaqtida</span>' : '<span class="ns-badge mute">—</span>';
+    var cls = row.overdueDays > 60 ? 'bad' : row.overdueDays > 30 ? 'mid' : 'warn';
+    return '<span class="ns-badge ' + cls + '" title="' + nsEsc(nsDate(row.overdueSince)) + ' dan beri">' + row.overdueDays + ' kun · ' + nsMoney(row.overdueAmount, row.currency) + '</span>';
+  }
+  function nsPills(c) {
+    if (!c.installments || !c.installments.length) return '<span class="ns-sub" style="color:var(--text-tertiary)">Jadval yo\'q</span>';
+    var today = nsToday();
+    return '<div class="ns-pills" title="' + c.paidMonths + ' / ' + c.months + ' oy to\'langan">' + c.installments.map(function (i) {
+      var left = (Number(i.amount) || 0) - (Number(i.paidAmount) || 0);
+      var cls = left <= 0.5 ? 'paid' : (i.dueDate < today ? 'over' : (i.paidAmount > 0 ? 'part' : ''));
+      return '<span class="ns-pill ' + cls + '" title="' + nsEsc(i.month || '') + ' · ' + nsDate(i.dueDate) + ' · ' + nsMoney(i.amount, c.currency) + (i.paidAmount > 0 && left > 0.5 ? ' (to\'langan ' + nsMoney(i.paidAmount, c.currency) + ')' : '') + '"></span>';
+    }).join('') + '</div>';
+  }
+
+  // ── To'lov oynasi ──
+  var NS_PAY = { c: null, method: 'cash', onDone: null };
+  function nsOpenPay(contract, opts) {
+    if (!NS_ME.can.pay) { nsToast("To'lov qabul qilishga ruxsatingiz yo'q", 'error'); return; }
+    opts = opts || {};
+    NS_PAY.c = contract; NS_PAY.onDone = opts.onDone; NS_PAY.method = 'cash';
+    var c = contract;
+    document.getElementById('nsPayCtx').innerHTML = '<div style="font-weight:800; color:var(--text-primary);">' + nsEsc(c.client ? c.client.name : '') + '</div>' +
+      '<div class="ns-sub">' + nsEsc(c.productName || '') + ' · qoldiq <b>' + nsMoney(c.remaining, c.currency) + '</b>' + (c.overdueAmount > 0 ? ' · muddati o\'tgan <b style="color:#dc2626">' + nsMoney(c.overdueAmount, c.currency) + '</b>' : '') + '</div>';
+    var quick = [];
+    if (c.overdueAmount > 0) quick.push(['Muddati o\'tgan', c.overdueAmount]);
+    if (c.next && c.next.amount) quick.push([c.overdueAmount > 0 ? '+ keyingi oy' : 'Keyingi oy', Math.min(c.remaining, (c.overdueAmount || 0) + c.next.amount)]);
+    quick.push(['Hammasi', c.remaining]);
+    document.getElementById('nsPayQuick').innerHTML = quick.map(function (q) { return '<button type="button" data-v="' + q[1] + '">' + q[0] + ': ' + nsMoney(q[1], c.currency) + '</button>'; }).join('');
+    document.getElementById('nsPayAmount').value = opts.amount || (quick[0] ? quick[0][1] : '');
+    document.getElementById('nsPayDate').value = nsToday();
+    document.getElementById('nsPayNote').value = '';
+    document.querySelectorAll('#nsPayMethod button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === 'cash'); });
+    nsPayPreview();
+    document.getElementById('nsPayModal').classList.remove('hidden');
+    setTimeout(function () { var el = document.getElementById('nsPayAmount'); el.focus(); el.select(); }, 30);
+  }
+  function nsClosePay() { document.getElementById('nsPayModal').classList.add('hidden'); }
+  // Oldindan ko'rsatish: bu summa qaysi oylarni yopadi (server qoidasi bilan bir xil — eng eski oydan)
+  function nsPayPreview() {
+    var c = NS_PAY.c, el = document.getElementById('nsPayPreview');
+    if (!c) return;
+    var v = Number(document.getElementById('nsPayAmount').value) || 0;
+    if (v <= 0) { el.innerHTML = 'Summani kiriting.'; return; }
+    if (v > c.remaining + 0.5) { el.innerHTML = '<b style="color:#dc2626">Qoldiqdan ko\'p</b> — qoldiq ' + nsMoney(c.remaining, c.currency) + '.'; return; }
+    var left = c.remaining - v, txt = [];
+    if (c.installments && c.installments.length) {
+      var pool = v, closed = 0, part = null;
+      c.installments.forEach(function (i) {
+        var need = Math.max(0, (Number(i.amount) || 0) - (Number(i.paidAmount) || 0));
+        if (need <= 0.5 || pool <= 0) return;
+        if (pool >= need - 0.5) { closed++; pool -= need; } else { part = { m: i.month || nsDate(i.dueDate), rest: need - pool }; pool = 0; }
+      });
+      if (closed) txt.push('<b>' + closed + ' oy</b> to\'liq yopiladi');
+      if (part) txt.push(nsEsc(part.m) + ' oyidan <b>' + nsMoney(part.rest, c.currency) + '</b> qoladi');
+    }
+    txt.push(left <= 0.5 ? '<b style="color:#059669">shartnoma to\'liq yopiladi</b>' : 'qolgan qarz <b>' + nsMoney(left, c.currency) + '</b>');
+    el.innerHTML = txt.join(' · ');
+  }
+  document.addEventListener('click', function (e) {
+    var q = e.target.closest && e.target.closest('#nsPayQuick [data-v]');
+    if (q) { document.getElementById('nsPayAmount').value = q.getAttribute('data-v'); nsPayPreview(); return; }
+    var m = e.target.closest && e.target.closest('#nsPayMethod [data-m]');
+    if (m) { NS_PAY.method = m.getAttribute('data-m'); document.querySelectorAll('#nsPayMethod button').forEach(function (b) { b.classList.toggle('on', b === m); }); }
+  });
+  async function nsSubmitPay() {
+    var c = NS_PAY.c; if (!c) return;
+    var amount = Number(document.getElementById('nsPayAmount').value);
+    if (!(amount > 0)) { nsToast('Summani kiriting', 'error'); return; }
+    var btn = document.getElementById('nsPaySave'); btn.disabled = true;
+    try {
+      var d = await nsApi('/api/nasiya/record-payment', 'POST', { dealId: c.id, amount: amount, paidAt: document.getElementById('nsPayDate').value, method: NS_PAY.method, note: document.getElementById('nsPayNote').value.trim() });
+      nsToast(nsMoney(amount, c.currency) + ' qabul qilindi' + (d.closedMonths ? ' · ' + d.closedMonths + ' oy yopildi' : ''), 'success');
+      nsClosePay();
+      if (typeof NS_PAY.onDone === 'function') NS_PAY.onDone(d);
+    } catch (e) { nsToast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !document.getElementById('nsPayModal').classList.contains('hidden')) nsClosePay();
+    if (e.key === 'Enter' && e.target && e.target.id === 'nsPayAmount') nsSubmitPay();
+  });
+</script>

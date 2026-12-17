@@ -1,0 +1,227 @@
+<!-- ═══════════════════════════════════════════════════════════════════
+     TAHLIL SAHIFASI VIDJETLARI — umumiy qism (ro'yxat + sahifaga qo'llash)
+     Ikki joyda ishlatiladi:
+       • views/dashboard/index.ejs — saqlangan joylashuvni sahifaga qo'llaydi;
+       • views/settings/_tahlil.ejs — Sozlamalar → "Tahlil sahifasi" muharriri.
+     Saqlangan shakl: src/services/dashboardLayout.js (sanitize).
+     Tashqi API: applyDashboardKpiLayout, applyDashboardSectionsLayout,
+     dlmHiddenLeadStages, openDashboardLayoutModal(focus) — Sozlamalarga o'tadi.
+     ═══════════════════════════════════════════════════════════════════ -->
+<style>
+/* ── Sahifadagi joylashuv: bo'limlar to'ri va KPI o'lchamlari ── */
+.dw-sec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+.dw-sec-grid > * { grid-column: 1 / -1; min-width: 0; }
+.dw-sec-grid > .dw-sec-half { grid-column: auto; }
+@media (max-width: 1100px) { .dw-sec-grid > .dw-sec-half { grid-column: 1 / -1; } }
+#kpiRow1 > .dw-size-sm { grid-column: span 1 !important; }
+#kpiRow1 > .dw-size-md { grid-column: span 2 !important; }
+#kpiRow1 > .dw-size-lg { grid-column: 1 / -1 !important; }
+/* Planshet/telefonda to'r 2 ustunli — sm/md bir xil; telefon joylashuvi public/css/mobile.css'da */
+@media (max-width: 1200px) { #kpiRow1 > .dw-size-sm, #kpiRow1 > .dw-size-md { grid-column: span 1 !important; } }
+/* Tanlangan rang: kartochka tepasida ingichka chiziq */
+.dw-colored { box-shadow: inset 0 3px 0 var(--dw-c) !important; }
+</style>
+<script>
+const __DLM_MODULES = <%- JSON.stringify(typeof modules !== 'undefined' ? modules : []).replace(/</g, '\\u003c') %>;
+const __DW_ROLE = <%- JSON.stringify(typeof user !== 'undefined' && user ? user.role : 'admin') %>;
+const DLM_LEAD_STAGES_KEY = '__leadStatusStages';
+const DLM_LEAD_SOURCES_KEY = '__leadSources';
+
+// Vidjetlar ro'yxati. Yangi vidjet qo'shish: sahifada data-widget="kalit"
+// (KPI kartochka) yoki id="kalit" (bo'lim) va shu yerga bitta qator.
+//   group — 'kpi' (yuqoridagi raqamli kartalar) | 'section' (katta bo'limlar)
+//   roles — kimning sahifasida bor; module — tarifda shu modul bo'lsa
+//   size  — standart o'lcham (kpi: sm/md/lg, section: full/half)
+window.DASHBOARD_WIDGET_REGISTRY = [
+  { key: 'leadlar', label: 'Leadlar', group: 'kpi', icon: 'fa-bullseye', desc: 'Davrda kelgan leadlar va manbalar', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'zakazlar', label: 'Zakazlar', group: 'kpi', icon: 'fa-shopping-cart', desc: 'Sotuvlar soni va summasi', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'tanNarx', label: 'Tan narx', group: 'kpi', icon: 'fa-tags', desc: 'Sotilgan tovarlar tan narxi', module: 'warehouse', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'xarajatlar', label: 'Harajatlar', group: 'kpi', icon: 'fa-receipt', desc: 'Davrdagi xarajatlar', module: 'expenses', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'sofFoyda', label: 'Sof foyda', group: 'kpi', icon: 'fa-chart-line', desc: 'Tushum, tan narx va xarajat farqi', module: 'expenses', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'nasiyaToLovlari', label: "Nasiya To'lovlari", group: 'kpi', icon: 'fa-wallet', desc: "Nasiya bo'yicha tushgan to'lovlar", module: 'nasiya', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'qarzdorlar', label: 'Qarzdorlar', group: 'kpi', icon: 'fa-user-clock', desc: 'Qarzi bor mijozlar va summa', module: 'nasiya', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'kassa', label: 'Kassa', group: 'kpi', icon: 'fa-cash-register', desc: 'Kassadagi pul harakati', module: 'expenses', roles: ['admin', 'manager'], size: 'md' },
+  { key: 'opVazifalar', label: 'Vazifalarim', group: 'kpi', icon: 'fa-tasks', desc: 'Ochiq va jami vazifalar', roles: ['operator'], size: 'sm' },
+  { key: 'opLeadlar', label: 'Ishlagan Leadlar', group: 'kpi', icon: 'fa-user-friends', desc: 'Siz ishlagan leadlar', roles: ['operator'], size: 'sm' },
+  { key: 'opYutilgan', label: 'Yutilgan Sdelkalar', group: 'kpi', icon: 'fa-trophy', desc: 'Sotuvga aylangan sdelkalar', roles: ['operator'], size: 'sm' },
+  { key: 'opYoqotilgan', label: "Yo'qotilgan Sdelkalar", group: 'kpi', icon: 'fa-times-circle', desc: 'Rad etilgan sdelkalar', roles: ['operator'], size: 'sm' },
+  { key: 'leadSourceBreakdownSection', label: 'Kelgan Leadlar & Olingan Zakazlar Manbasi', group: 'section', icon: 'fa-bullhorn', desc: 'Har bir kanal: leadlar, zakazlar, konversiya', roles: ['admin', 'manager'], size: 'full', sources: true },
+  { key: 'leadStatusSection', label: 'Lead Holati', group: 'section', icon: 'fa-chart-pie', desc: 'Leadlar voronka bosqichlari kesimida', roles: ['admin', 'manager'], size: 'full', stages: true },
+  { key: 'myTasksSection', label: 'Mening Vazifalarim', group: 'section', icon: 'fa-check-circle', desc: "Bugungi va muddati o'tgan vazifalar", roles: ['manager', 'operator'], size: 'full' },
+  { key: 'salesAndProductSection', label: 'Savdo va Mahsulotlar Tahlili', group: 'section', icon: 'fa-chart-bar', desc: 'Menejerlar savdosi va eng ko\'p sotilgan mahsulotlar', roles: ['admin'], size: 'full' },
+  { key: 'dashboardSalaryTableSection', label: 'Menejerlar Hisob-Kitob Reestri', group: 'section', icon: 'fa-file-invoice-dollar', desc: 'Oylik, KPI bonus, jarima va avans', roles: ['admin'], size: 'full' },
+  { key: 'operatorWorkloadSection', label: "Operatorlar bo'yicha kunlik leadlar", group: 'section', icon: 'fa-user-check', desc: 'Har bir xodimning leadlari voronkaning qayerida', roles: ['admin'], size: 'full' }
+].filter(w => (!w.module || !__DLM_MODULES.length || __DLM_MODULES.includes(w.module)) && (!w.roles || w.roles.includes(__DW_ROLE)));
+
+// Tayyor ko'rinishlar
+const DW_TEMPLATES = [
+  { id: 'full', name: 'Hammasi' },
+  { id: 'sales', name: 'Savdo', roles: ['admin', 'manager'],
+    show: ['leadlar', 'zakazlar', 'leadStatusSection', 'leadSourceBreakdownSection', 'operatorWorkloadSection', 'salesAndProductSection', 'myTasksSection'] },
+  { id: 'finance', name: 'Moliya', roles: ['admin', 'manager'],
+    show: ['kassa', 'sofFoyda', 'xarajatlar', 'tanNarx', 'nasiyaToLovlari', 'qarzdorlar', 'zakazlar', 'dashboardSalaryTableSection', 'salesAndProductSection'], kpiSize: 'sm' },
+  { id: 'compact', name: 'Ixcham', kpiSize: 'sm', secSize: 'half',
+    show: ['leadlar', 'zakazlar', 'tanNarx', 'xarajatlar', 'sofFoyda', 'nasiyaToLovlari', 'qarzdorlar', 'kassa', 'opVazifalar', 'opLeadlar', 'opYutilgan', 'opYoqotilgan', 'leadStatusSection', 'leadSourceBreakdownSection', 'myTasksSection'] },
+  { id: 'mine', name: 'Mening ishim', roles: ['manager', 'operator'],
+    show: ['opVazifalar', 'opLeadlar', 'opYutilgan', 'opYoqotilgan', 'myTasksSection', 'leadlar', 'zakazlar', 'leadStatusSection'] }
+].filter(t => !t.roles || t.roles.includes(__DW_ROLE));
+
+const DW_SIZES = {
+  kpi: [['sm', 'Kichik'], ['md', "O'rta"], ['lg', 'Katta']],
+  section: [['half', 'Yarim'], ['full', "To'liq"]]
+};
+// Rang palitrasi (server: services/dashboardLayout.js COLORS bilan bir xil)
+const DW_COLORS = {
+  blue:   { name: "Ko'k",       fg: '#2563EB', bg: 'rgba(37,99,235,.12)' },
+  green:  { name: 'Yashil',     fg: '#059669', bg: 'rgba(5,150,105,.12)' },
+  purple: { name: 'Binafsha',   fg: '#7C3AED', bg: 'rgba(124,58,237,.12)' },
+  orange: { name: "To'q sariq", fg: '#EA580C', bg: 'rgba(234,88,12,.12)' },
+  red:    { name: 'Qizil',      fg: '#DC2626', bg: 'rgba(220,38,38,.12)' },
+  teal:   { name: 'Feruza',     fg: '#0D9488', bg: 'rgba(13,148,136,.12)' },
+  pink:   { name: 'Pushti',     fg: '#DB2777', bg: 'rgba(219,39,119,.12)' },
+  slate:  { name: 'Kulrang',    fg: '#475569', bg: 'rgba(71,85,105,.14)' }
+};
+
+// Shablon/qaytarishda o'zgarmaydigan, foydalanuvchi tanlagan ro'yxatlar
+const DLM_LIST_KEYS = [DLM_LEAD_STAGES_KEY, DLM_LEAD_SOURCES_KEY];
+
+function _dwEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function _dwStageColor(c) { c = String(c == null ? '' : c).trim(); return /^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\)|[a-z]{3,20})$/i.test(c) ? c : '#94A3B8'; }
+function _dwCleanLabel(v) { return String(v || '').replace(/['‘’`]/g, 'ʼ').replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); }
+function _dwReg(key) { return window.DASHBOARD_WIDGET_REGISTRY.find(w => w.key === key); }
+function _dwGroup(g) { return window.DASHBOARD_WIDGET_REGISTRY.filter(w => w.group === g); }
+function _dwMeta() { return window.__dashLayoutMeta || {}; }
+
+// ── Joylashuv (config) ──
+function _dlmDefaultCfg() {
+  const cfg = {};
+  ['kpi', 'section'].forEach(g => _dwGroup(g).forEach((w, i) => { cfg[w.key] = { visible: true, size: w.size, order: i, label: '', color: '' }; }));
+  cfg[DLM_LEAD_STAGES_KEY] = { hidden: [] };
+  cfg[DLM_LEAD_SOURCES_KEY] = { hidden: [] };
+  return cfg;
+}
+function _dlmMergedCfg(saved) {
+  const cfg = _dlmDefaultCfg();
+  Object.keys(saved || {}).forEach(k => {
+    if (DLM_LIST_KEYS.includes(k) || !cfg[k] || !saved[k] || typeof saved[k] !== 'object') return;
+    const s = saved[k], c = cfg[k];
+    if (typeof s.visible === 'boolean') c.visible = s.visible;
+    if (DW_SIZES[_dwReg(k).group].some(([v]) => v === s.size)) c.size = s.size;
+    if (Number.isInteger(s.order)) c.order = s.order;
+    if (typeof s.label === 'string') c.label = s.label;
+    if (DW_COLORS[s.color]) c.color = s.color;
+  });
+  const h = saved && saved[DLM_LEAD_STAGES_KEY] && saved[DLM_LEAD_STAGES_KEY].hidden;
+  cfg[DLM_LEAD_STAGES_KEY] = { hidden: (Array.isArray(h) ? h : []).map(Number).filter(n => Number.isInteger(n) && n > 0) };
+  const hs = saved && saved[DLM_LEAD_SOURCES_KEY] && saved[DLM_LEAD_SOURCES_KEY].hidden;
+  cfg[DLM_LEAD_SOURCES_KEY] = { hidden: (Array.isArray(hs) ? hs : []).filter(x => typeof x === 'string' && /^[a-z]{2,20}$/.test(x)) };
+  return cfg;
+}
+function _dwSaved() { return _dlmMergedCfg(window.__dashboardLayoutCfg); }
+function _dwSorted(g, cfg) { return [..._dwGroup(g)].sort((a, b) => (cfg[a.key].order ?? 999) - (cfg[b.key].order ?? 999)); }
+
+// "Lead holati" paneli yashirin bosqichlarni shu yerdan oladi
+window.dlmHiddenLeadStages = function () {
+  const node = _dwSaved()[DLM_LEAD_STAGES_KEY];
+  return new Set(((node && node.hidden) || []).map(Number).filter(n => Number.isInteger(n) && n > 0));
+};
+
+function applyLeadSourcesLayout(cfg) {
+  const grid = document.getElementById('sourceChannelsGrid');
+  if (!grid) return;
+  const hidden = new Set(((cfg && cfg[DLM_LEAD_SOURCES_KEY] && cfg[DLM_LEAD_SOURCES_KEY].hidden) || []));
+  let n = 0;
+  grid.querySelectorAll('[data-src]').forEach(el => { const on = !hidden.has(el.dataset.src); el.style.display = on ? '' : 'none'; if (on) n++; });
+  // 5 tagacha — bitta qator, ko'p bo'lsa — teng ikki qator
+  grid.style.setProperty('--src-cols', String(Math.max(1, n <= 5 ? n : Math.ceil(n / 2))));
+}
+
+// ── Sahifaga qo'llash ──
+function _dwEls(w) {
+  if (w.group === 'kpi') { const row = document.getElementById('kpiRow1'); return row ? [...row.querySelectorAll('[data-widget="' + w.key + '"]')] : []; }
+  const el = document.getElementById(w.key); return el ? [el] : [];
+}
+function _dwPresent(w) { return _dwEls(w).length > 0; }
+function _dwLabelEl(w, el) { return w.group === 'kpi' ? el.querySelector('.stat-label') : document.querySelector('[data-widget-label="' + w.key + '"]'); }
+function _dwIconEl(w, el) {
+  if (w.group === 'kpi') return el.querySelector('.stat-icon');
+  const lbl = _dwLabelEl(w, el);
+  const head = lbl && lbl.parentNode;
+  return head ? head.querySelector('i.fas') : null;
+}
+
+function _dwApplyOne(w, c) {
+  _dwEls(w).forEach(el => {
+    if (w.group === 'kpi') {
+      el.style.gridColumn = '';
+      el.classList.remove('dw-size-sm', 'dw-size-md', 'dw-size-lg');
+      el.classList.add('dw-size-' + (c.size || w.size));
+    } else {
+      el.classList.toggle('dw-sec-half', c.size === 'half');
+    }
+    el.style.display = c.visible === false ? 'none' : '';
+    const lbl = _dwLabelEl(w, el);
+    if (lbl) {
+      if (lbl.dataset.dwOrig === undefined) lbl.dataset.dwOrig = lbl.textContent;
+      lbl.textContent = c.label || lbl.dataset.dwOrig;
+    }
+    // Rang: tepadagi chiziq + belgi rangi (tanlanmagan bo'lsa — asl dizayn)
+    const col = DW_COLORS[c.color];
+    el.classList.toggle('dw-colored', !!col);
+    if (col) el.style.setProperty('--dw-c', col.fg); else el.style.removeProperty('--dw-c');
+    const ic = _dwIconEl(w, el);
+    if (ic) {
+      if (col) {
+        ic.style.setProperty('color', col.fg, 'important');
+        if (w.group === 'kpi') ic.style.setProperty('background', col.bg, 'important');
+      } else { ic.style.removeProperty('color'); ic.style.removeProperty('background'); }
+    }
+  });
+}
+function applyDashboardKpiLayout(saved) {
+  const cfg = _dlmMergedCfg(saved !== undefined ? saved : window.__dashboardLayoutCfg);
+  const row = document.getElementById('kpiRow1');
+  if (!row) return;
+  _dwSorted('kpi', cfg).forEach(w => { _dwApplyOne(w, cfg[w.key]); _dwEls(w).forEach(el => row.appendChild(el)); });
+}
+function applyDashboardSectionsLayout(saved) {
+  const cfg = _dlmMergedCfg(saved !== undefined ? saved : window.__dashboardLayoutCfg);
+  const grid = document.getElementById('dashWidgetGrid');
+  applyLeadSourcesLayout(cfg);
+  _dwSorted('section', cfg).forEach(w => {
+    _dwApplyOne(w, cfg[w.key]);
+    const el = document.getElementById(w.key);
+    if (el && grid) grid.appendChild(el);
+  });
+}
+
+// ── Oyna ──
+
+// "Kelgan leadlar manbasi" kanallari (sahifadagi kartalar bilan bir xil;
+// "Sayt orqali" faqat sayt formasi integratsiyasi bor tarifda)
+const DW_LEAD_SOURCES = [
+  { key: 'target',    name: 'Target (Meta)',        color: '#818CF8', icon: 'fas fa-bullseye' },
+  { key: 'instagram', name: 'Instagram',            color: '#E1306C', icon: 'fab fa-instagram' },
+  { key: 'telegram',  name: 'Telegram',             color: '#38BDF8', icon: 'fab fa-telegram-plane' },
+  { key: 'phone',     name: 'Telefon / Aloqa',      color: '#10B981', icon: 'fas fa-phone-alt' },
+  { key: 'office',    name: 'Officedan olib ketdi', color: '#F59E0B', icon: 'fas fa-building' },
+<% if (typeof hasIntegration === 'function' && hasIntegration('website')) { %>  { key: 'sayt',      name: 'Sayt orqali',          color: '#3B82F6', icon: 'fas fa-globe' },
+<% } %>  { key: 'boshqa',    name: 'Boshqa manbalar',      color: '#94A3B8', icon: 'fas fa-ellipsis-h' }
+];
+
+// Vidjet mavjudmi: Tahlil sahifasida — sahifada chizilganmi; boshqa joyda
+// (Sozlamalar) — ro'yxatning o'zi (rol va tarif bo'yicha allaqachon saralangan)
+function _dwAvail(w) { return !document.getElementById('dashWidgetGrid') || _dwPresent(w); }
+
+// Tahlil sahifasidagi "Sozlash" havolalari — Sozlamalar → Tahlil sahifasi
+// focus: 'kpi' | 'sections' | 'sources' | 'stages'
+function openDashboardLayoutModal(focus) {
+  const f = /^(kpi|sections|sources|stages)$/.test(focus || '') ? '?f=' + focus : '';
+  location.href = '/settings' + f + '#tahlil';
+}
+window.openDashboardLayoutModal = openDashboardLayoutModal;
+
+// Sahifa ochilishi bilan bo'limlar to'rga joylanadi (saqlangan sozlama
+// yuklangach — qayta tartiblanadi)
+document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('dashWidgetGrid')) applyDashboardSectionsLayout(window.__dashboardLayoutCfg || {}); });
+</script>

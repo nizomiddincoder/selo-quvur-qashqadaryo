@@ -1,0 +1,599 @@
+<%- include('../layouts/header', {
+  title: 'Tarix',
+  activePage: 'history',
+  user: user}) %>
+
+<style>
+/* Tarix (yopilgan oylar) — barcha klasslar hx- prefiksi bilan */
+.hx-wrap { display: flex; flex-direction: column; gap: 20px; }
+.hx-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hx-head h1 { font-size: 24px; font-weight: 800; color: var(--text-primary); letter-spacing: -0.5px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+.hx-head p { font-size: 13.5px; color: var(--text-secondary); margin: 0; max-width: 640px; line-height: 1.5; }
+.hx-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.hx-card { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px; }
+.hx-current { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.hx-current b { color: var(--text-primary); }
+.hx-current span { color: var(--text-secondary); font-size: 13.5px; }
+.hx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10B981; margin-right: 8px; box-shadow: 0 0 0 4px rgba(16,185,129,.15); }
+
+.hx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.hx-period { padding: 18px 20px; cursor: pointer; transition: border-color .15s, transform .15s; text-align: left; width: 100%; font: inherit; color: inherit; }
+.hx-period:hover, .hx-period:focus-visible { border-color: var(--brand); transform: translateY(-1px); outline: none; }
+.hx-period h3 { margin: 0 0 2px; font-size: 16px; font-weight: 800; color: var(--text-primary); }
+.hx-period small { color: var(--text-tertiary); font-size: 12px; }
+.hx-period-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-top: 14px; }
+.hx-k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-tertiary); }
+.hx-v { font-size: 15px; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.hx-pos { color: #10B981; } .hx-neg { color: #EF4444; }
+
+.hx-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.hx-stat { padding: 14px 16px; }
+.hx-stat .hx-v { font-size: 19px; margin-top: 4px; }
+.hx-stat .hx-sub { font-size: 12px; color: var(--text-tertiary); margin-top: 2px; }
+
+.hx-section { padding: 18px 20px; }
+.hx-section h2 { font-size: 15px; font-weight: 800; color: var(--text-primary); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.hx-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.hx-tablewrap { overflow-x: auto; }
+.hx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hx-table th { text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--text-tertiary); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.hx-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); color: var(--text-primary); vertical-align: middle; }
+.hx-table tr:last-child td { border-bottom: none; }
+.hx-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hx-table tfoot td { font-weight: 800; border-top: 2px solid var(--border-strong, var(--border)); }
+.hx-bar { display: grid; grid-template-columns: minmax(110px, 180px) 1fr auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; }
+.hx-bar-track { height: 8px; border-radius: 6px; background: var(--bg-secondary, rgba(148,163,184,.15)); overflow: hidden; }
+.hx-bar-fill { height: 100%; border-radius: 6px; }
+.hx-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.hx-badge.won { background: rgba(16,185,129,.14); color: #10B981; }
+.hx-badge.lost { background: rgba(239,68,68,.14); color: #EF4444; }
+.hx-badge.open { background: rgba(245,158,11,.16); color: #D97706; }
+.hx-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.hx-tab { padding: 7px 14px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-weight: 700; font-size: 13px; cursor: pointer; }
+.hx-tab.active { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.hx-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.hx-filters .form-control { max-width: 260px; }
+.hx-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+.hx-empty { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
+.hx-empty i { font-size: 34px; opacity: .35; display: block; margin-bottom: 12px; }
+.hx-link { background: none; border: none; color: var(--brand); font-weight: 700; cursor: pointer; padding: 0; font-size: 13px; }
+
+/* Oyni yopish oynasi */
+.hx-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 1300; display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto; }
+.hx-overlay.show { display: flex; }
+.hx-modal { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 18px; width: 100%; max-width: 560px; box-shadow: 0 24px 80px rgba(0,0,0,.35); }
+.hx-modal-h { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.hx-modal-h h2 { margin: 0; font-size: 17px; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; gap: 8px; }
+.hx-modal-b { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+.hx-modal-f { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+.hx-label { font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 5px; display: block; }
+.hx-warn { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.35); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.55; color: var(--text-primary); }
+.hx-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.hx-preview { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.hx-preview > div { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.hx-check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--text-primary); cursor: pointer; line-height: 1.45; }
+.hx-check input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
+@media (max-width: 560px) { .hx-preview { grid-template-columns: 1fr 1fr; } .hx-bar { grid-template-columns: 100px 1fr auto; } }
+</style>
+
+<div class="hx-wrap">
+
+  <!-- ══ RO'YXAT ══ -->
+  <div id="hx-list-view" class="hx-wrap">
+    <div class="hx-head">
+      <div>
+        <h1><i class="fas fa-history" style="color:#F59E0B;"></i> Tarix</h1>
+        <p>Har oyning 1-kuni o'tgan oy shu yerga avtomatik o'tadi: ishlangan leadlar, xarajatlar va bajarilgan vazifalar. Ishlanmagan leadlar voronkada qoladi. Hech narsa o'chirilmaydi.</p>
+      </div>
+      <div class="hx-actions">
+        <button class="btn btn-primary" onclick="hxOpenClose()"><i class="fas fa-lock"></i> Oyni yopish</button>
+      </div>
+    </div>
+
+    <div class="hx-card hx-current">
+      <div><span class="hx-dot"></span><b>Joriy (ochiq) davr</b></div>
+      <span id="hx-current-info">Yuklanmoqda...</span>
+    </div>
+
+    <div id="hx-totals" style="display:none;"></div>
+    <div id="hx-periods" class="hx-grid"></div>
+  </div>
+
+  <!-- ══ BITTA OY ══ -->
+  <div id="hx-detail-view" class="hx-wrap" style="display:none;">
+    <div class="hx-head">
+      <div>
+        <button class="hx-link" onclick="hxShowList()"><i class="fas fa-arrow-left"></i> Barcha oylar</button>
+        <h1 id="hx-d-title" style="margin-top:8px;"></h1>
+        <p id="hx-d-meta"></p>
+      </div>
+      <div class="hx-actions">
+        <button class="btn btn-secondary" onclick="hxExport()"><i class="fas fa-file-excel"></i> Excel</button>
+        <button class="btn btn-secondary" id="hx-reopen-btn" style="display:none;" onclick="hxReopen()"><i class="fas fa-lock-open"></i> Qayta ochish</button>
+      </div>
+    </div>
+
+    <div class="hx-stats" id="hx-d-stats"></div>
+
+    <div class="hx-two">
+      <div class="hx-card hx-section"><h2><i class="fas fa-filter"></i> Bosqichlar bo'yicha</h2><div id="hx-d-stages"></div></div>
+      <div class="hx-card hx-section"><h2><i class="fas fa-bullhorn"></i> Manbalar</h2><div class="hx-tablewrap" id="hx-d-sources"></div></div>
+    </div>
+
+    <div class="hx-card hx-section" id="hx-d-tariffs-card" style="display:none;">
+      <h2><i class="fas fa-layer-group"></i> Tariflar bo'yicha</h2>
+      <div class="hx-tablewrap" id="hx-d-tariffs"></div>
+    </div>
+
+    <div class="hx-card hx-section">
+      <h2><i class="fas fa-users"></i> Menejerlar natijasi va oylik</h2>
+      <div class="hx-tablewrap" id="hx-d-managers"></div>
+    </div>
+
+    <div class="hx-card hx-section">
+      <h2><i class="fas fa-receipt"></i> Xarajatlar va yakun</h2>
+      <div class="hx-two" style="gap:24px;">
+        <div id="hx-d-expcats"></div>
+        <div class="hx-tablewrap" id="hx-d-pnl"></div>
+      </div>
+    </div>
+
+    <div class="hx-card hx-section">
+      <div class="hx-tabs">
+        <button class="hx-tab active" data-tab="deals" onclick="hxTab('deals')">Sdelkalar <span id="hx-c-deals"></span></button>
+        <button class="hx-tab" data-tab="expenses" onclick="hxTab('expenses')">Xarajatlar <span id="hx-c-expenses"></span></button>
+        <button class="hx-tab" data-tab="tasks" onclick="hxTab('tasks')">Vazifalar <span id="hx-c-tasks"></span></button>
+      </div>
+
+      <div id="hx-tab-deals">
+        <div class="hx-filters">
+          <input type="search" class="form-control" id="hx-search" placeholder="Mijoz, telefon yoki sdelka..." oninput="hxSearchSoon()">
+          <select class="form-control" id="hx-outcome" onchange="hxLoadDeals(1)" style="max-width:170px;">
+            <option value="">Barcha natijalar</option>
+            <option value="won">Yutilgan</option>
+            <option value="lost">Yo'qotilgan</option>
+            <option value="open">Jarayonda qolgan</option>
+          </select>
+          <select class="form-control" id="hx-manager" onchange="hxLoadDeals(1)" style="max-width:200px;"><option value="">Barcha menejerlar</option></select>
+        </div>
+        <div class="hx-tablewrap" id="hx-deals"></div>
+        <div class="hx-pager" id="hx-pager"></div>
+      </div>
+      <div id="hx-tab-expenses" style="display:none;"><div class="hx-tablewrap" id="hx-expenses"></div></div>
+      <div id="hx-tab-tasks" style="display:none;"><div class="hx-tablewrap" id="hx-tasks"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ OYNI YOPISH OYNASI ══ -->
+<div class="hx-overlay" id="hx-close-modal" onclick="if(event.target===this)hxCloseModal()">
+  <div class="hx-modal" role="dialog" aria-modal="true" aria-labelledby="hx-cm-title">
+    <div class="hx-modal-h">
+      <h2 id="hx-cm-title"><i class="fas fa-lock" style="color:#F59E0B;"></i> Oyni yopish</h2>
+      <button class="hx-link" onclick="hxCloseModal()" aria-label="Yopish" style="font-size:18px; color:var(--text-tertiary);"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="hx-modal-b">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div>
+          <label class="hx-label" for="hx-cm-date">Shu kungacha (shu kun ham)</label>
+          <input type="date" class="form-control" id="hx-cm-date" onchange="hxPreview()">
+        </div>
+        <div>
+          <label class="hx-label" for="hx-cm-name">Nomi</label>
+          <input type="text" class="form-control" id="hx-cm-name" maxlength="80">
+        </div>
+      </div>
+
+      <div class="hx-preview" id="hx-cm-preview"></div>
+
+      <div>
+        <label class="hx-label" for="hx-cm-note">Izoh (ixtiyoriy)</label>
+        <input type="text" class="form-control" id="hx-cm-note" maxlength="1000" placeholder="Masalan: hisob-kitob 2-noyabrda yakunlandi">
+      </div>
+
+      <label class="hx-check">
+        <input type="checkbox" id="hx-cm-reset" checked>
+        <span><b>Avans, bonus va qo'lda kiritilgan KPI ni nolga qaytarish.</b> Asosiy oylik o'zgarmaydi. Shu oydagi qiymatlar hisobotda saqlanib qoladi.</span>
+      </label>
+
+      <div class="hx-warn">
+        <b>Yopilgandan keyin:</b>
+        <ul>
+          <li>tanlangan sanagacha yaratilgan <b>ishlangan sdelkalar</b> (yutilgan, yo'qotilgan) va xarajatlar Tarixga o'tadi;</li>
+          <li><b>ishlanmagan leadlar voronkada qoladi</b> va natija chiqqan oyning hisobotiga kiradi;</li>
+          <li>bajarilgan vazifalar Tarixga o'tadi, bajarilmaganlari yangi oyda qoladi;</li>
+          <li>mijozlar, yozishmalar va qo'ng'iroqlar joyida qoladi;</li>
+          <li>xato bo'lsa oxirgi yopilgan oyni <b>qayta ochish</b>, alohida sdelkani esa voronkaga <b>qaytarish</b> mumkin.</li>
+        </ul>
+      </div>
+
+      <label class="hx-check">
+        <input type="checkbox" id="hx-cm-ok" onchange="document.getElementById('hx-cm-submit').disabled = !this.checked">
+        <span>Hisob-kitob tugadi, oyni yopishni tasdiqlayman.</span>
+      </label>
+    </div>
+    <div class="hx-modal-f">
+      <button class="btn btn-secondary" onclick="hxCloseModal()">Bekor qilish</button>
+      <button class="btn btn-primary" id="hx-cm-submit" disabled onclick="hxSubmitClose()"><i class="fas fa-lock"></i> Oyni yopish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const esc = (v) => (typeof escHtml === 'function' ? escHtml(v == null ? '' : String(v)) : String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  // Savdo/xarajat summalari — hisobot valyutasida (yopilgan paytda qaysi
+  // valyuta asosiy bo'lgan bo'lsa o'sha: summary.currency); oylik/KPI —
+  // doim so'mda. Eski (valyutasiz) hisobotlar — so'mda.
+  let cur = 'UZS';
+  const money = (n, c) => fmtCur(n, c || cur);
+  const som = (n) => fmtCur(n, 'UZS');
+  const num = (n) => (Number(n) || 0).toLocaleString('ru-RU');
+  const dt = (v) => v ? new Date(v).toLocaleDateString('uz-UZ', { timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
+  const toast = (m, t) => { if (typeof showToast === 'function') showToast(m, t || 'info'); };
+  const OUTCOME = { won: 'Yutilgan', lost: "Yo'qotilgan", open: 'Jarayonda' };
+  const SOURCE = { instagram: 'Instagram', target: 'Target', telegram: 'Telegram', oddiy: 'Oddiy', phone: 'Telefon', office: 'Ofis', yuboraman: 'Yuboraman', website: 'Sayt orqali', sayt: 'Sayt orqali' };
+  const CAT = { marketing: 'Marketing', salary: 'Maosh', rent: 'Ijara', transport: 'Transport', other: 'Boshqa', office: 'Ofis', tax: 'Soliq', utilities: 'Kommunal' };
+
+  let current = null;   // ochilgan oy
+  let dealsPage = 1;
+  let searchTimer = null;
+  const loaded = { expenses: false, tasks: false };
+
+  async function api(url, opts) {
+    const r = await fetch(url, opts);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.message || 'Xatolik yuz berdi');
+    return d;
+  }
+  const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+
+  // ── Ro'yxat ──
+  async function loadPeriods() {
+    const box = document.getElementById('hx-periods');
+    try {
+      const d = await api('/api/history/periods');
+      document.getElementById('hx-current-info').textContent =
+        `${num(d.current.deals)} ta sdelka · ${num(d.current.expenses)} ta xarajat — hali yopilmagan`;
+      renderTotals(d.totals || []);
+      if (!d.periods.length) {
+        box.style.display = 'block';
+        box.innerHTML = `<div class="hx-card hx-empty"><i class="fas fa-box-open"></i><b>Hali birorta oy yopilmagan</b><br>Har oyning 1-kuni o'tgan oy shu yerga avtomatik o'tadi: ishlangan leadlar va xarajatlar Tarixda, ishlanmagan leadlar voronkada qoladi.</div>`;
+        return;
+      }
+      box.style.display = '';
+      box.innerHTML = d.periods.map(p => `
+        <button class="hx-card hx-period" onclick="hxOpen(${Number(p.id)})">
+          <h3>${esc(p.title)}</h3>
+          <small>${dt(p.startDate)} — ${dt(p.endDate)} · yopildi ${dt(p.closedAt)}</small>
+          <div class="hx-period-nums">
+            <div><div class="hx-k">Tushum</div><div class="hx-v">${money(p.wonAmount, p.currency || 'UZS')}</div></div>
+            <div><div class="hx-k">Xarajat</div><div class="hx-v">${money(p.expenses, p.currency || 'UZS')}</div></div>
+            <div><div class="hx-k">Sof foyda</div><div class="hx-v ${p.netProfit < 0 ? 'hx-neg' : 'hx-pos'}">${money(p.netProfit, p.currency || 'UZS')}</div></div>
+            <div><div class="hx-k">Kelgan leadlar</div><div class="hx-v">${num(p.leads)}</div></div>
+            <div><div class="hx-k">Ishlangan / zakaz</div><div class="hx-v">${num(p.handled)} / ${num(p.wonCount)}</div></div>
+            <div><div class="hx-k">Voronkada qoldi</div><div class="hx-v">${num(p.carried)}</div></div>
+          </div>
+        </button>`).join('');
+    } catch (e) {
+      box.innerHTML = `<div class="hx-card hx-empty">${esc(e.message)}</div>`;
+    }
+  }
+
+  // Umumiy: barcha yopilgan oylar yig'indisi (valyuta har xil bo'lsa — alohida qator)
+  function renderTotals(totals) {
+    const box = document.getElementById('hx-totals');
+    box.style.display = totals.length ? '' : 'none';
+    box.innerHTML = totals.map(t => `
+      <div class="hx-card hx-section" style="margin-bottom:12px;">
+        <h2><i class="fas fa-chart-column"></i> Umumiy — ${num(t.months)} ta oy${totals.length > 1 ? ' (' + esc(t.currency) + ')' : ''}</h2>
+        <div class="hx-stats">
+          ${stat('Kelgan leadlar', num(t.leads))}
+          ${stat('Ishlangan', num(t.handled), `${num(t.wonCount)} tasi zakaz`)}
+          ${stat('Tushum', money(t.wonAmount, t.currency), `to'langan ${money(t.paid, t.currency)}`)}
+          ${stat('Xarajatlar', money(t.expenses, t.currency))}
+          ${stat('Sof foyda', money(t.netProfit, t.currency), `qarz ${money(t.debt, t.currency)}`, t.netProfit < 0 ? 'hx-neg' : 'hx-pos')}
+        </div>
+      </div>`).join('');
+  }
+
+  window.hxShowList = function () {
+    current = null;
+    document.getElementById('hx-detail-view').style.display = 'none';
+    document.getElementById('hx-list-view').style.display = '';
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    loadPeriods();
+  };
+
+  // ── Bitta oy ──
+  window.hxOpen = async function (id) {
+    try {
+      const p = await api('/api/history/periods/' + id);
+      current = p;
+      loaded.expenses = loaded.tasks = false;
+      history.replaceState(null, '', '#p=' + id);
+      document.getElementById('hx-list-view').style.display = 'none';
+      document.getElementById('hx-detail-view').style.display = '';
+      renderDetail(p);
+      hxTab('deals');
+      hxLoadDeals(1);
+      window.scrollTo(0, 0);
+    } catch (e) { toast(e.message, 'error'); hxShowList(); }
+  };
+
+  function stat(label, value, sub, cls) {
+    return `<div class="hx-card hx-stat"><div class="hx-k">${esc(label)}</div><div class="hx-v ${cls || ''}">${value}</div>${sub ? `<div class="hx-sub">${sub}</div>` : ''}</div>`;
+  }
+
+  function renderDetail(p) {
+    const s = p.summary || {}, sales = s.sales || {}, exp = s.expenses || {}, pay = s.payroll || {}, tasks = s.tasks || {};
+    cur = s.currency || 'UZS';
+    const L = s.labels || {};
+    document.getElementById('hx-d-title').innerHTML = `<i class="fas fa-calendar-check" style="color:#F59E0B;"></i> ${esc(p.title)}`;
+    document.getElementById('hx-d-meta').textContent =
+      `${dt(p.startDate)} — ${dt(p.endDate)} · yopildi ${dt(p.closedAt)}${p.closedBy ? ' (' + p.closedBy + ')' : ''}${p.note ? ' · ' + p.note : ''}`;
+    document.getElementById('hx-reopen-btn').style.display = p.canReopen ? '' : 'none';
+    document.getElementById('hx-c-deals').textContent = `(${num(p.dealsCount)})`;
+    document.getElementById('hx-c-expenses').textContent = `(${num(p.expensesCount)})`;
+    document.getElementById('hx-c-tasks').textContent = `(${num(p.tasksCount)})`;
+
+    document.getElementById('hx-d-stats').innerHTML = [
+      stat('Kelgan leadlar', num(sales.leads), `${num(p.carried)} tasi voronkada qoldi`),
+      stat('Ishlangan', num(p.handled), 'yutilgan + yo\'qotilgan'),
+      stat('Yutilgan', num(sales.wonCount), `konversiya ${num(sales.conversion)}%`, 'hx-pos'),
+      stat("Yo'qotilgan", num(sales.lostCount), money(sales.lostAmount)),
+      stat('Tushum', money(sales.wonAmount), `o'rtacha chek ${money(sales.avgCheck)}`),
+      stat('Xarajatlar', money(exp.total), `${num(exp.count)} ta yozuv`),
+      stat('Sof foyda', money(s.netProfit), s.payrollSkipped ? '' : `ish haqidan keyin ${money(s.netAfterPayroll)}`, s.netProfit < 0 ? 'hx-neg' : 'hx-pos'),
+      stat('Ish haqi fondi', s.payrollSkipped ? '—' : som(pay.accrued), s.payrollSkipped ? 'bu oy uchun hisoblanmagan' : `qo'lga ${som(pay.payout)}`),
+      stat('Vazifalar', num(tasks.done), `${num(tasks.carried)} tasi yangi oyga o'tdi`)
+    ].join('');
+
+    // Bosqichlar
+    const stages = s.stages || [];
+    const maxC = Math.max(1, ...stages.map(x => x.count));
+    document.getElementById('hx-d-stages').innerHTML = stages.length ? stages.map(x => `
+      <div class="hx-bar">
+        <span title="${esc(x.pipeline || '')}">${esc(x.name)}</span>
+        <div class="hx-bar-track"><div class="hx-bar-fill" style="width:${Math.round(x.count / maxC * 100)}%; background:${/^#[0-9a-fA-F]{3,8}$/.test(x.color || '') ? x.color : '#94A3B8'};"></div></div>
+        <b>${num(x.count)}</b>
+      </div>`).join('') : '<div class="hx-empty">Sdelka bo\'lmagan</div>';
+
+    // Manbalar
+    const src = s.sources || [];
+    document.getElementById('hx-d-sources').innerHTML = src.length ? `
+      <table class="hx-table"><thead><tr><th>Manba</th><th class="num">Lead</th><th class="num">Yutilgan</th><th class="num">Konv.</th><th class="num">Tushum</th></tr></thead>
+      <tbody>${src.map(x => `<tr><td>${esc(SOURCE[x.source] || x.source)}</td><td class="num">${num(x.leads)}</td><td class="num">${num(x.won)}</td><td class="num">${num(x.conversion)}%</td><td class="num">${money(x.wonAmount)}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="hx-empty">Ma\'lumot yo\'q</div>';
+
+    // Tariflar (eski oylarda bu kesim bo'lmasligi mumkin — blok yashiriladi)
+    const tr = Array.isArray(s.tariffs) ? s.tariffs : [];
+    document.getElementById('hx-d-tariffs-card').style.display = tr.length ? '' : 'none';
+    document.getElementById('hx-d-tariffs').innerHTML = tr.length ? `
+      <table class="hx-table"><thead><tr><th>Tarif</th><th class="num">Lead</th><th class="num">Sotildi</th><th class="num">Konv.</th><th class="num">Summa</th><th class="num">To'langan</th></tr></thead>
+      <tbody>${tr.map(x => `<tr><td><b>${esc(x.label)}</b></td><td class="num">${num(x.leads)}</td><td class="num">${num(x.won)}</td><td class="num">${num(x.conversion)}%</td><td class="num">${money(x.wonAmount)}</td><td class="num">${money(x.paid)}</td></tr>`).join('')}</tbody></table>` : '';
+
+    // Menejerlar
+    const mg = s.managers || [];
+    const tot = (k) => mg.reduce((a, m) => a + (Number(m[k]) || 0), 0);
+    document.getElementById('hx-d-managers').innerHTML = mg.length ? `
+      <table class="hx-table">
+        <thead><tr><th>Xodim</th><th class="num">Lead</th><th class="num">Yutilgan</th><th class="num">Konv.</th><th class="num">Sotuv</th>
+          <th class="num">${esc(L.base || 'Oylik')}</th><th class="num">${esc(L.kpi || 'KPI')}</th><th class="num">${esc(L.bonus || 'Bonus')}</th>
+          <th class="num">${esc(L.avans || 'Avans')}</th><th class="num">${esc(L.jarima || 'Jarima')}</th><th class="num">${esc(L.qoldiq || 'Qoldiq')}</th></tr></thead>
+        <tbody>${mg.map(m => `<tr>
+          <td><b>${esc(m.name)}</b>${m.isActive ? '' : ' <small style="color:var(--text-tertiary)">(nofaol)</small>'}</td>
+          <td class="num">${num(m.leads)}</td><td class="num">${num(m.wonCount)}</td><td class="num">${num(m.conversion)}%</td><td class="num">${money(m.wonAmount)}</td>
+          <td class="num">${som(m.baseSalary)}</td><td class="num">${som(m.kpiBonus)}</td><td class="num">${som(m.bonus)}</td>
+          <td class="num">${som(m.advance)}</td><td class="num">${som(m.totalFines)}</td><td class="num"><b>${som(m.payout)}</b></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td>Jami</td><td class="num">${num(tot('leads'))}</td><td class="num">${num(tot('wonCount'))}</td><td></td><td class="num">${money(tot('wonAmount'))}</td>
+          <td class="num">${som(tot('baseSalary'))}</td><td class="num">${som(tot('kpiBonus'))}</td><td class="num">${som(tot('bonus'))}</td>
+          <td class="num">${som(tot('advance'))}</td><td class="num">${som(tot('totalFines'))}</td><td class="num">${som(tot('payout'))}</td></tr></tfoot>
+      </table>` : '<div class="hx-empty">Xodimlar bo\'yicha ma\'lumot yo\'q</div>';
+
+    // Xarajat kategoriyalari
+    const cats = Object.entries(exp.byCategory || {}).sort((a, b) => b[1] - a[1]);
+    const maxE = Math.max(1, ...cats.map(c => c[1]));
+    document.getElementById('hx-d-expcats').innerHTML = cats.length ? cats.map(([k, v]) => `
+      <div class="hx-bar">
+        <span>${esc(CAT[k] || k)}</span>
+        <div class="hx-bar-track"><div class="hx-bar-fill" style="width:${Math.round(v / maxE * 100)}%; background:#F87171;"></div></div>
+        <b>${money(v)}</b>
+      </div>`).join('') : '<div class="hx-empty">Xarajat kiritilmagan</div>';
+
+    // Yakun (P&L)
+    const row = (a, b, strong, cls) => `<tr><td>${strong ? '<b>' + a + '</b>' : a}</td><td class="num ${cls || ''}">${strong ? '<b>' + b + '</b>' : b}</td></tr>`;
+    document.getElementById('hx-d-pnl').innerHTML = `<table class="hx-table"><tbody>
+      ${row('Tushum (yutilgan sdelkalar)', money(sales.wonAmount))}
+      ${row("Shundan to'langan", money(sales.paid))}
+      ${row('Qarz (to\'lanmagan)', money(sales.debt))}
+      ${row('Tan narx', '− ' + money(sales.cost))}
+      ${row('Xarajatlar', '− ' + money(exp.total))}
+      ${row('Sof foyda', money(s.netProfit), true, s.netProfit < 0 ? 'hx-neg' : 'hx-pos')}
+      ${s.payrollSkipped ? '' : row('Ish haqi fondi (so\'m)', '− ' + som(pay.accrued))}
+      ${s.payrollSkipped ? '' : row('Ish haqidan keyin', money(s.netAfterPayroll), true, s.netAfterPayroll < 0 ? 'hx-neg' : 'hx-pos')}
+    </tbody></table>`;
+
+    // Menejer filtri
+    const sel = document.getElementById('hx-manager');
+    sel.innerHTML = '<option value="">Barcha menejerlar</option>' + mg.filter(m => m.leads || m.wonCount || m.lostCount).map(m => `<option value="${Number(m.id)}">${esc(m.name)}</option>`).join('');
+    document.getElementById('hx-search').value = '';
+    document.getElementById('hx-outcome').value = '';
+  }
+
+  // ── Jadval yorliqlari ──
+  window.hxTab = function (name) {
+    for (const t of ['deals', 'expenses', 'tasks']) {
+      document.getElementById('hx-tab-' + t).style.display = t === name ? '' : 'none';
+      document.querySelector(`.hx-tab[data-tab="${t}"]`).classList.toggle('active', t === name);
+    }
+    if (name === 'expenses' && !loaded.expenses) loadExpenses();
+    if (name === 'tasks' && !loaded.tasks) loadTasks();
+  };
+
+  function dealQuery(page) {
+    const q = new URLSearchParams();
+    const s = document.getElementById('hx-search').value.trim();
+    const o = document.getElementById('hx-outcome').value;
+    const m = document.getElementById('hx-manager').value;
+    if (s) q.set('search', s);
+    if (o) q.set('outcome', o);
+    if (m) q.set('managerId', m);
+    if (page) q.set('page', page);
+    return q.toString();
+  }
+
+  window.hxSearchSoon = function () { clearTimeout(searchTimer); searchTimer = setTimeout(() => hxLoadDeals(1), 300); };
+
+  window.hxLoadDeals = async function (page) {
+    if (!current) return;
+    dealsPage = page || 1;
+    const box = document.getElementById('hx-deals');
+    try {
+      const d = await api(`/api/history/periods/${current.id}/deals?` + dealQuery(dealsPage));
+      if (!d.deals.length) {
+        box.innerHTML = '<div class="hx-empty"><i class="fas fa-search"></i>Sdelka topilmadi</div>';
+        document.getElementById('hx-pager').innerHTML = '';
+        return;
+      }
+      box.innerHTML = `<table class="hx-table">
+        <thead><tr><th>Sana</th><th>Mijoz</th><th>Sdelka</th><th class="num">Summa</th><th>Natija</th><th>Bosqich</th><th>Menejer</th><th></th></tr></thead>
+        <tbody>${d.deals.map(x => `<tr>
+          <td style="white-space:nowrap;">${dt(x.createdAt)}</td>
+          <td><b>${esc(x.client ? x.client.name : '—')}</b>${x.client && x.client.phone ? `<br><small style="color:var(--text-tertiary)">${esc(x.client.phone)}</small>` : ''}</td>
+          <td>${esc(x.title || x.productName || '—')}</td>
+          <td class="num">${money(x.amount, x.currency || 'UZS')}</td>
+          <td><span class="hx-badge ${esc(x.archivedOutcome || 'open')}">${esc(OUTCOME[x.archivedOutcome] || 'Jarayonda')}</span></td>
+          <td>${esc(x.archivedStageName || '—')}</td>
+          <td>${esc(x.manager ? (x.manager.fullName || x.manager.email) : '—')}</td>
+          <td class="num"><button class="hx-link" title="Joriy voronkaga qaytarish" onclick="hxRestore(${Number(x.id)})"><i class="fas fa-undo"></i> Qaytarish</button></td>
+        </tr>`).join('')}</tbody></table>`;
+      document.getElementById('hx-pager').innerHTML = `
+        <span>Jami ${num(d.total)} ta · ${d.page}/${d.pages}-sahifa</span>
+        <span style="display:flex; gap:6px;">
+          <button class="btn btn-secondary" ${d.page <= 1 ? 'disabled' : ''} onclick="hxLoadDeals(${d.page - 1})"><i class="fas fa-chevron-left"></i></button>
+          <button class="btn btn-secondary" ${d.page >= d.pages ? 'disabled' : ''} onclick="hxLoadDeals(${d.page + 1})"><i class="fas fa-chevron-right"></i></button>
+        </span>`;
+    } catch (e) { box.innerHTML = `<div class="hx-empty">${esc(e.message)}</div>`; }
+  };
+
+  async function loadExpenses() {
+    const box = document.getElementById('hx-expenses');
+    try {
+      const d = await api(`/api/history/periods/${current.id}/expenses`);
+      loaded.expenses = true;
+      box.innerHTML = d.expenses.length ? `<table class="hx-table">
+        <thead><tr><th>Sana</th><th>Tavsif</th><th>Kategoriya</th><th>Kim kiritgan</th><th class="num">Summa</th></tr></thead>
+        <tbody>${d.expenses.map(x => `<tr><td style="white-space:nowrap;">${dt(x.date)}</td><td>${esc(x.description)}</td><td>${esc(CAT[x.category] || x.category)}</td>
+          <td>${esc(x.createdBy ? (x.createdBy.fullName || x.createdBy.email) : '—')}</td><td class="num">${som(x.amount)}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="hx-empty"><i class="fas fa-receipt"></i>Bu oyda xarajat kiritilmagan</div>';
+    } catch (e) { box.innerHTML = `<div class="hx-empty">${esc(e.message)}</div>`; }
+  }
+
+  async function loadTasks() {
+    const box = document.getElementById('hx-tasks');
+    try {
+      const d = await api(`/api/history/periods/${current.id}/tasks`);
+      loaded.tasks = true;
+      box.innerHTML = d.tasks.length ? `<table class="hx-table">
+        <thead><tr><th>Bajarildi</th><th>Vazifa</th><th>Mijoz</th><th>Mas'ul</th><th>Natija</th></tr></thead>
+        <tbody>${d.tasks.map(x => `<tr><td style="white-space:nowrap;">${dt(x.completedAt || x.updatedAt)}</td><td><b>${esc(x.title)}</b><br><small style="color:var(--text-tertiary)">${esc(x.actionType || '')}</small></td>
+          <td>${esc(x.client ? x.client.name : '—')}</td><td>${esc(x.assignedTo ? (x.assignedTo.fullName || x.assignedTo.email) : '—')}</td><td>${esc(x.result || '—')}</td></tr>`).join('')}</tbody></table>`
+        : '<div class="hx-empty"><i class="fas fa-check-circle"></i>Bu oyda bajarilgan vazifa yo\'q</div>';
+    } catch (e) { box.innerHTML = `<div class="hx-empty">${esc(e.message)}</div>`; }
+  }
+
+  // ── Amallar ──
+  window.hxExport = function () {
+    if (current) window.location.href = `/api/history/periods/${current.id}/export.csv?` + dealQuery();
+  };
+
+  window.hxRestore = async function (id) {
+    if (!confirm("Bu sdelka joriy voronkaga qaytarilsinmi?\n\nU yana Sdelkalar bo'limida ko'rinadi. Yopilgan oy hisoboti o'zgarmaydi.")) return;
+    try {
+      const d = await post(`/api/history/deals/${id}/restore`);
+      toast(d.message, 'success');
+      hxLoadDeals(dealsPage);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  window.hxReopen = async function () {
+    if (!current) return;
+    if (!confirm(`«${current.title}» qayta ochilsinmi?\n\nShu oyning barcha sdelkalari, xarajatlari va vazifalari joriy davrga qaytadi, oylik kartochkalari o'sha paytdagi holatiga tiklanadi, yakuniy hisobot esa o'chiriladi.\n\nShu oy davomida avtomatik qayta yopilmaydi: keyingi oyning 1-kuni yoki qo'lda yopiladi.`)) return;
+    try {
+      const d = await post(`/api/history/periods/${current.id}/reopen`, { confirm: true });
+      toast(d.message, 'success');
+      hxShowList();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+
+  // ── Oyni yopish oynasi ──
+  window.hxOpenClose = function () {
+    document.getElementById('hx-cm-date').value = '';
+    document.getElementById('hx-cm-name').value = '';
+    document.getElementById('hx-cm-note').value = '';
+    document.getElementById('hx-cm-reset').checked = true;
+    document.getElementById('hx-cm-ok').checked = false;
+    document.getElementById('hx-cm-submit').disabled = true;
+    document.getElementById('hx-close-modal').classList.add('show');
+    hxPreview(true);
+  };
+  window.hxCloseModal = function () { document.getElementById('hx-close-modal').classList.remove('show'); };
+
+  const localDate = (v) => { const d = new Date(v); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  window.hxPreview = async function (initial) {
+    const box = document.getElementById('hx-cm-preview');
+    const dateEl = document.getElementById('hx-cm-date');
+    box.innerHTML = '<div style="grid-column:1/-1; color:var(--text-tertiary); font-size:13px;">Hisoblanmoqda...</div>';
+    try {
+      const q = dateEl.value ? '?endDate=' + encodeURIComponent(dateEl.value) : '';
+      const d = await api('/api/history/preview' + q);
+      if (initial || !dateEl.value) dateEl.value = localDate(d.endDate);
+      dateEl.max = localDate(new Date());
+      document.getElementById('hx-cm-name').value = d.title;
+      const s = d.summary.sales;
+      cur = d.summary.currency || 'UZS';
+      const cell = (k, v) => `<div><div class="hx-k">${k}</div><div class="hx-v">${v}</div></div>`;
+      box.innerHTML =
+        cell('Tarixga o\'tadi', num(d.counts.deals)) + cell('Voronkada qoladi', num(d.counts.carried)) + cell('Xarajatlar', num(d.counts.expenses)) +
+        cell('Yutilgan', num(s.wonCount)) + cell('Tushum', money(s.wonAmount)) + cell('Sof foyda', money(d.summary.netProfit));
+    } catch (e) {
+      box.innerHTML = `<div style="grid-column:1/-1; color:#EF4444; font-size:13px;">${esc(e.message)}</div>`;
+    }
+  };
+
+  window.hxSubmitClose = async function () {
+    const btn = document.getElementById('hx-cm-submit');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Yopilmoqda...';
+    try {
+      const d = await post('/api/history/close', {
+        confirm: true,
+        endDate: document.getElementById('hx-cm-date').value || undefined,
+        title: document.getElementById('hx-cm-name').value,
+        note: document.getElementById('hx-cm-note').value,
+        resetSalaries: document.getElementById('hx-cm-reset').checked
+      });
+      toast(d.message, 'success');
+      hxCloseModal();
+      hxOpen(d.period.id);
+    } catch (e) {
+      toast(e.message, 'error');
+      btn.disabled = !document.getElementById('hx-cm-ok').checked;
+    } finally {
+      btn.innerHTML = orig;
+    }
+  };
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hxCloseModal(); });
+  document.addEventListener('DOMContentLoaded', () => {
+    const m = /^#p=(\d+)$/.exec(location.hash);
+    if (m) hxOpen(Number(m[1])); else loadPeriods();
+  });
+})();
+</script>
+
+<%- include('../layouts/footer') %>

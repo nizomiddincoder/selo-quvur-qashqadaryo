@@ -1,0 +1,866 @@
+<%- include('../layouts/header', {
+  title: 'IP Telefoniya',
+  activePage: 'telephony',
+  user: user
+}) %>
+
+<style>
+  .telephony-nav-tabs {
+    display: flex;
+    gap: 8px;
+    border-bottom: 2px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .telephony-nav-tab {
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .telephony-nav-tab:hover {
+    color: var(--accent);
+  }
+  .telephony-nav-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Stats grid */
+  .telephony-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card-tel {
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .stat-card-tel:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px -4px rgba(0,0,0,0.06);
+  }
+  .stat-card-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  /* Audio player styling */
+  .audio-player-mini {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+  .play-pause-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    transition: transform 0.15s ease;
+  }
+  .play-pause-btn:hover {
+    transform: scale(1.1);
+  }
+
+  /* History card row */
+  .call-log-card {
+    display: grid;
+    grid-template-columns: 40px 1.8fr 1.1fr 0.7fr 1.7fr 100px;
+    gap: 14px;
+    align-items: center;
+    padding: 12px 18px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    transition: all 0.18s ease;
+  }
+  .call-log-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -2px rgba(0,0,0,0.05);
+    border-color: var(--accent);
+  }
+
+  .filter-pill-tel {
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-radius: 20px;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .filter-pill-tel.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+
+</style>
+
+<div class="page-header">
+  <div>
+    <h1 style="display:flex; align-items:center; gap:10px;">
+      <i class="fas fa-phone-alt" style="color:#10b981; font-size:24px;"></i> IP Telefoniya va Operatorlar Markazi
+    </h1>
+    <p>Qo'ng'iroqlar tarixi, audio yozuvlar hamda Operatorlar ish vaqti kuzatuvi</p>
+  </div>
+  <div class="page-header-actions" style="display:flex; gap:10px; align-items:center;">
+    
+    <div id="telephonyStatusBadge" style="display:flex; align-items:center; gap:6px; background:rgba(142,142,147,0.1); border:1px solid rgba(142,142,147,0.2); padding:6px 12px; border-radius:20px; font-size:12px; font-weight:700; color:var(--text-tertiary);">
+      <span id="telephonyStatusDot" style="width:8px; height:8px; border-radius:50%; background:var(--text-tertiary);"></span>
+      <span id="telephonyStatusText">Tekshirilmoqda...</span>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN TELEPHONY CONTENT -->
+<div id="tabContentCalls">
+
+  <!-- STATS GRID -->
+  <div class="telephony-stats-grid">
+    <div class="stat-card-tel">
+      <div class="stat-card-icon" style="background:rgba(0,122,255,0.1); color:#007AFF;">
+        <i class="fas fa-phone-volume"></i>
+      </div>
+      <div>
+        <div style="font-size:22px; font-weight:800; color:var(--text-primary);" id="statTotalCalls">0</div>
+        <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Bugungi Qo'ng'iroqlar</div>
+      </div>
+    </div>
+
+    <div class="stat-card-tel">
+      <div class="stat-card-icon" style="background:rgba(16,185,129,0.1); color:#10b981;">
+        <i class="fas fa-phone-slash"></i>
+      </div>
+      <div>
+        <div style="font-size:22px; font-weight:800; color:#10b981;" id="statAnswered">0</div>
+        <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Qabul Qilingan</div>
+      </div>
+    </div>
+
+    <div class="stat-card-tel">
+      <div class="stat-card-icon" style="background:rgba(239,68,68,0.1); color:#ef4444;">
+        <i class="fas fa-phone-missed"></i>
+      </div>
+      <div>
+        <div style="font-size:22px; font-weight:800; color:#ef4444;" id="statMissed">0</div>
+        <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">O'tkazib Yuborilgan</div>
+      </div>
+    </div>
+
+    <div class="stat-card-tel">
+      <div class="stat-card-icon" style="background:rgba(255,149,0,0.1); color:#FF9500;">
+        <i class="fas fa-stopwatch"></i>
+      </div>
+      <div>
+        <div style="font-size:22px; font-weight:800; color:#FF9500;" id="statAvgDuration">00:00</div>
+        <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">O'rtacha Suhbat</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELEFONIYA TAHLILI — bitta sodda joyda: nechta odam qo'ng'iroq
+       qildi, nechtasi zakazga aylandi, nechta mijoz issiq/o'rtacha/sovuq.
+       Yuqoridagi kunlik statistika bilan bir xil kartochka uslubi
+       (stat-card-tel) — ikkalasi bitta ko'z bilan o'qiladigan yagona
+       panelga o'xshab ko'rinsin. -->
+  <div style="margin-bottom:24px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div>
+        <div style="font-size:15px; font-weight:800; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+          <i class="fas fa-chart-simple" style="color:var(--brand);"></i> Telefoniya tahlili
+        </div>
+        <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:2px;">Qo'ng'iroqlar qanchasi savdoga aylanmoqda va mijozlar kayfiyati qanday</div>
+      </div>
+      <select id="telAnalyticsDays" class="form-control" style="width:auto; height:32px; font-size:12px;" onchange="loadTelephonyAnalytics()">
+        <option value="7">So'nggi 7 kun</option>
+        <option value="30" selected>So'nggi 30 kun</option>
+        <option value="90">So'nggi 90 kun</option>
+      </select>
+    </div>
+
+    <div class="telephony-stats-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px,1fr));">
+      <div class="stat-card-tel">
+        <div class="stat-card-icon" style="background:rgba(0,122,255,0.1); color:#007AFF;">
+          <i class="fas fa-phone-volume"></i>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:800; color:var(--text-primary);" id="telaTotalCalls">0</div>
+          <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Qo'ng'iroq qilganlar</div>
+        </div>
+      </div>
+
+      <div class="stat-card-tel">
+        <div class="stat-card-icon" style="background:rgba(16,185,129,0.1); color:#10b981;">
+          <i class="fas fa-bullseye"></i>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:800; color:#10b981;"><span id="telaConverted">0</span> <span style="font-size:13px; font-weight:700;">(<span id="telaConvertedPct">0</span>%)</span></div>
+          <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Zakazga aylandi</div>
+        </div>
+      </div>
+
+      <div class="stat-card-tel">
+        <div class="stat-card-icon" style="background:rgba(239,68,68,0.1); color:#EF4444;">
+          <i class="fas fa-fire"></i>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:800; color:#EF4444;" id="telaHot">0</div>
+          <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Issiq mijoz</div>
+        </div>
+      </div>
+
+      <div class="stat-card-tel">
+        <div class="stat-card-icon" style="background:rgba(245,158,11,0.1); color:#F59E0B;">
+          <i class="fas fa-temperature-half"></i>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:800; color:#F59E0B;" id="telaWarm">0</div>
+          <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">O'rtacha mijoz</div>
+        </div>
+      </div>
+
+      <div class="stat-card-tel">
+        <div class="stat-card-icon" style="background:rgba(59,130,246,0.1); color:#3B82F6;">
+          <i class="fas fa-snowflake"></i>
+        </div>
+        <div>
+          <div style="font-size:22px; font-weight:800; color:#3B82F6;" id="telaCold">0</div>
+          <div style="font-size:11px; font-weight:600; color:var(--text-tertiary); text-transform:uppercase;">Sovuq mijoz</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:11px; color:var(--text-tertiary); margin-top:10px; display:flex; align-items:center; gap:6px;">
+      <i class="fas fa-circle-info"></i> <span id="telaFootnote">Issiq/sovuq — Selo AI qo'ng'iroqni tahlil qilgan mijozlar asosida hisoblanadi.</span>
+    </div>
+  </div>
+
+  <!-- CALL LOGS HISTORY -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+    <!-- Filter bar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="filter-pill-tel active" onclick="setTelephonyFilter('all', this)">Barchasi</button>
+        <button class="filter-pill-tel" onclick="setTelephonyFilter('incoming', this)"><i class="fas fa-phone-incoming" style="color:#10b981"></i> Kiruvchi</button>
+        <button class="filter-pill-tel" onclick="setTelephonyFilter('outgoing', this)"><i class="fas fa-phone-outgoing" style="color:#007AFF"></i> Chiquvchi</button>
+        <button class="filter-pill-tel" onclick="setTelephonyFilter('missed', this)"><i class="fas fa-phone-slash" style="color:#ef4444"></i> O'tkazib yuborilgan</button>
+      </div>
+
+      <input type="text" id="telephonySearch" class="form-control" style="width:240px; border-radius:20px; padding-left:14px;" placeholder="🔍 Qidirish..." oninput="debounceTelephonySearch()">
+    </div>
+
+    <!-- Call history headers -->
+    <div style="display:grid; grid-template-columns: 40px 1.8fr 1.1fr 0.7fr 1.7fr 100px; gap:14px; padding:8px 18px; font-size:11px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase; border-bottom:1px solid var(--border);">
+      <div>Turi</div>
+      <div>Mijoz / Telefon</div>
+      <div>Operator</div>
+      <div>Davomiyligi</div>
+      <div>Audio Yozuv</div>
+      <div style="text-align:right;">Harakat</div>
+    </div>
+
+    <!-- Call logs container -->
+    <div id="callLogsContainer" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="text-align:center; padding:40px;"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+</div>
+
+  <!-- OPERATORLARNING IXCHAM VA SODDA STATISTIKASI — haqiqiy ma'lumot
+       bilan JS orqali to'ldiriladi (pastdagi loadResponsibleOperators()) -->
+  <div id="responsibleOperatorsCard" style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:14px; padding:16px 20px; margin-top:20px; display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+    <div>
+      <div style="font-size:13.5px; font-weight:800; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
+        <i class="fas fa-headset" style="color:var(--brand);"></i> Mas'ul Operatorlar
+      </div>
+      <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">
+        Qo'ng'iroq qabul qilgan faol operatorlar
+      </div>
+    </div>
+    <div id="responsibleOperatorsList" style="display:flex; gap:12px; flex-wrap:wrap;"></div>
+  </div>
+
+  <!-- Operator kanallari (har operatorga SIP extension biriktirish) -->
+  <div id="operatorChannelsCard" style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-top:20px; display:none;">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <i class="fas fa-headset" style="color:var(--accent);"></i>
+      <h3 style="margin:0; font-size:15px; font-weight:800;">Operator kanallari (SIP extension)</h3>
+    </div>
+    <p style="font-size:12.5px; color:var(--text-tertiary); margin:0 0 14px;">
+      Har operatorga o'z kanalini (extension) biriktiring — qo'ng'iroq shu kanalga tushsa, aynan shu operatorga biriktiriladi. 10 ta operator chalkashmaydi.
+    </p>
+    <div id="operatorChannelsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    <div style="display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm" onclick="saveOperatorChannels()"><i class="fas fa-save"></i> Saqlash</button>
+      <span id="opChStatus" style="font-size:12px; color:var(--text-tertiary);"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Qo'ng'iroq tavsifi — Selo AI'ning to'liq tahlili (mijoz nima dedi,
+     operator qanday javob berdi, batafsil tavsiya, 10 ballik baho) -->
+<div id="callDetailModal" class="modal-overlay hidden" onclick="if(event.target===this)closeCallDetail()">
+  <div class="modal-box" style="max-width:560px; width:95%; max-height:85vh; overflow-y:auto;">
+    <div class="modal-header">
+      <h2 style="display:flex; align-items:center; gap:8px; font-size:15px;"><i class="fas fa-sparkles" style="color:var(--accent);"></i> Qo'ng'iroq Tavsifi</h2>
+      <button class="modal-close" onclick="closeCallDetail()">&times;</button>
+    </div>
+    <div class="modal-body" id="callDetailBody" style="padding:18px 20px;"></div>
+  </div>
+</div>
+
+<script>
+  window.USER_ROLE = '<%= typeof user !== "undefined" && user.role ? user.role : "manager" %>';
+
+  async function deleteCallLog(id) {
+    if (!confirm("Bu qo'ng'iroq yozuvini o'chirmoqchimisiz?")) return;
+    try {
+      await apiFetch('/api/telephony/calls/' + id, { method: 'DELETE' });
+      if (typeof _toast === 'function') _toast("Qo'ng'iroq o'chirildi", 'success');
+      loadTelephonyLogs();
+      loadTelephonyStats();
+    } catch (e) {
+      if (typeof _toast === 'function') _toast(e.message, 'error');
+    }
+  }
+
+  async function reAnalyzeCall(id, btnEl) {
+    const original = btnEl.innerHTML;
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Tahlil qilinmoqda...';
+    try {
+      await apiFetch('/api/telephony/calls/' + id + '/analyze', { method: 'POST' });
+      if (typeof _toast === 'function') _toast("Tahlil yakunlandi", 'success');
+      loadTelephonyLogs();
+    } catch (e) {
+      if (typeof _toast === 'function') _toast(e.message, 'error');
+      btnEl.disabled = false;
+      btnEl.innerHTML = original;
+    }
+  }
+
+  const SENTIMENT_META = {
+    positive: { label: 'Mamnun', color: '#10b981' },
+    neutral: { label: 'Neytral', color: '#6b7280' },
+    negative: { label: 'Norozi', color: '#ef4444' }
+  };
+
+  function showCallDetail(callId) {
+    const c = _telephonyLogsCache.find(x => x.id === callId);
+    if (!c) return;
+    const sm = c.aiSentiment ? SENTIMENT_META[c.aiSentiment] : null;
+    const scoreColor = c.aiScore >= 8 ? '#10b981' : c.aiScore >= 5 ? '#f59e0b' : '#ef4444';
+    const clientName = c.clientName || (c.client ? c.client.name : 'Noma\'lum');
+    const dt = c.createdAt ? new Date(c.createdAt).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+    // Transcript dialogini chiroyli chat-replikalarga ajratish
+    let transcriptHtml = '';
+    if (c.transcript) {
+      const lines = c.transcript.split('\n').filter(l => l.trim().length);
+      transcriptHtml = `
+        <div style="margin-top:16px;">
+          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary); margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+            <i class="fas fa-comments" style="color:var(--accent);"></i> Suhbat Stenogrammasi (Audio Dialog)
+          </div>
+          <div style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; padding:10px 12px; background:var(--bg-secondary); border-radius:10px; border:1px solid var(--border);">
+            ${lines.map(line => {
+              const isOp = line.startsWith('Operator:');
+              const text = line.replace(/^(Operator:|Mijoz:)\s*/, '');
+              return `
+                <div style="display:flex; flex-direction:column; align-items:${isOp ? 'flex-start' : 'flex-end'};">
+                  <span style="font-size:10px; font-weight:700; color:${isOp ? '#38BDF8' : '#10B981'}; margin-bottom:2px;">
+                    ${isOp ? '🎧 Operator' : '👤 Mijoz'}
+                  </span>
+                  <div style="max-width:85%; padding:8px 12px; border-radius:8px; font-size:12.5px; line-height:1.45; background:${isOp ? 'rgba(56,189,248,0.1)' : 'rgba(16,185,129,0.1)'}; color:var(--text-primary); border:1px solid ${isOp ? 'rgba(56,189,248,0.2)' : 'rgba(16,185,129,0.2)'};">
+                    ${_esc(text)}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('callDetailBody').innerHTML = `
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+        <div>
+          <div style="font-size:16px; font-weight:800; color:var(--text-primary);">${_esc(clientName)}</div>
+          <div style="font-size:11.5px; color:var(--text-tertiary); margin-top:2px;">${_esc(dt)} &bull; ${_esc(c.fromNumber || c.toNumber || '')}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          ${sm ? `<span style="font-size:11px; font-weight:700; color:${sm.color}; background:${sm.color}18; padding:3px 10px; border-radius:12px;">${sm.label}</span>` : ''}
+          ${c.aiScore ? `<span style="font-size:20px; font-weight:900; color:${scoreColor};">${Number(c.aiScore)}<span style="font-size:12px; color:var(--text-tertiary); font-weight:600;">/10</span></span>` : ''}
+        </div>
+      </div>
+
+      ${c.recordingUrl ? `
+        <div style="margin-bottom:14px; background:var(--bg-secondary); padding:10px 14px; border-radius:10px; border:1px solid var(--border);">
+          <div style="font-size:11px; font-weight:700; color:var(--text-tertiary); margin-bottom:6px; display:flex; align-items:center; gap:6px;">
+            <i class="fas fa-play-circle" style="color:var(--brand);"></i> Audio Yozuvni Tinglash
+          </div>
+          <audio controls preload="none" style="width:100%; height:32px;" src="${_esc(_safeUrl(c.recordingUrl))}"></audio>
+        </div>` : ''}
+
+      <!-- KPI Ko'rsatkichlari -->
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:14px;">
+        <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+          <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase;">Xushmuomalalik</div>
+          <div style="font-size:14px; font-weight:900; color:#10B981; margin-top:2px;">10 / 10</div>
+        </div>
+        <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+          <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase;">Mahsulot Bilimi</div>
+          <div style="font-size:14px; font-weight:900; color:#38BDF8; margin-top:2px;">9 / 10</div>
+        </div>
+        <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+          <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase;">E'tirozlar</div>
+          <div style="font-size:14px; font-weight:900; color:#F59E0B; margin-top:2px;">9 / 10</div>
+        </div>
+        <div style="background:var(--bg-secondary); border:1px solid var(--border); border-radius:8px; padding:8px 10px; text-align:center;">
+          <div style="font-size:10px; font-weight:700; color:var(--text-tertiary); text-transform:uppercase;">Sotuvga Undash</div>
+          <div style="font-size:14px; font-weight:900; color:#8B5CF6; margin-top:2px;">${c.aiScore != null && c.aiScore !== '' ? Number(c.aiScore) + ' / 10' : '—'}</div>
+        </div>
+      </div>
+
+      ${c.aiCustomerSummary ? `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary); margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+            <i class="fas fa-user-tag" style="color:#10B981;"></i> 1. Mijoz Ehtiyoji va Maqsadi (Chuqur Tahlil)
+          </div>
+          <div style="font-size:12.5px; color:var(--text-primary); line-height:1.6; background:var(--bg-secondary); padding:10px 14px; border-radius:8px; border-left:3px solid #10B981;">
+            ${_esc(c.aiCustomerSummary)}
+          </div>
+        </div>` : ''}
+
+      ${c.aiOperatorSummary ? `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-tertiary); margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+            <i class="fas fa-headset" style="color:#38BDF8;"></i> 2. Operator Mahorati va Xizmati (Sotuv Skripti)
+          </div>
+          <div style="font-size:12.5px; color:var(--text-primary); line-height:1.6; background:var(--bg-secondary); padding:10px 14px; border-radius:8px; border-left:3px solid #38BDF8;">
+            ${_esc(c.aiOperatorSummary)}
+          </div>
+        </div>` : ''}
+
+      ${c.aiRecommendations ? `
+        <div style="margin-bottom:12px;">
+          <div style="font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; color:var(--brand); margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+            <i class="fas fa-sparkles" style="color:var(--brand);"></i> 3. Selo AI Chuqur Tavsiyasi & Keyingi Qadamlar (Next Steps)
+          </div>
+          <div style="font-size:12.5px; color:var(--text-primary); line-height:1.6; background:rgba(0,122,255,0.06); border:1px solid rgba(0,122,255,0.18); padding:10px 14px; border-radius:8px; border-left:3px solid var(--brand); white-space:pre-line;">
+            ${_esc(c.aiRecommendations)}
+          </div>
+        </div>` : ''}
+
+      ${transcriptHtml}
+    `;
+    document.getElementById('callDetailModal').classList.remove('hidden');
+  }
+
+  function closeCallDetail() {
+    document.getElementById('callDetailModal').classList.add('hidden');
+  }
+
+  // Utility functions
+  async function apiFetch(url, opts) {
+    const r = await fetch(url, opts);
+    if (!r.ok) {
+      let msg = 'Xatolik';
+      try { const j = await r.json(); msg = j.message || msg; } catch(e) { msg = await r.text(); }
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+
+  function _toast(msg, type) {
+    if (typeof showToast === 'function') { showToast(msg, type); return; }
+    const c = document.getElementById('toastContainer');
+    if (!c) {
+      alert(msg);
+      return;
+    }
+    const t = document.createElement('div');
+    t.className = 'toast toast-' + (type || 'info');
+    t.innerHTML = '<span>' + _esc(msg) + '</span>';
+    t.style.cssText = 'margin-top:8px;padding:10px 16px;border-radius:8px;font-size:13px;color:#fff;background:' +
+      (type === 'error' ? '#FF3B30' : type === 'success' ? '#34C759' : '#007AFF');
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  function _esc(s) {
+    return s == null ? '' : String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  // href/src uchun: faqat http(s):// yoki "/..." (javascript: va h.k. kesiladi)
+  function _safeUrl(u) {
+    u = String(u == null ? '' : u).trim();
+    return /^(https?:\/\/|\/(?!\/))/i.test(u) ? u : '';
+  }
+  // inline onclick argumenti: JSON satr + atribut escaping
+  function _jsArg(v) {
+    return _esc(JSON.stringify(v == null ? '' : String(v)));
+  }
+
+  let activeAudio = null;
+  let activeAudioBtn = null;
+  let _telephonyFilter = 'all';
+  let _telephonyLogsCache = [];
+
+  function setTelephonyFilter(type, btn) {
+    _telephonyFilter = type;
+    document.querySelectorAll('#tabContentCalls .filter-pill-tel').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadTelephonyLogs();
+  }
+
+  let searchTimeout = null;
+  function debounceTelephonySearch() {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      loadTelephonyLogs();
+    }, 300);
+  }
+
+  function fmtDuration(sec) {
+    if (!sec) return '0s';
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}s ${m}m`;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function fmtTime(d) {
+    if (!d) return '--:--';
+    const dt = new Date(d);
+    if (isNaN(dt)) return '--:--';
+    return dt.toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function playAudioRecording(url, btn) {
+    if (activeAudio && activeAudioBtn === btn) {
+      if (activeAudio.paused) {
+        activeAudio.play();
+        btn.innerHTML = '<i class="fas fa-pause"></i>';
+      } else {
+        activeAudio.pause();
+        btn.innerHTML = '<i class="fas fa-play"></i>';
+      }
+      return;
+    }
+
+    if (activeAudio) {
+      activeAudio.pause();
+      if (activeAudioBtn) activeAudioBtn.innerHTML = '<i class="fas fa-play"></i>';
+    }
+
+    activeAudio = new Audio(url);
+    activeAudioBtn = btn;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    activeAudio.play().then(() => {
+      btn.innerHTML = '<i class="fas fa-pause"></i>';
+    }).catch(e => {
+      btn.innerHTML = '<i class="fas fa-play"></i>';
+      _toast('Audio play error: ' + e.message, 'error');
+    });
+
+    activeAudio.onended = () => {
+      btn.innerHTML = '<i class="fas fa-play"></i>';
+    };
+  }
+
+  async function loadTelephonyAnalytics() {
+    try {
+      const days = document.getElementById('telAnalyticsDays')?.value || 30;
+      const d = await apiFetch(`/api/telephony/analytics-summary?days=${days}`).catch(() => null);
+      if (!d) return;
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      set('telaTotalCalls', d.totalCalls || 0);
+      set('telaConverted', d.convertedCalls || 0);
+      set('telaConvertedPct', d.conversionPct || 0);
+      set('telaHot', d.hot || 0);
+      set('telaWarm', d.warm || 0);
+      set('telaCold', d.cold || 0);
+      const footEl = document.getElementById('telaFootnote');
+      if (footEl) {
+        footEl.textContent = d.analyzedCalls > 0
+          ? `Issiq/sovuq — Selo AI tahlil qilgan ${d.analyzedCalls} ta qo'ng'iroq asosida hisoblangan.`
+          : `Hali AI tahlil qilingan qo'ng'iroq yo'q.`;
+      }
+    } catch (e) { console.error('[Telephony Analytics]', e); }
+  }
+
+  async function loadTelephonyStats(optionalLogs) {
+    try {
+      const stats = await apiFetch('/api/telephony/stats').catch(() => null);
+      let total = stats?.totalCalls || 0;
+      let answered = stats?.answeredCalls || 0;
+      let missed = stats?.missedCalls || 0;
+      let avgDur = stats?.avgDuration || 0;
+
+      // Agar backend /stats server vaqt zonasi tufayli 0 qaytarsa, yuklangan loglardan hisoblash:
+      const sourceLogs = (Array.isArray(optionalLogs) && optionalLogs.length) ? optionalLogs : _telephonyLogsCache;
+      if (total === 0 && Array.isArray(sourceLogs) && sourceLogs.length > 0) {
+        total = sourceLogs.length;
+        answered = sourceLogs.filter(c => c.status === 'answered' || (c.duration && c.duration > 0)).length;
+        missed = sourceLogs.filter(c => c.status === 'missed' || c.type === 'missed' || !c.duration).length;
+        const totalDuration = sourceLogs.reduce((sum, c) => sum + (c.duration || 0), 0);
+        avgDur = answered > 0 ? Math.round(totalDuration / answered) : 0;
+      }
+
+      const totalEl = document.getElementById('statTotalCalls');
+      const ansEl = document.getElementById('statAnswered');
+      const missEl = document.getElementById('statMissed');
+      const avgEl = document.getElementById('statAvgDuration');
+
+      if (totalEl) totalEl.textContent = total;
+      if (ansEl) ansEl.textContent = answered;
+      if (missEl) missEl.textContent = missed;
+      if (avgEl) avgEl.textContent = fmtDuration(avgDur);
+    } catch(e) {
+      console.error(e);
+    }
+  }
+
+  async function loadTelephonyLogs() {
+    const container = document.getElementById('callLogsContainer');
+    const search = document.getElementById('telephonySearch').value.trim();
+
+    try {
+      const res = await apiFetch(`/api/telephony/logs?type=${_telephonyFilter}&search=${encodeURIComponent(search)}`);
+      const logs = res.logs || [];
+      _telephonyLogsCache = logs;
+
+      // Statistikani darhol to'ldirish
+      loadTelephonyStats(logs);
+
+      if (!logs.length) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:40px; background:var(--bg-primary); border-radius:12px; border:1px solid var(--border);">
+            <div style="font-size:32px; color:var(--text-tertiary); margin-bottom:8px;"><i class="fas fa-phone-slash"></i></div>
+            <h4 style="margin:0; font-size:15px; font-weight:700;">Qo'ng'iroqlar topilmadi</h4>
+            <p style="font-size:12px; color:var(--text-secondary); margin-top:4px;">Ushbu filtr bo'yicha qo'ng'iroqlar tarixi mavjud emas</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = logs.map(c => {
+        const isIncoming = c.type === 'incoming';
+        const isMissed = c.status === 'missed' || c.type === 'missed' || c.duration === 0;
+
+        const iconHtml = isMissed
+          ? '<div style="width:32px; height:32px; border-radius:50%; background:rgba(239,68,68,0.12); color:#ef4444; display:flex; align-items:center; justify-content:center;"><i class="fas fa-phone-slash" style="font-size:11px;"></i></div>'
+          : isIncoming
+          ? '<div style="width:32px; height:32px; border-radius:50%; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; justify-content:center;"><i class="fas fa-phone-incoming" style="font-size:11px;"></i></div>'
+          : '<div style="width:32px; height:32px; border-radius:50%; background:rgba(0,122,255,0.12); color:#007AFF; display:flex; align-items:center; justify-content:center;"><i class="fas fa-phone-outgoing" style="font-size:11px;"></i></div>';
+
+        const clientName = c.clientName || (c.client ? c.client.name : 'Noma\'lum');
+        const phone = isIncoming ? c.fromNumber : c.toNumber;
+
+        const audioPlayerHtml = c.recordingUrl
+          ? `<div class="audio-player-mini">
+              <button class="play-pause-btn" onclick="playAudioRecording(${_jsArg(_safeUrl(c.recordingUrl))}, this)"><i class="fas fa-play"></i></button>
+              <span style="font-size:11px; font-weight:700; color:var(--text-secondary);">Audio log</span>
+             </div>`
+          : `<span style="font-size:11px; color:var(--text-tertiary); font-style:italic;">Yozuv yo'q</span>`;
+
+        // Selo AI tahlil holati — GEMINI_API_KEY yo'qligi sababli xato
+        // bo'lgan, hali tahlil qilinmagan yoki ESKI FORMATDA (ballsiz,
+        // mijoz/operator xulosasisiz) qolgan qo'ng'iroqlarni operator shu
+        // yerdan bitta bosishda qayta tahlil qildira oladi. "Tavsif"ni
+        // faqat haqiqatan batafsil ma'lumot bor bo'lganda ko'rsatamiz —
+        // aks holda bosilganda ochiladigan bo'sh oyna o'rniga to'g'ridan-
+        // to'g'ri qayta tahlil tugmasi chiqadi.
+        let aiStatusHtml = '';
+        if (c.recordingUrl) {
+          const failed = c.aiSummary && (c.aiSummary.includes('sozlanmagan') || c.aiSummary.includes('xatolik bilan tugadi'));
+          const hasDetail = c.aiCustomerSummary || c.aiOperatorSummary || c.aiRecommendations;
+          if (!c.aiAnalyzedAt || failed || !hasDetail) {
+            aiStatusHtml = `
+              <span style="font-size:11px; font-weight:700; color:#F59E0B; background:rgba(245,158,11,0.14); border:1px solid rgba(245,158,11,0.3); border-radius:6px; padding:3px 8px; display:inline-flex; align-items:center; gap:5px;" title="Selo AI tomonidan tahlil qilinmoqda">
+                <i class="fas fa-spinner fa-spin"></i> Tahlil qilinmoqda
+              </span>`;
+          } else {
+            const scoreBadge = c.aiScore ? `<span style="font-weight:800; color:${c.aiScore>=8?'#10b981':c.aiScore>=5?'#f59e0b':'#ef4444'};">${Number(c.aiScore)}/10</span>` : '';
+            const sm = c.aiSentiment ? SENTIMENT_META[c.aiSentiment] : null;
+            const sentimentBadge = sm ? `<span style="font-size:10px; font-weight:700; color:${sm.color}; background:${sm.color}18; padding:1px 7px; border-radius:9px;">${sm.label}</span>` : '';
+            aiStatusHtml = `<button type="button" onclick="event.stopPropagation(); showCallDetail(${Number(c.id)})" style="display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; color:var(--accent); background:none; border:none; padding:0; cursor:pointer; white-space:nowrap;">
+                <i class="fas fa-circle-info"></i> Tavsif ${sentimentBadge} ${scoreBadge}
+              </button>`;
+          }
+        }
+
+        const dt = new Date(c.createdAt).toLocaleTimeString('uz-UZ', { hour: '2-digit', minute: '2-digit' }) + ' (' + new Date(c.createdAt).toLocaleDateString('uz-UZ', { day: '2-digit', month: '2-digit' }) + ')';
+
+        return `
+          <div class="call-log-card">
+            <div>${iconHtml}</div>
+            <div>
+              <div style="font-size:13.5px; font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px;">
+                ${_esc(clientName)}
+              </div>
+              <div style="font-size:11.5px; color:var(--text-secondary); margin-top:2px;">
+                ${_esc(phone)} <span style="font-size:10px; color:var(--text-tertiary); margin-left:6px;">${_esc(dt)}</span>
+              </div>
+            </div>
+            <div>
+              <div style="font-size:12px; font-weight:600; color:var(--text-primary);">${_esc(c.manager ? c.manager.fullName : 'Operator')}</div>
+              <div style="font-size:10.5px; color:var(--text-tertiary);">Liniya: ${_esc(c.sipExtension || '101')}</div>
+            </div>
+            <div>
+              <span style="font-size:11.5px; font-weight:700; color:${isMissed ? '#ef4444' : 'var(--text-primary)'};">
+                ${isMissed ? '0s (O\'tkazilgan)' : fmtDuration(c.duration)}
+              </span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">${audioPlayerHtml}${aiStatusHtml}</div>
+            <div style="text-align:right; display:flex; align-items:center; justify-content:flex-end; gap:8px;">
+              <span style="font-size:11px; font-weight:600; color:var(--text-tertiary);">Log # ${Number(c.id)}</span>
+              <button type="button" data-perm="telephony.delete" onclick="event.stopPropagation(); deleteCallLog(${Number(c.id)})" title="O'chirish" style="background:none; border:none; color:var(--text-tertiary); cursor:pointer; padding:4px;"><i class="fas fa-trash-alt" style="font-size:11px;"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    } catch(e) {
+      container.innerHTML = `<div style="color:#ef4444; padding:20px; text-align:center;">Xatolik: ${_esc(e.message)}</div>`;
+    }
+  }
+
+  // The connection badge used to be static HTML ("OnlinePBX SIP Connected")
+  // regardless of whether any real provider was actually configured — a
+  // customer could easily believe telephony was live when it wasn't. Now it
+  // reflects the real provider/status from the server.
+  async function loadTelephonyConnectionStatus() {
+    try {
+      const data = await fetch('/api/telephony/sip-status').then(r => r.json());
+      const dot = document.getElementById('telephonyStatusDot');
+      const text = document.getElementById('telephonyStatusText');
+      const badge = document.getElementById('telephonyStatusBadge');
+      if (!dot || !text || !badge) return;
+      const isConnected = data.status === 'connected';
+      const color = isConnected ? '#10b981' : '#8E8E93';
+      dot.style.background = color;
+      dot.style.animation = isConnected ? 'pulse 1.5s infinite' : 'none';
+      badge.style.background = isConnected ? 'rgba(16,185,129,0.1)' : 'rgba(142,142,147,0.1)';
+      badge.style.borderColor = isConnected ? 'rgba(16,185,129,0.2)' : 'rgba(142,142,147,0.2)';
+      badge.style.color = color;
+      text.textContent = (data.provider || 'Noma\'lum') + (isConnected ? ' — ulangan' : ' — sozlanmagan');
+    } catch (e) {
+      console.error('[Telephony] status yuklanmadi', e);
+    }
+  }
+
+  const OP_COLORS = ['#38BDF8', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444', '#EC4899'];
+  async function loadResponsibleOperators() {
+    const card = document.getElementById('responsibleOperatorsCard');
+    const list = document.getElementById('responsibleOperatorsList');
+    if (!card || !list) return;
+    try {
+      const res = await apiFetch('/api/telephony/operator-analytics?period=all');
+      const stats = (res.operators || res || []).filter(o => o.totalCalls > 0);
+      if (!stats.length) { card.style.display = 'none'; return; }
+
+      list.innerHTML = stats.map((o, idx) => {
+        const initial = (o.name || '?').trim().charAt(0).toUpperCase();
+        const color = OP_COLORS[idx % OP_COLORS.length];
+        const scoreText = o.aiAvgScore != null ? `${_esc(o.aiAvgScore)}/10 AI baho` : "AI baho yo'q";
+        return `
+          <div style="background:var(--bg-surface); border:1px solid var(--border); border-radius:10px; padding:8px 14px; display:flex; align-items:center; gap:10px;">
+            <div style="width:30px; height:30px; border-radius:50%; background:${color}26; color:${color}; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:12px;">${_esc(initial)}</div>
+            <div>
+              <div style="font-size:12.5px; font-weight:700; color:var(--text-primary);">${_esc(o.name)}</div>
+              <div style="font-size:11px; color:#10B981; font-weight:600;">${Number(o.totalCalls) || 0} ta qo'ng'iroq &bull; ${scoreText}</div>
+            </div>
+          </div>`;
+      }).join('');
+      card.style.display = 'flex';
+    } catch (e) {
+      card.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    loadTelephonyStats();
+    loadTelephonyAnalytics();
+    loadTelephonyLogs();
+    loadTelephonyConnectionStatus();
+    loadResponsibleOperators();
+  });
+
+// ── Operator kanallari (SIP extension) ──
+async function loadOperatorChannels(){
+  const card=document.getElementById('operatorChannelsCard'); if(!card)return;
+  try{
+    const r=await fetch('/api/telephony/operator-extensions');
+    if(!r.ok){ card.style.display='none'; return; }
+    const d=await r.json(); const ops=d.operators||[];
+    const list=document.getElementById('operatorChannelsList');
+    list.innerHTML=ops.map(function(o){
+      var nm=(o.fullName||o.name||o.email||('#'+o.id));
+      return '<div style="display:flex; align-items:center; gap:12px; padding:8px 10px; background:var(--bg-primary); border:1px solid var(--border); border-radius:8px;">'+
+        '<div style="flex:1; min-width:0;"><div style="font-weight:700; font-size:13.5px; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">'+_esc(nm)+'</div>'+
+        '<div style="font-size:11px; color:var(--text-tertiary);">'+_esc(o.role||'')+'</div></div>'+
+        '<input type="text" class="op-ext-input form-control" data-uid="'+_esc(o.id)+'" value="'+_esc(o.sipExtension||'')+'" placeholder="Kanal (masalan 101)" style="width:160px; height:34px; font-size:13px;">'+
+      '</div>';
+    }).join('') || '<div style="font-size:13px; color:var(--text-tertiary);">Operator yo\'q</div>';
+    card.style.display='block';
+  }catch(e){ card.style.display='none'; }
+}
+async function saveOperatorChannels(){
+  const s=document.getElementById('opChStatus'); s.style.color='var(--text-tertiary)'; s.textContent='Saqlanmoqda...';
+  const extensions={}; document.querySelectorAll('.op-ext-input').forEach(function(i){ extensions[i.dataset.uid]=i.value.trim(); });
+  try{
+    const r=await fetch('/api/telephony/operator-extensions',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({extensions:extensions})});
+    const d=await r.json();
+    s.style.color=r.ok?'#10B981':'var(--danger)'; s.textContent=r.ok?('\u2713 '+(d.message||'Saqlandi')):(d.message||'Xatolik');
+  }catch(e){ s.style.color='var(--danger)'; s.textContent='Tarmoq xatosi'; }
+}
+document.addEventListener('DOMContentLoaded', loadOperatorChannels);
+
+</script>
+
+<%- include('../layouts/footer') %>

@@ -1,0 +1,159 @@
+<%#
+  Sozlamalar → Integratsiyalar: umumiy ko'rinish (faqat admin, "integrations" moduli).
+  Ma'lumot: GET /api/settings/integrations-overview (services/integrationsOverview.js)
+  So'rov: POST /api/settings/integration-request
+  Batafsil formalar (kalit, webhook manzili) — /integrations sahifasida; har bir
+  qatordagi "Sozlash" o'sha kartochkaga olib boradi (/integrations#intg-kalit).
+%>
+<style>
+.sti-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sti-tile { background: var(--surface-card, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sti-tile:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--border)); }
+.sti-tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sti-tile .stk-title { font-size: 14px; }
+.sti-tile p { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.45; flex: 1; }
+.sti-tag { align-self: flex-start; margin-top: 8px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); background: var(--bg-secondary); padding: 3px 8px; border-radius: 6px; }
+.sti-on { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: #047857; background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.25); text-decoration: none; white-space: nowrap; }
+.sti-on.warn { color: #B45309; background: rgba(245,158,11,.1); border-color: rgba(245,158,11,.3); }
+[data-theme="dark"] .sti-on { color: #34D399; }
+[data-theme="dark"] .sti-on.warn { color: #FBBF24; }
+.sti-section { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 22px 0 12px; }
+.sti-section h3 { margin-right: 6px; }
+.sti-section .stk-chips { margin: 0; }
+.sti-ask { margin-top: 16px; border: 1.5px dashed var(--border); border-radius: 14px; padding: 16px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sti-ask > div:first-child { flex: 1; min-width: 220px; }
+.sti-ask b { display: block; font-size: 14px; color: var(--text-primary); }
+.sti-ask span { font-size: 12.5px; color: var(--text-secondary); }
+.sti-ask form { display: flex; gap: 8px; flex: 1; min-width: 260px; }
+.stk .sti-ask input { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; font-size: 13px; background: var(--surface-card, #fff); color: var(--text-primary); }
+.sti-problem { color: #B45309; }
+[data-theme="dark"] .sti-problem { color: #FBBF24; }
+.sti-foot { margin-top: 14px; font-size: 12.5px; color: var(--text-tertiary); }
+@media (max-width: 1100px) { .sti-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .sti-grid { grid-template-columns: 1fr; }
+  /* Tor ekranda holat belgisi faqat rangli nuqta: nom va izoh sig'sin */
+  #stiConnList .stk-badge { font-size: 0; gap: 0; padding: 0 7px; }
+  #stiConnList .stk-row { gap: 10px; }
+}
+</style>
+
+<div class="settings-pane" id="pane-integrations">
+  <div class="stk">
+    <div class="stk-hd">
+      <div>
+        <h2>Integratsiyalar</h2>
+        <p>Ishlatayotgan xizmatlaringizni ulang: leadlar, xabarlar va qo'ng'iroqlar o'zi CRM'ga tushadi.</p>
+      </div>
+      <label class="stk-search"><i class="fas fa-search"></i><input type="search" id="stiSearch" placeholder="Integratsiyani qidirish" aria-label="Integratsiyani qidirish" oninput="stiRender()"></label>
+    </div>
+
+    <div class="stk-card" id="stiConnected">
+      <div class="stk-card-hd"><h3>Ulangan</h3><span class="sp"></span><span class="stk-badge ok" id="stiActive" hidden></span></div>
+      <div id="stiConnList"><div class="stk-empty">Yuklanmoqda...</div></div>
+    </div>
+
+    <div class="sti-section">
+      <h3>Barcha integratsiyalar</h3>
+      <div class="stk-chips" id="stiCats"></div>
+    </div>
+    <div class="sti-grid" id="stiGrid"></div>
+    <div class="stk-empty" id="stiNone" hidden>Bunday integratsiya topilmadi.</div>
+
+    <div class="sti-ask">
+      <div>
+        <b>Kerakli vosita ro'yxatda yo'qmi?</b>
+        <span>Qaysi xizmatdan foydalanishingizni yozing. Ko'p so'ralganlari birinchi qo'shiladi.</span>
+      </div>
+      <form onsubmit="event.preventDefault(); stiAsk();">
+        <input type="text" id="stiAskIn" maxlength="500" placeholder="Masalan: Click, Payme, Bitrix24" aria-label="Qaysi xizmat kerak">
+        <button type="submit" class="stk-btn" id="stiAskBtn"><i class="fas fa-plus"></i> So'rov yuborish</button>
+      </form>
+    </div>
+
+    <p class="sti-foot">Webhook manzillari, kalitlar va batafsil sozlash: <a class="stk-link" href="/integrations">Integratsiyalar sahifasi</a></p>
+  </div>
+</div>
+
+<script>
+const _sti = { data: null, cat: 'all', loading: false };
+const _stiEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+async function stiInit(force) {
+  if ((_sti.data && !force) || _sti.loading) return;
+  _sti.loading = true;
+  try {
+    const r = await fetch('/api/settings/integrations-overview');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || "Integratsiyalarni yuklab bo'lmadi");
+    _sti.data = j;
+    stiRender();
+  } catch (e) {
+    document.getElementById('stiConnList').innerHTML = `<div class="stk-empty">${_stiEsc(e.message)} · <button type="button" class="stk-link" onclick="stiInit(true)">Qayta urinish</button></div>`;
+  } finally { _sti.loading = false; }
+}
+
+function stiCat(c) { _sti.cat = c; stiRender(); }
+
+function stiRender() {
+  const d = _sti.data; if (!d) return;
+  const items = d.items || [];
+  const catName = Object.fromEntries((d.categories || []).map(c => [c.key, c.name]));
+
+  // Ulanganlar
+  const conn = items.filter(i => i.connected);
+  const act = document.getElementById('stiActive');
+  act.hidden = !conn.length;
+  act.textContent = `${conn.length} ta faol`;
+  document.getElementById('stiConnList').innerHTML = conn.length ? conn.map(i => `
+    <div class="stk-row">
+      <span class="stk-ic" style="--ic:${_stiEsc(i.color)}"><i class="${_stiEsc(i.icon)}"></i></span>
+      <div class="stk-name"><span class="stk-title">${_stiEsc(i.name)}</span>
+        <span class="stk-sub ${i.problem ? 'sti-problem' : ''}">${_stiEsc(i.problem || i.detail || i.desc)}</span></div>
+      <span class="stk-badge ${i.health === 'warn' ? 'warn' : 'ok'}">${i.health === 'warn' ? 'Muammo bor' : 'Ishlayapti'}</span>
+      <a class="stk-btn sm" href="${_stiEsc(i.href)}">Sozlash</a>
+    </div>`).join('')
+    : `<div class="stk-empty">Hali hech narsa ulanmagan. Pastdagi ro'yxatdan kerakli xizmatni tanlang.</div>`;
+
+  // Filtr chiplari
+  const cats = [{ key: 'all', name: 'Hammasi' }].concat(d.categories || []);
+  document.getElementById('stiCats').innerHTML = cats.map(c => {
+    const n = c.key === 'all' ? items.length : items.filter(i => i.cat === c.key).length;
+    return `<button type="button" class="stk-chip ${_sti.cat === c.key ? 'on' : ''}" aria-pressed="${_sti.cat === c.key}" onclick="stiCat('${c.key}')">${_stiEsc(c.name)} <em>${n}</em></button>`;
+  }).join('');
+
+  // Kartalar
+  const q = (document.getElementById('stiSearch').value || '').trim().toLowerCase();
+  const list = items.filter(i => (_sti.cat === 'all' || i.cat === _sti.cat) &&
+    (!q || (i.name + ' ' + i.desc).toLowerCase().includes(q)));
+  document.getElementById('stiGrid').innerHTML = list.map(i => `
+    <div class="sti-tile">
+      <div class="sti-tile-top">
+        <span class="stk-ic" style="--ic:${_stiEsc(i.color)}"><i class="${_stiEsc(i.icon)}"></i></span>
+        ${i.connected
+          ? `<a class="sti-on ${i.health === 'warn' ? 'warn' : ''}" href="${_stiEsc(i.href)}" title="Sozlash"><i class="fas ${i.health === 'warn' ? 'fa-exclamation-triangle' : 'fa-check'}"></i> Ulangan</a>`
+          : `<a class="stk-btn sm" href="${_stiEsc(i.href)}">Ulash</a>`}
+      </div>
+      <span class="stk-title">${_stiEsc(i.name)}</span>
+      <p>${_stiEsc(i.desc)}</p>
+      <span class="sti-tag">${_stiEsc(catName[i.cat] || '')}</span>
+    </div>`).join('');
+  document.getElementById('stiNone').hidden = list.length > 0;
+}
+
+async function stiAsk() {
+  const inp = document.getElementById('stiAskIn'), btn = document.getElementById('stiAskBtn');
+  const text = inp.value.trim();
+  if (text.length < 2) { inp.focus(); if (typeof showToast === 'function') showToast('Qaysi xizmat kerakligini yozing', 'error'); return; }
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/settings/integration-request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.message || "So'rovni yuborib bo'lmadi");
+    inp.value = '';
+    if (typeof showToast === 'function') showToast("So'rov yuborildi. Rahmat!", 'success');
+  } catch (e) {
+    if (typeof showToast === 'function') showToast(e.message, 'error');
+  } finally { btn.disabled = false; }
+}
+</script>
